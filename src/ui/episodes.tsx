@@ -2,6 +2,8 @@ import { useHydrated } from "@tanstack/react-router";
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { cancelOnInput, exposed } from "./focus-visible";
 import { CatalogImage } from "./catalog-image";
+import { followCards } from "./episode-rail";
+import { canAnimate } from "./effects/motion-policy";
 import { Icon } from "./primitives/icon";
 import { Button } from "./primitives/button";
 export type Stock = "pulp" | "pink" | "canary" | "cyan";
@@ -19,6 +21,7 @@ export interface EpisodePrint {
 }
 export interface ReadyEpisode extends EpisodePrint {
   watchKey?: string;
+  stale?: boolean;
   watched: number;
   total: number;
   ready: number;
@@ -106,7 +109,7 @@ function EpisodeCard({
     >
       <div className="card-art">
         <Art episode={e} printable />
-        {pending ? (
+        {pending && !e.stale ? (
           <span className="fraction watch-saving" role="status">
             {saving
               ? `Saving S${String(saving.season)} · E${String(saving.episode)}…`
@@ -195,29 +198,44 @@ export function ContinueWatching({
   const rail = useRef<HTMLDivElement>(null);
   const [index, setIndex] = useState(0);
   const current = Math.max(0, Math.min(index, episodes.length - 1));
+  // Repeated taps advance from the requested card while the finger-driven
+  // position still determines which cards need their full height.
+  const [requested, setRequested] = useState<number | null>(null);
+  const destination = Math.min(requested ?? current, episodes.length - 1);
+  function resumeScroll() {
+    setRequested(null);
+  }
   function scrollToItem(position: number) {
     const track = rail.current;
     const item = track?.children.item(position);
-    if (track && item instanceof HTMLElement)
-      track.scrollTo({ left: item.offsetLeft, behavior: "instant" });
+    if (!track || !(item instanceof HTMLElement)) return;
+    const smooth = track.closest(".weekly-cover") && canAnimate();
+    setRequested(smooth ? position : null);
+    track.scrollTo({ left: item.offsetLeft, behavior: smooth ? "smooth" : "instant" });
   }
   function updatePosition(track: HTMLDivElement) {
     const first = track.firstElementChild;
     const second = first?.nextElementSibling;
-    if (first instanceof HTMLElement && second instanceof HTMLElement)
-      setIndex(Math.round(track.scrollLeft / (second.offsetLeft - first.offsetLeft)));
+    if (!(first instanceof HTMLElement && second instanceof HTMLElement)) return;
+    const position = Math.round(track.scrollLeft / (second.offsetLeft - first.offsetLeft));
+    setIndex(position);
+    setRequested((target) => (position === target ? null : target));
   }
   useLayoutEffect(() => {
     // The browser can restore the rail before hydration attaches onScroll.
     const track = rail.current;
     if (track?.scrollLeft) updatePosition(track);
   }, []);
+  useLayoutEffect(() => {
+    const track = rail.current;
+    if (track?.closest(".weekly-cover")) return followCards(track, current);
+  }, [current, episodes]);
   if (!episodes.length) return null;
   return (
     <section
       className="continue-section"
       aria-label="Continue watching"
-      data-stock={episodes[current]?.stock}
+      data-stock={episodes[destination]?.stock}
     >
       <div className="section-heading">
         <h2>Continue watching</h2>
@@ -226,9 +244,9 @@ export function ContinueWatching({
             <button
               type="button"
               aria-label="Previous show"
-              disabled={!ready || current === 0}
+              disabled={!ready || destination === 0}
               onClick={() => {
-                scrollToItem(current - 1);
+                scrollToItem(destination - 1);
               }}
             >
               <Icon name="previous" />
@@ -243,9 +261,9 @@ export function ContinueWatching({
             <button
               type="button"
               aria-label="Next show"
-              disabled={!ready || current === episodes.length - 1}
+              disabled={!ready || destination === episodes.length - 1}
               onClick={() => {
-                scrollToItem(current + 1);
+                scrollToItem(destination + 1);
               }}
             >
               <Icon name="next" />
@@ -257,6 +275,9 @@ export function ContinueWatching({
         ref={rail}
         className="episode-rail"
         tabIndex={ready ? undefined : 0}
+        onPointerDown={resumeScroll}
+        onWheel={resumeScroll}
+        onKeyDown={resumeScroll}
         onScroll={(event) => {
           updatePosition(event.currentTarget);
         }}

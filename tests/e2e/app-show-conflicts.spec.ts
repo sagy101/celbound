@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { collection } from "./library-fixture";
+import { markThroughSecondEpisode } from "./mark-through";
 
 function seed(db: ReturnType<typeof collection>, added: string) {
   db.prepare(
@@ -29,7 +30,6 @@ async function remove(page: Page) {
 const watch = {
   episode: "Mark S01E02 watched",
   season: "Mark all watched · Season 1",
-  through: "Mark through S01E02",
   hero: "Next episode · S01E02 Departure Mark watched",
   spine: "Watch S01E02 · Night Train",
 };
@@ -102,6 +102,7 @@ for (const action of [
         const removing = action === "remove after re-add" || action === "remove after edit";
         if (action === "Undo after Undo") await button(phone, "Undo").tap();
         else if (removing) await remove(phone);
+        else if (action === "through") await markThroughSecondEpisode(phone, "tap");
         else await button(phone, watch[action === "episode after Undo" ? "episode" : action]).tap();
         const pending = await outgoing;
         if (action === "Undo after Undo") {

@@ -247,3 +247,30 @@ it.each([100, 200])("keeps the episode code on one line at %i percent text", asy
     document.documentElement.style.removeProperty("font-size");
   }
 });
+
+it("keeps a removed title pending refresh even when an older check returns late", async () => {
+  const { readTarget, load, loadSeason } = render();
+  const late = deferred<ViewingTarget>();
+  readTarget
+    .mockResolvedValueOnce(first)
+    .mockReturnValueOnce(late.promise)
+    .mockResolvedValueOnce(null);
+  await open.click();
+  await expect.element(sheet.getByText("Station 1")).toBeVisible();
+
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(sheet.getByText(/Checking your progress/)).toBeVisible();
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(refresh).toBeVisible();
+  late.resolve(second);
+  await new Promise(requestAnimationFrame);
+  await expect.element(sheet.getByText("S01E07")).toBeVisible();
+  await expect.element(sheet.getByText(/Your library now shows Series listings/)).toBeVisible();
+  expect(sheet.getByRole("link").elements()).toHaveLength(0);
+  expect(load).not.toHaveBeenCalled();
+  await refresh.click();
+  await expect.element(sheet.getByText("Series TV")).toBeVisible();
+  await expect.element(sheet.getByText("S01E07")).not.toBeInTheDocument();
+  expect(loadSeason).toHaveBeenCalledOnce();
+  expect(load).toHaveBeenCalledExactlyOnceWith(2);
+});

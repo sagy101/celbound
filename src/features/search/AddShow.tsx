@@ -9,7 +9,7 @@ interface Season {
   episodeCount: number;
 }
 export interface AddActions {
-  add: (tmdbId: number, range: WatchRange) => Promise<void>;
+  add: (tmdbId: number, range: WatchRange) => Promise<void> | Promise<"opened" | "stayed">;
   preview: (tmdbId: number) => Promise<Season[]>;
 }
 interface SeasonResponse {

@@ -173,6 +173,10 @@ test("midnight does not retry a failed Discover entry or start ranking", async (
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await page.clock.fastForward(121000);
+  await expect(page.locator(".issue-line")).toHaveText("Issue 52 · Sun 31 Dec");
+  await page.clock.fastForward("24:00:00");
+  await expect(page.locator(".issue-line")).toHaveText("Issue 01 · Mon 1 Jan");
+  await expect(retry).toBeFocused();
   await page.getByRole("link", { name: "Search", exact: true }).focus();
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog")).toBeVisible();

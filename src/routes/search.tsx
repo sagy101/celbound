@@ -30,12 +30,14 @@ function SearchRoute() {
         if (current.__TSR_key !== origin) {
           // Settings covers this visit. Leave it open and show the receipt on return.
           if (origin && current.viewingSettings === origin) notify({ ...result, entry: origin });
-          return refreshChapter(router);
+          await refreshChapter(router);
+          return "stayed";
         }
         await router.navigate({ to: "/show/$tmdbId", params: { tmdbId: String(tmdbId) } });
         const { pathname, state } = router.history.location;
-        if (pathname === "/show/" + String(tmdbId))
-          notify({ ...result, entry: state.__TSR_key ?? pathname });
+        if (pathname !== "/show/" + String(tmdbId)) return "stayed";
+        notify({ ...result, entry: state.__TSR_key ?? pathname });
+        return "opened";
       }}
     />
   );

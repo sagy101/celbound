@@ -128,7 +128,13 @@ export function SearchPage({
 } & AddActions) {
   const { value, setValue, input } = useSearchInput();
   const story = usePreview();
-  const { picked, pick, back, open } = useSearchInsert(input, story.open);
+  const query = value.trim();
+  const { enough, result, retry } = useSearchResults(catalogConfigured ? query : "", search);
+  const { picked, pick, back, open, added } = useSearchInsert(
+    input,
+    story.open,
+    !enough || !!result,
+  );
   // Forward may replace an unsubmitted picker. Keep a submitted one mounted
   // behind the preview until success or explicit cancellation after a failure.
   const [submitted, setSubmitted] = useState(false);
@@ -140,14 +146,13 @@ export function SearchPage({
   }, [submitted, story.id]);
   const submit: AddActions["add"] = async (id, range) => {
     setSubmitted(true);
-    await add(id, range);
-    // Skip to content can keep this visit mounted after a successful save.
-    // Close the completed insert so it cannot submit the same series again.
-    back();
+    const outcome = await add(id, range);
+    // An older save may finish after a new visit opened another guide.
+    // Always close the picker, but only remember the series we opened.
+    if (outcome === "opened") added();
+    else back();
     setSubmitted(false);
   };
-  const query = value.trim();
-  const { enough, result, retry } = useSearchResults(catalogConfigured ? query : "", search);
   const local = libraryMatches(shows, query);
   const ids = new Set(local.map((hit) => hit.tmdbId));
   const hits =

@@ -1,10 +1,9 @@
 import { destinations } from "../../ui/destinations";
+import { canAnimate, observeMotion } from "../../ui/effects/motion-policy";
 import "./chapter-motion.css";
 
 export const chapterIndex = (path: string) =>
   destinations.findIndex((destination) => destination.href === path);
-
-const canMove = () => window.matchMedia("(prefers-reduced-motion: no-preference)").matches;
 
 // Move the page, never the rail, dialogs or a pending action's fixed controls.
 const paper =
@@ -13,7 +12,7 @@ const paper =
 export function turnPage(from: string, to: string) {
   const previous = chapterIndex(from),
     next = chapterIndex(to);
-  if (previous < 0 || next < 0 || previous === next || !canMove()) return;
+  if (previous < 0 || next < 0 || previous === next || !canAnimate()) return;
   // Keep the shelf and its targets stationary on a completed route change.
   settle(".appbar > div", next > previous ? "12px" : "-12px", 175);
 }
@@ -26,11 +25,15 @@ function stopTurn(element: Element) {
 function settle(selector: string, distance: string, duration: number) {
   document.querySelectorAll(selector).forEach((element) => {
     stopTurn(element);
-    element.animate([{ translate: distance }, { translate: "0px" }], {
+    const cut = element.animate([{ translate: distance }, { translate: "0px" }], {
       id: "chapter-cut",
       duration,
       easing: "cubic-bezier(.17,.9,.23,1)",
     });
+    const release = observeMotion(() => {
+      cut.cancel();
+    });
+    cut.onfinish = cut.oncancel = release;
   });
 }
 
@@ -43,7 +46,7 @@ export function pullPage(distance: number, tab: number) {
   const previous = document.querySelector<HTMLElement>(".mast nav [data-approaching]");
   if (!previous) document.querySelectorAll(paper).forEach(stopTurn);
   // Measure before moving the sheet. Scrolling may leave only part of the header visible.
-  const moving = canMove();
+  const moving = canAnimate();
   const header = moving ? issue.querySelector(".appbar")?.getBoundingClientRect() : null;
   if (previous && previous !== target) {
     retract(previous);
@@ -67,7 +70,7 @@ export function pullPage(distance: number, tab: number) {
 export function releasePage() {
   const issue = document.querySelector<HTMLElement>(".issue[data-pulling]");
   const offset = issue?.style.removeProperty("--page-offset");
-  if (offset && canMove()) settle(paper, offset, 110);
+  if (offset && canAnimate()) settle(paper, offset, 110);
   issue?.removeAttribute("data-pulling");
   const target = document.querySelector<HTMLElement>(".mast nav [data-approaching]");
   if (target) retract(target);
@@ -85,6 +88,6 @@ function retract(tab: HTMLElement) {
       (animation) => animation instanceof CSSTransition && animation.transitionProperty === "width",
     );
   void Promise.allSettled(folds.map((fold) => fold.finished)).then(() => {
-    if (!tab.hasAttribute("data-approaching")) tab.removeAttribute("data-leaf");
+    if (!tab.matches("[data-approaching],[data-turn]")) tab.removeAttribute("data-leaf");
   });
 }

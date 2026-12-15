@@ -119,13 +119,24 @@ function metric(states: (Result | undefined)[]) {
   };
 }
 
-type Measured = Outcome & { feedback: Feedback };
-function summary(group: Measured[]) {
+function watchMetrics(group: Outcome[]) {
   return {
-    titles: group.length,
-    feedback: feedbackSummary(group),
     starts14: metric(group.map((r) => r.start)),
     continuation30: metric(group.map((r) => r.continuation)),
+  };
+}
+
+type Measured = Outcome & { feedback: Feedback; mixedReceipts: boolean };
+function summary(group: Measured[]) {
+  return { titles: group.length, feedback: feedbackSummary(group), ...watchMetrics(group) };
+}
+
+function byFirstReceipt(group: Measured[]) {
+  const counts = (rows: Measured[]) => ({ titles: rows.length, ...watchMetrics(rows) });
+  return {
+    withReceipt: counts(group.filter((r) => !r.mixedReceipts && r.feedback !== null)),
+    withoutReceipt: counts(group.filter((r) => !r.mixedReceipts && r.feedback === null)),
+    mixedReceipts: counts(group.filter((r) => r.mixedReceipts)),
   };
 }
 
@@ -174,14 +185,19 @@ function attribution(rows: (Measured & { view: View })[]) {
 
 export function outcomes(db: DatabaseSync, asOf: number, continuousSince?: number) {
   if (continuousSince !== undefined) z.int().nonnegative().max(asOf).parse(continuousSince);
-  const { seasonal, earlier, shared, withheld } = retained(db, asOf, continuousSince);
+  const { seasonal, earlier, shared, withheld, firstPublicationDay } = retained(
+    db,
+    asOf,
+    continuousSince,
+  );
   const { first, ambiguous } = seasonal;
   const score = history(db, asOf);
   function measure(group: typeof first) {
-    return [...group.values()].map(({ view, feedback, memberAt, readded }) => ({
+    return [...group.values()].map(({ view, feedback, mixedReceipts, memberAt, readded }) => ({
       view,
       ...score(view, memberAt, readded),
       feedback,
+      mixedReceipts,
     }));
   }
   const rows = measure(first);
@@ -205,6 +221,16 @@ export function outcomes(db: DatabaseSync, asOf: number, continuousSince?: numbe
       : {
           continuousSince: new Date(continuousSince).toISOString(),
           withheld,
+          observation: {
+            firstPublicationDay,
+            // A view at resumption can belong to yesterday's publication even after cleanup.
+            resumptionMayHaveExpired: date(continuousSince - day) < firstPublicationDay,
+            cleanOutcomes: null,
+            limits:
+              "Rolling counts only. Mixed receipts mean only some views tied for first have feedback records. For ties across publication days, feedback.tracked uses the earlier publication and can include a mixed title. Only titles with a feedback record for every first view count toward withReceipt.titles. Expiry can promote repeats even with zero expired rows. Neither a resumption time nor a feedback receipt proves first exposure or uninterrupted observation.",
+            seasonal: byFirstReceipt(rows),
+            archive: byFirstReceipt(archive),
+          },
         }),
     scope:
       "First retained view per title across both sections, excluding simultaneous cross-section ties, in 90 UTC publication days. Weeks start Monday UTC. Archive totals are separate from seasonal totals. Both clocks begin at exposure. Only 14-day starters enter 30-day continuation." +
@@ -212,7 +238,7 @@ export function outcomes(db: DatabaseSync, asOf: number, continuousSince?: numbe
         ? ""
         : " Only first views at or after continuousSince are scored. Withheld counts cover earlier first views after resolving ties. Shared and expired counts describe the snapshot before this filter."),
     limits:
-      "Observational only. Ties within a section count toward its total but receive no placement or policy credit. Counts retained manual single regular episodes. Known prior membership and ambiguous watch history are excluded. Removals without an Add receipt can go undetected. A miss means no qualifying mark remains. Lost views, removals and overwritten marks can change these figures. Feedback maturity measures elapsed time only. Missing or interrupted observations do not imply rejection.",
+      "Observational only. Tied first views in one section count once. Conflicts in displayed position, lead placement, requested policy or fallback reason exclude a title from placement counts and, for seasonal picks, policy attribution. Counts retained manual single regular episodes. Known prior membership and ambiguous watch history are excluded. Removals without an Add receipt can go undetected. A miss means no qualifying mark remains. Lost views, removals and overwritten marks can change these figures. Feedback maturity measures elapsed time only. Missing or interrupted observations do not imply rejection.",
     coverage: {
       titles: rows.length,
       expired: seasonal.expired,

@@ -2,7 +2,8 @@ import { readEnv } from "../../lib/env";
 import { verifyPassphrase } from "../../lib/passphrase";
 import { reserveAttempt } from "./attempts";
 import { loginPage } from "./login-page";
-import { sessionCookie } from "./session";
+import { resetCookie } from "../settings/country-reset";
+import { sessionCookie, sessionSeconds } from "./session";
 
 async function readPassphrase(request: Request) {
   if (request.headers.get("content-type")?.split(";")[0] !== "application/x-www-form-urlencoded")
@@ -28,10 +29,11 @@ async function readPassphrase(request: Request) {
 
 export async function submitLogin({ request }: { request: Request }) {
   const passphrase = await readPassphrase(request);
-  if (passphrase === null) return loginPage("Enter your passphrase and try again.", 400);
+  if (passphrase === null) return loginPage(request, "Enter your passphrase and try again.", 400);
   const attempt = reserveAttempt();
   if (attempt.retryAfter !== undefined) {
     return loginPage(
+      request,
       "Too many attempts. Try again in " + String(Math.ceil(attempt.retryAfter / 60)) + " min.",
       429,
       { "Retry-After": String(attempt.retryAfter) },
@@ -39,14 +41,10 @@ export async function submitLogin({ request }: { request: Request }) {
   }
   const config = readEnv();
   if (!(await verifyPassphrase(passphrase, config.APP_PASSPHRASE_HASH)))
-    return loginPage("Incorrect passphrase. Try again.", 401);
+    return loginPage(request, "Incorrect passphrase. Try again.", 401);
   attempt.succeeded();
-  return new Response(null, {
-    status: 303,
-    headers: {
-      Location: "/",
-      "Cache-Control": "no-store",
-      "Set-Cookie": sessionCookie(config.SESSION_SECRET),
-    },
-  });
+  const headers = new Headers({ Location: "/", "Cache-Control": "no-store" });
+  headers.append("Set-Cookie", sessionCookie(config.SESSION_SECRET));
+  headers.append("Set-Cookie", resetCookie(sessionSeconds));
+  return new Response(null, { status: 303, headers });
 }

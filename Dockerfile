@@ -34,7 +34,8 @@ COPY --from=build /app/dist/operator/capture-discover.mjs ./operator/capture-dis
 COPY --from=litestream /usr/local/bin/litestream /usr/local/bin/litestream
 # Go uses system trust roots for HTTPS to R2.
 COPY --from=litestream /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
-COPY litestream.yml /etc/litestream.yml
+# Only the configuration template is public. Credentials come from the environment.
+COPY --chmod=0644 litestream.yml /etc/litestream.yml
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod 755 /usr/local/bin/docker-entrypoint.sh
 # Keep the source notices readable outside the served application and data volume.

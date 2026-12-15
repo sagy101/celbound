@@ -104,6 +104,7 @@ export function SettingsSheet({
           <Settings
             preferences={preferences}
             deviceCountry={deviceCountry}
+            devicePending={account.devicePending}
             onLocate={locate}
             cancelLocation={cancelLocation}
             onSave={save}

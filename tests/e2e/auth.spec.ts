@@ -105,3 +105,50 @@ test("Unlock announces a pending request and guards repeat submission", async ({
   await expect(page.getByText("Reply")).toBeVisible();
   expect(posts).toBe(1);
 });
+
+for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  test(`Unlock allows a deliberate retry after browser Stop · ${reducedMotion}`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto("/login");
+    const input = page.getByLabel("Passphrase");
+    await input.fill("temporary browser test");
+    await page.locator("form").evaluate((form) => {
+      form.setAttribute("data-original", "");
+    });
+    const session = await page.context().newCDPSession(page);
+    let attempts = 0;
+    await page.route("**/login", async (route) => {
+      if (route.request().method() !== "POST") return route.continue();
+      attempts++;
+      if (attempts === 1) {
+        await session.send("Page.stopLoading");
+        return route.abort("aborted");
+      }
+      // A real failed attempt would change the shared server's login limit.
+      return route.fulfill({
+        status: 401,
+        contentType: "text/html",
+        body: '<label>Passphrase<input type="password" autofocus></label><p role="alert">Incorrect passphrase.</p>',
+      });
+    });
+    const stopped = page.waitForEvent("requestfailed", (request) => request.method() === "POST");
+    await page.keyboard.down("Enter");
+    expect((await stopped).failure()?.errorText).toContain("ERR_ABORTED");
+    await expect(page.locator("form[data-original]")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Unlock", exact: true })).toBeEnabled();
+    await expect(page.getByRole("status")).toBeEmpty();
+    await expect(input).toBeFocused();
+    // The same physical press can repeat after Stop re-enables the form.
+    await page.keyboard.down("Enter");
+    await page.keyboard.up("Enter");
+    await expect(page.locator("form[data-original] button")).toBeEnabled();
+    await expect(input).toHaveValue("temporary browser test");
+    expect(attempts).toBe(1);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("alert")).toContainText("Incorrect passphrase");
+    await expect(input).toBeFocused();
+    expect(attempts).toBe(2);
+  });
+}

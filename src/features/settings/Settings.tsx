@@ -13,19 +13,21 @@ interface SettingsProps {
   onLocate: () => Promise<string>;
   cancelLocation: () => void;
   deviceCountry: string | null;
+  devicePending?: boolean;
   onDirty?: (dirty: boolean) => void;
   onSaving?: (saving: boolean) => void;
 }
 
 function DeviceLocation({
   deviceCountry,
+  devicePending = false,
   onLocate,
   cancelLocation,
-}: Pick<SettingsProps, "deviceCountry" | "onLocate" | "cancelLocation">) {
+}: Pick<SettingsProps, "deviceCountry" | "devicePending" | "onLocate" | "cancelLocation">) {
   useLayoutEffect(() => cancelLocation, [cancelLocation]);
   const [status, setStatus] = useState<"idle" | "locating" | "failed">("idle");
   async function locate() {
-    if (status === "locating") return;
+    if (devicePending || status === "locating") return;
     setStatus("locating");
     try {
       await onLocate();
@@ -43,7 +45,7 @@ function DeviceLocation({
       <div className="device-country">
         <Button
           type="button"
-          aria-disabled={status === "locating"}
+          aria-disabled={devicePending || status === "locating"}
           onClick={() => {
             void locate();
           }}
@@ -115,6 +117,7 @@ export function Settings({
   onLocate,
   cancelLocation,
   deviceCountry,
+  devicePending = false,
   onDirty,
   onSaving,
 }: SettingsProps) {
@@ -179,6 +182,7 @@ export function Settings({
         ) : (
           <DeviceLocation
             deviceCountry={deviceCountry}
+            devicePending={devicePending}
             onLocate={onLocate}
             cancelLocation={cancelLocation}
           />

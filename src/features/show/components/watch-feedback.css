@@ -138,6 +138,11 @@
 .undo-toast button:focus-visible {
   outline-color: var(--ink);
 }
+/* A scrolled receipt can end flush with the stack's clipping edge. */
+.undo-toast .watch-undo:focus-visible {
+  scroll-margin-block: var(--space-2);
+  outline-offset: -4px;
+}
 .watch-undo kbd {
   display: none;
 }

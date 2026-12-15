@@ -4,15 +4,35 @@ import { receiptShortcut } from "./receipt-shortcut";
 import { focusArrival } from "./route-focus";
 import { coverMotion } from "./cover-motion";
 import { useLayoutEffect, useRef, useState } from "react";
-import { useHydrated, useRouter } from "@tanstack/react-router";
+import { useHydrated, useRouter, useRouterState } from "@tanstack/react-router";
 import { enableSwipes } from "./swipe";
+import { tabTurn } from "./tab-turn";
 import { turnPage } from "./chapter-motion";
 import "./navigation.css";
 import { destinations } from "../../ui/destinations";
 const shortcuts = new Map(destinations.map(({ key, href }) => [key.toLowerCase(), href]));
 const names = new Map(destinations.map(({ href, label }) => [href, label]));
 names.set("/search", "Search");
+
+// Normalize Search chords to the printed "/" shortcut, including repeats after focus moves.
+function shortcutKey(event: KeyboardEvent, heldSearch: boolean) {
+  if (heldSearch) return "/";
+  const letter = event.key.toLowerCase();
+  if (event.ctrlKey || event.metaKey) return letter === "k" ? "/" : null;
+  if (
+    event.target instanceof HTMLElement &&
+    (event.target.isContentEditable || event.target.closest("input,textarea,select"))
+  )
+    return null;
+  return letter;
+}
+
 export function Navigation({ notice }: { notice: string }) {
+  const path = useRouterState({ select: (state) => state.resolvedLocation?.pathname });
+  const [turn] = useState(tabTurn);
+  useLayoutEffect(() => {
+    if (path) turn.arrive(path);
+  }, [path, turn]);
   const ready = useHydrated();
   const router = useRouter();
   const help = useRef<HTMLDialogElement>(null);
@@ -50,25 +70,20 @@ export function Navigation({ notice }: { notice: string }) {
         prefix = 0;
         return;
       }
-      const letter = event.key.toLowerCase();
-      const modified = event.ctrlKey || event.metaKey;
-      const editing =
-        event.target instanceof HTMLElement &&
-        (event.target.isContentEditable || event.target.closest("input,textarea,select"));
-      const code = event.code || letter;
+      const code = event.code || event.key.toLowerCase();
       if (!event.repeat) heldSearch.delete(code);
-      const search = modified ? letter === "k" : letter === "/" && !editing;
-      if (search || heldSearch.has(code)) {
+      const letter = shortcutKey(event, heldSearch.has(code));
+      if (letter === null) {
+        prefix = 0;
+        return;
+      }
+      if (letter === "/") {
         event.preventDefault();
         prefix = 0;
         if (!event.repeat) {
           heldSearch.add(code);
           go("/search");
         }
-        return;
-      }
-      if (modified || editing) {
-        prefix = 0;
         return;
       }
       if (letter === "?" && !event.repeat) help.current?.showModal();
@@ -119,6 +134,8 @@ export function Navigation({ notice }: { notice: string }) {
       )
         return;
       event.preventDefault();
+      if (anchor.matches(".mast nav a") && event.detail > 0) turn.begin(anchor);
+      else turn.cancel();
       go(anchor.pathname + anchor.search);
     }
     function reset(event: PageTransitionEvent) {
@@ -154,6 +171,7 @@ export function Navigation({ notice }: { notice: string }) {
     window.addEventListener("blur", cancelKeys);
     document.addEventListener("click", click);
     return () => {
+      turn.cancel();
       disableSwipes();
       stopMotion();
       stopCover();
@@ -167,7 +185,7 @@ export function Navigation({ notice }: { notice: string }) {
       window.removeEventListener("blur", cancelKeys);
       document.removeEventListener("click", click);
     };
-  }, [router]);
+  }, [router, turn]);
   return (
     <>
       <button

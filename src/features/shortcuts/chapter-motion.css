@@ -77,4 +77,43 @@
   .issue[data-pulling] #content > :not(.undo-toast, :has(.undo-toast, dialog[open], iframe)) {
     translate: var(--page-offset);
   }
+
+  .mast nav a[data-turn] {
+    z-index: 1;
+    --fold-width: min(25vw, 144px);
+    --exit: 100%;
+  }
+  .mast nav a[data-turn][data-leaf="previous"] {
+    --exit: -100%;
+  }
+  /* Carry the fold's shadow across the reading area while the incoming
+     chapter stays in place and every action remains reachable. */
+  .mast nav a[data-turn] span::before {
+    content: "";
+    position: fixed;
+    inset: max(2svh, var(--header-bottom)) 0 calc(76px + env(safe-area-inset-bottom));
+    background: var(--dots), linear-gradient(100deg, transparent, var(--ink) 64%);
+    mask-image: linear-gradient(95deg, transparent, var(--ink) 52%);
+    opacity: 0.65;
+    pointer-events: none;
+    animation: close-leaf 245ms ease-in-out forwards;
+  }
+  .mast nav a[data-turn][data-leaf="previous"] span::before {
+    transform: scaleX(-1);
+  }
+  @container issue-shell (width < 16rem) {
+    .mast nav a[data-turn] span::before {
+      bottom: calc(100px + env(safe-area-inset-bottom));
+    }
+  }
+  .mast nav a[data-turn]::after,
+  .mast nav a[data-turn] span::after {
+    transition: none;
+    animation: close-leaf 280ms ease-in-out forwards;
+  }
+  @keyframes close-leaf {
+    to {
+      translate: var(--exit);
+    }
+  }
 }

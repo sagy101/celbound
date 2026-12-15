@@ -1,5 +1,7 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { canAnimate, observeMotion } from "../../ui/effects/motion-policy";
+import { useEntryText } from "../../ui/entry-memory";
+import { cancelOnInput, exposed } from "../../ui/focus-visible";
 import type { SearchHit } from "../show/types";
 
 export const rowId = (id: number) => "search-result-" + String(id);
@@ -33,10 +35,13 @@ function revealControl(target: Element, top?: number) {
 export function useSearchInsert(
   input: RefObject<HTMLInputElement | null>,
   openPreview: (id: number) => void,
+  ready: boolean,
 ) {
   const origin = useRef<{ link: HTMLAnchorElement; top: number } | null>(null);
   const [picked, setPicked] = useState<SearchHit | null>(null);
-  const bookmark = useRef<{ id: string; top: number } | null>(null);
+  const bookmark = useRef<{ id: string; top: number; linkTop: number } | null>(null);
+  const [savedResult, saveResult] = useEntryText("added-result", "");
+  const arrival = useRef(savedResult);
   const fromPreview = useRef<SearchHit | null>(null);
 
   // The router restores scroll after popstate. Wait for hashchange before
@@ -70,8 +75,13 @@ export function useSearchInsert(
 
   function pick(hit: SearchHit, closePreview?: () => void) {
     const id = rowId(hit.tmdbId);
-    const button = document.getElementById(id)?.querySelector("button");
-    bookmark.current = button ? { id, top: button.getBoundingClientRect().top } : null;
+    const row = document.getElementById(id);
+    const button = row?.querySelector("button");
+    const link = row?.querySelector("a");
+    bookmark.current =
+      button && link
+        ? { id, top: button.getBoundingClientRect().top, linkTop: link.getBoundingClientRect().top }
+        : null;
     if (!closePreview) {
       setPicked(hit);
       return;
@@ -80,8 +90,13 @@ export function useSearchInsert(
     closePreview();
   }
 
+  const consume = useEffectEvent(() => {
+    arrival.current = "";
+    if (savedResult) saveResult("");
+  });
   useLayoutEffect(() => {
-    if (picked) return;
+    if (picked || arrival.current) return;
+    consume();
     const saved = bookmark.current;
     bookmark.current = null;
     if (document.activeElement?.closest("dialog")) return;
@@ -95,12 +110,68 @@ export function useSearchInsert(
     revealControl(target, saved.top);
     return turnInsert(row.querySelector(".search-poster"), false);
   }, [input, picked]);
+
+  // A saved series can move to the local list immediately or reappear only
+  // after its catalogue alias arrives. Never focus another result at its slot.
+  useLayoutEffect(() => {
+    if (!arrival.current) return;
+    const [id = "", top] = arrival.current.split(":");
+    const target = document
+      .getElementById(id)
+      ?.querySelector<HTMLAnchorElement>('a[href^="/show/"]');
+    const stop = cancelOnInput(() => {
+      consume();
+    });
+    if (!target && !ready) {
+      // The router resets the guide offset after layout. Respect input
+      // immediately, but measure scroll from the first frame of Search.
+      let start: number;
+      function moved() {
+        if (window.scrollY !== start) consume();
+      }
+      const frame = requestAnimationFrame(() => {
+        start = window.scrollY;
+        document.addEventListener("scroll", moved);
+      });
+      return () => {
+        cancelAnimationFrame(frame);
+        document.removeEventListener("scroll", moved);
+        stop();
+      };
+    }
+    const frame = requestAnimationFrame(() => {
+      if (!arrival.current) return;
+      stop();
+      consume();
+      if (document.activeElement !== document.body || document.querySelector("dialog[open]"))
+        return;
+      if (!target) {
+        input.current?.focus();
+        return;
+      }
+      target.focus({ preventScroll: true });
+      window.scrollBy({
+        top: target.getBoundingClientRect().top - Number(top),
+        behavior: "instant",
+      });
+      if (!exposed(target)) target.scrollIntoView({ block: "center", behavior: "instant" });
+    });
+    return () => {
+      stop();
+      cancelAnimationFrame(frame);
+    };
+  }, [input, ready]);
   return {
     picked,
     pick,
     open: (id: number, link: HTMLAnchorElement) => {
       origin.current = { link, top: link.getBoundingClientRect().top };
       openPreview(id);
+    },
+    added: () => {
+      const place = bookmark.current;
+      if (place) saveResult(place.id + ":" + String(place.linkTop));
+      setPicked(null);
     },
     back: () => {
       setPicked(null);

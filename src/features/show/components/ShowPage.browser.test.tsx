@@ -12,6 +12,13 @@ afterEach(() => {
   cleanup();
 });
 const show = series("Summer Train");
+const through = page.getByRole("button", { name: "Mark through… · Season 1", exact: true });
+async function chooseRange(code: string) {
+  through.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await page.getByRole("combobox", { name: "Last episode" }).selectOptions(code);
+  return page.getByRole("button", { name: "Mark through " + code, exact: true });
+}
 it.each([320, 390, 1440])(
   "opens the current season and supports watch, undo and bulk actions at %i px",
   async (width) => {
@@ -30,7 +37,7 @@ it.each([320, 390, 1440])(
     for (const name of [
       "Mark all watched · Season 1",
       "Mark all unwatched · Season 1",
-      "Mark through S01E02",
+      "Mark through… · Season 1",
     ]) {
       const button = page.getByRole("button", { name, exact: true });
       await expect.element(button, { timeout: 500 }).toBeVisible();
@@ -128,7 +135,7 @@ it("identifies a held episode change and undo, rolls back failures, and permits 
   await userEvent.keyboard("{Enter}");
   expect(change).toHaveBeenLastCalledWith({ kind: "restore", token: "server-issued-receipt" });
 });
-it("restores only the watch states modified by bulk marks, including a mobile row action", async () => {
+it("restores only the watch states modified by bulk marks, including a mobile range", async () => {
   const change = vi
     .fn<(a: ShowAction) => Promise<ShowChangeResult>>()
     .mockResolvedValue({ undoToken: "server-issued-receipt" });
@@ -139,7 +146,7 @@ it("restores only the watch states modified by bulk marks, including a mobile ro
     kind: "restore",
     token: "server-issued-receipt",
   });
-  await page.getByRole("button", { name: "Mark through S01E02" }).click();
+  await (await chooseRange("S01E02")).click();
   await page.getByRole("button", { name: "Undo" }).click();
   expect(change).toHaveBeenLastCalledWith({
     kind: "restore",
@@ -240,7 +247,7 @@ it.each([
   expect(change).toHaveBeenCalledTimes(2);
 });
 
-it("restores the exact episode command when a range update fails and respects user focus during a season save", async () => {
+it("restores the season range command when a range update fails and respects user focus during a season save", async () => {
   const range = deferred(),
     season = deferred();
   const change = vi
@@ -248,8 +255,7 @@ it("restores the exact episode command when a range update fails and respects us
     .mockReturnValueOnce(range.promise)
     .mockReturnValueOnce(season.promise);
   cleanup = mount(<ShowPage show={show} onChange={change} />);
-  const through = page.getByRole("button", { name: "Mark through S01E02" });
-  through.element().focus();
+  (await chooseRange("S01E02")).element().focus();
   await userEvent.keyboard("{Enter}");
   await expect.element(page.getByRole("status")).toHaveTextContent("Marking through S01E02…");
   range.reject(new Error("Offline"));
@@ -299,18 +305,20 @@ it("keeps the submitting episode and season in place when the next episode cross
   await expect.element(tick, { timeout: 500 }).toHaveFocus();
 });
 
-it("explains scope, leaves the exact range control focused and only marks once for held Enter", async () => {
+it("explains scope, returns to the range control and only marks once for held Enter", async () => {
   const change = vi.fn(() => Promise.resolve({ undoToken: "receipt" }));
   cleanup = mount(<ShowPage show={show} onChange={change} />);
-  const range = page.getByRole("button", { name: "Mark through S01E03", exact: true });
+
   await expect
-    .element(range, { timeout: 500 })
+    .element(through, { timeout: 500 })
     .toHaveAccessibleDescription(/earlier episodes.*specials/i);
   const all = page.getByRole("button", { name: "Mark all watched · Season 1" });
   await expect.element(all).toHaveAccessibleDescription(/including unaired/i);
+  const range = await chooseRange("S01E03");
+  await expect.element(range).toHaveAccessibleDescription(/S01E01 through S01E03.*specials/i);
   range.element().focus();
   await userEvent.keyboard("{Enter>3/}");
-  await expect.element(range).toHaveFocus();
+  await expect.element(through).toHaveFocus();
   expect(change).toHaveBeenCalledTimes(1);
   expect(change).toHaveBeenCalledWith({ kind: "upTo", seasonNumber: 1, episodeNumber: 3 });
 });
@@ -321,7 +329,7 @@ it("keeps keyboard focus clear of the watch source on narrow screens", async () 
   await document.fonts.ready;
   page.getByRole("button", { name: "Mark S01E01 unwatched" }).element().focus();
   await userEvent.keyboard("{Tab}");
-  const mark = page.getByRole("button", { name: "Mark through S01E01" });
+  const mark = page.getByRole("button", { name: "Mark S01E02 watched" });
   await expect.element(mark).toHaveFocus();
   const style = getComputedStyle(mark.element());
   const edge =
@@ -374,7 +382,7 @@ it("allows the final maintenance command to scroll clear of Undo", async () => {
       <ShowPage show={show} onChange={() => Promise.resolve({ undoToken: "receipt" })} />
     </main>,
   );
-  await page.getByRole("button", { name: "Mark through S01E02" }).click();
+  await (await chooseRange("S01E02")).click();
   const undo = page.getByRole("button", { name: "Undo" });
   await expect.element(undo).toBeVisible();
   const remove = page.getByRole("button", { name: "Remove show" }).element();
@@ -418,4 +426,30 @@ it("offers Reload when a previous server cannot check the pending Show revision"
     .element(page.getByRole("button", { name: "Reload" }), { timeout: 900 })
     .toBeEnabled();
   expect(page.getByRole("alert").element().textContent).not.toContain("invalid_type");
+});
+
+it("offers Reload when the read after a partial Undo fails without retrying the token", async () => {
+  let reject!: () => void;
+  const refresh = new Promise<void>((_, fail) => {
+    reject = () => {
+      fail(new Error("Offline"));
+    };
+  });
+  const change = vi
+    .fn<(a: ShowAction) => Promise<ShowChangeResult>>()
+    .mockResolvedValueOnce({ undoToken: "receipt" })
+    .mockResolvedValueOnce({ undo: { restored: 1, skipped: 1 }, refresh });
+  cleanup = mount(<ShowPage show={show} onChange={change} />);
+  const mark = page.getByRole("button", { name: "Mark all watched · Season 1", exact: true });
+  await mark.click();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect
+    .element(page.getByText("Restored watch history and kept newer changes."))
+    .toBeVisible();
+  await expect.element(mark, { timeout: 700 }).toBeDisabled();
+  reject();
+  await expect.element(page.getByRole("button", { name: "Reload", exact: true })).toBeEnabled();
+  await expect.element(mark).toBeDisabled();
+  await expect.element(page.getByRole("button", { name: "Retry undo" })).not.toBeInTheDocument();
+  expect(change).toHaveBeenCalledTimes(2);
 });

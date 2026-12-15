@@ -1,5 +1,5 @@
 import { isNavigationClick } from "../../ui/navigation-click";
-import { clearReceipt, exposed } from "../../ui/focus-visible";
+import { cancelOnInput, clearReceipt, exposed } from "../../ui/focus-visible";
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { useEntryText } from "../../ui/entry-memory";
 import { UpcomingRow, type EpisodePrint } from "../../ui/episodes";
@@ -62,9 +62,46 @@ function WeekLink({ airings }: { airings: string }) {
   );
 }
 
+// Rotation can move the focused row above the viewport or behind Undo
+// without another focus event. Stop following when the reader moves on.
+function followRotation(target: HTMLElement) {
+  const orientation = matchMedia("(orientation: landscape)");
+  function reveal() {
+    if (document.activeElement !== target || exposed(target)) return;
+    window.scrollBy({
+      top: Math.floor(target.getBoundingClientRect().top - 8),
+      behavior: "instant",
+    });
+  }
+  // Wait for the rail to reclaim space after its cards resize. The first
+  // animation frame can still precede the ResizeObserver measurement.
+  let frame = 0;
+  function rotate() {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(reveal);
+    });
+  }
+  orientation.addEventListener("change", rotate);
+  const cancel = cancelOnInput(stop);
+  function stop() {
+    orientation.removeEventListener("change", rotate);
+    cancelAnimationFrame(frame);
+    cancel();
+  }
+  return stop;
+}
+
 export function Contents({ arrivals, upcoming }: Props) {
   const [saved, setSaved] = useEntryText("more-arrivals", "closed");
   const expanded = saved === "open";
+  const stop = useRef<(() => void) | null>(null);
+  useLayoutEffect(
+    () => () => {
+      stop.current?.();
+    },
+    [],
+  );
   const list = useId();
   const [first, ...rest] = arrivals;
   if (!first && !upcoming.length) return null;
@@ -75,7 +112,9 @@ export function Contents({ arrivals, upcoming }: Props) {
     <div
       className="weekly-contents"
       onFocus={({ target }) => {
-        if (target.matches(".upcoming a:focus-visible")) clearReceipt(target);
+        if (!target.matches(":focus-visible")) return;
+        if (target.matches(".upcoming a")) clearReceipt(target);
+        stop.current = followRotation(target);
       }}
     >
       {first && (

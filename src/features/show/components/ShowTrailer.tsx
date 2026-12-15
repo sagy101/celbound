@@ -20,6 +20,7 @@ export function ShowTrailer(props: Source) {
       <button
         type="button"
         className="show-trailer-open"
+        title="Series trailer"
         aria-haspopup="dialog"
         aria-label={"Series trailer for " + props.title}
         onKeyDown={ignoreHeldEnter}
@@ -27,7 +28,8 @@ export function ShowTrailer(props: Source) {
           setOpen(true);
         }}
       >
-        <Icon name="trailer" /> Trailer
+        <Icon name="trailer" />
+        <span>Trailer</span>
       </button>
       {open && (
         <TrailerSheet

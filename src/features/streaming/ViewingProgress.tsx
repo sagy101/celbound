@@ -117,6 +117,19 @@ function Unavailable() {
   return <p role="alert">This episode is no longer available. Choose another episode.</p>;
 }
 
+// Keep mounted listings while checking. Only automatic mode can fall back to general listings.
+function progressView(
+  shown: Target | undefined,
+  latest: Target | "failed" | undefined,
+  chosen: boolean,
+) {
+  if (latest === undefined) return { status: "pending", target: shown } as const;
+  if (latest === "failed") return { status: "failed", target: chosen ? undefined : null } as const;
+  if (chosen && !latest?.episode) return { status: "unavailable" } as const;
+  if (!deepEqual(latest, shown)) return { status: "changed", target: shown, next: latest } as const;
+  return { status: "confirmed", target: shown } as const;
+}
+
 function ProgressCheck({
   id,
   title,
@@ -160,23 +173,22 @@ function ProgressCheck({
       document.removeEventListener("visibilitychange", check);
     };
   }, [id, season, choice, choiceName, readTarget, attempt, issueDate, scopeKey]);
-  const pending = latest === undefined;
-  const failed = latest === "failed";
-  if (choice && !pending && !failed && !latest?.episode) return <Unavailable />;
-  const changed = !pending && !failed && !deepEqual(latest, shown);
-  const hidden = pending || changed;
+  const view = progressView(shown, latest, !!choice);
+  if (view.status === "unavailable") return <Unavailable />;
+  const { status, target, next } = view;
+  const hidden = status === "pending" || status === "changed";
   const scope = season ? "Season " + String(season) : "series";
   return (
     <>
-      {shown && !failed && (
-        <Bookmark chosen={!!choice} title={title} key={shown.episode?.id} target={shown} />
+      {target && (
+        <Bookmark chosen={!!choice} title={title} key={target.episode?.id} target={target} />
       )}
-      {pending && (
+      {status === "pending" && (
         <p className="checking-services" role="status">
           Checking your progress…
         </p>
       )}
-      {failed && (
+      {status === "failed" && (
         <>
           <p role="alert">
             Couldn’t check your progress.{!choice && ` Showing ${scope} listings.`}
@@ -190,16 +202,16 @@ function ProgressCheck({
           </ViewingAction>
         </>
       )}
-      {changed && (
+      {status === "changed" && (
         <>
           <p role="status">
-            Your library now shows {latest && latest.title !== shown?.title && latest.title + " · "}
-            {description(latest)}
-            {latest?.episode?.name && " · " + latest.episode.name}
+            Your library now shows {next && next.title !== target?.title && next.title + " · "}
+            {description(next)}
+            {next?.episode?.name && " · " + next.episode.name}
           </p>
           <ViewingAction
             onPress={() => {
-              setShown(latest);
+              setShown(next);
             }}
           >
             Refresh episode
@@ -207,7 +219,7 @@ function ProgressCheck({
         </>
       )}
       <div ref={hidden ? undefined : restoreViewingFocus} hidden={hidden}>
-        {failed ? !choice && children(null) : shown !== undefined && children(shown)}
+        {target !== undefined && children(target)}
       </div>
     </>
   );

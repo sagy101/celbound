@@ -64,6 +64,9 @@ function UnprintedJacket() {
   );
 }
 
+// Chromium can report an unzoomed viewport one float32 step above 1.
+const unzoomedScale = 1 + 2 ** -23;
+
 interface Pull {
   start: Touch;
   guide: Guide;
@@ -102,7 +105,7 @@ export function StoryPlate({
       !start ||
       start.clientX < 32 ||
       start.clientX > innerWidth - 32 ||
-      (window.visualViewport?.scale ?? 1) > 1
+      (window.visualViewport?.scale ?? 1) > unzoomedScale
     )
       return;
     pull.current = { start, direction: 0, guide };
@@ -118,10 +121,15 @@ export function StoryPlate({
     }
     const x = action.start.clientX - finger.clientX;
     const y = action.start.clientY - finger.clientY;
-    if (Math.hypot(x, y) < 10 && !action.direction) return;
+    const horizontal = Math.abs(x) > 1.5 * Math.abs(y);
+    if (!action.direction) {
+      // Allow a brief diagonal start without delaying clear turns or reviving a scroll.
+      const diagonal = !horizontal && Math.abs(x) >= Math.abs(y);
+      if (Math.hypot(x, y) < (diagonal ? 20 : 10)) return;
+    }
     const step = Math.sign(x);
     if (
-      Math.abs(x) <= 1.5 * Math.abs(y) ||
+      !horizontal ||
       (action.direction && action.direction !== step) ||
       guide.index + step < 0 ||
       guide.index + step >= guide.total
@@ -145,7 +153,7 @@ export function StoryPlate({
       !guide ||
       !action?.direction ||
       event.touches.length ||
-      (window.visualViewport?.scale ?? 1) > 1 ||
+      (window.visualViewport?.scale ?? 1) > unzoomedScale ||
       finger?.identifier !== action.start.identifier
     )
       return;

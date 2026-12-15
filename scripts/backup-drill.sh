@@ -16,6 +16,10 @@ cleanup() {
 }
 trap 'cleanup "$?"' EXIT
 
+# A restrictive checkout can leave the root-owned template unreadable after COPY.
+docker run --rm --pull=never --network none --user node --entrypoint sh "$image" -ec '
+  test -r /etc/litestream.yml || { echo "Runtime cannot read the Litestream configuration" >&2; exit 1; }
+'
 fixture=(-e R2_BUCKET=fixture -e R2_ENDPOINT=http://127.0.0.1 -e R2_ACCESS_KEY_ID=fixture-key -e R2_SECRET_ACCESS_KEY=fixture-secret)
 for missing in R2_ENDPOINT R2_BUCKET R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY; do
   if docker run --rm --pull=never --network none "${fixture[@]}" -e "$missing=" "$image" true >"$scratch/partial.log" 2>&1; then

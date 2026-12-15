@@ -30,6 +30,7 @@ export function ShowHero({
   readTrailer?: ReadTrailer | undefined;
 }) {
   const bind = useEpisodePress(pending, next && [next], show);
+  const hasMedia = Boolean(streaming) || Boolean(readTrailer);
   const hasAbout = Boolean(show.overview || show.networks.length);
   const facts = showFacts(show, today);
   const metadata = [show.firstAirDate?.slice(0, 4), ...show.genres].filter(Boolean).join(" · ");
@@ -54,27 +55,19 @@ export function ShowHero({
           )}
         </Poster>
         <div className="show-title">
-          <div className="show-heading-actions">
-            <span className="show-kicker">{statusLabels[show.status]}</span>
-            {readTrailer && (
-              <ShowTrailer
-                key={show.tmdbId}
-                id={show.tmdbId}
-                title={show.name}
-                read={readTrailer}
-              />
-            )}
-          </div>
+          <span className="show-kicker" data-quiet={show.status === "watching" || undefined}>
+            {statusLabels[show.status]}
+          </span>
           <h2 tabIndex={-1}>{show.name}</h2>
           {metadata && <p className="show-metadata">{metadata}</p>}
         </div>
-        {(hasAbout || streaming) && (
+        {(hasAbout || hasMedia) && (
           <div className="show-info">
             {hasAbout && (
               <ReadingInsert
                 className="show-overview"
                 icon="book"
-                label={streaming ? "About" : "About this series"}
+                label={hasMedia ? "About" : "About this series"}
                 accessibleLabel="About this series"
               >
                 {show.overview && <p>{show.overview}</p>}
@@ -84,6 +77,14 @@ export function ShowHero({
               </ReadingInsert>
             )}
             {streaming}
+            {readTrailer && (
+              <ShowTrailer
+                key={show.tmdbId}
+                id={show.tmdbId}
+                title={show.name}
+                read={readTrailer}
+              />
+            )}
           </div>
         )}
         <div className="show-readout">

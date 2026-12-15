@@ -118,7 +118,15 @@ it.each([320, 390, 640, 720, 1024])(
       expect(box.width).toBeGreaterThanOrEqual(240);
       expect(box.top).toBeGreaterThan(0);
       expect(box.bottom).toBeLessThan(innerHeight - 88);
-      for (const name of ["Mark S02E1041 watched", "Mark through S02E1041"]) {
+      for (const name of [
+        "Mark S02E1041 watched",
+        "Mark through… · Season 2",
+        "Mark through S02E1041",
+      ]) {
+        if (name === "Mark through S02E1041") {
+          await userEvent.keyboard("{Enter}");
+          await page.getByRole("combobox", { name: "Last episode" }).selectOptions("S02E1041");
+        }
         const action = page.getByRole("button", { name }).element();
         action.focus();
         action.scrollIntoView({ block: "center" });

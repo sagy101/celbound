@@ -397,7 +397,7 @@ it("joins only the original capture costs to a reversed pair and keeps replay fr
   const { args, send, read, out, path } = setup();
   const summary = await runCapture(args, key, send);
   const labels = join(out, "labels.json");
-  writeFileSync(labels, JSON.stringify(sampleOutcomes(manifest)));
+  writeFileSync(labels, JSON.stringify(sampleOutcomes(manifest)), { mode: 0o600 });
   const files = (arm: string) => [
     arm,
     join(out, arm + ".receipt.json"),
@@ -418,7 +418,14 @@ it("joins only the original capture costs to a reversed pair and keeps replay fr
       ],
       { env: {}, encoding: "utf8", timeout: 8000 },
     );
-  const option = ["--summary", join(out, "summary.json")];
+  const original = join(out, "summary.json");
+  const option = ["--summary", original];
+  chmodSync(original, 0o644);
+  const exposed = command("--paired-json", ...option);
+  expect(exposed.status).toBe(1);
+  expect(exposed.stdout).toBe("");
+  expect(exposed.stderr).not.toContain(out);
+  chmodSync(original, 0o600);
   const json = command("--paired-json", ...option);
   expect(json.status, json.stderr).toBe(0);
   expect(JSON.parse(json.stdout)).toMatchObject({

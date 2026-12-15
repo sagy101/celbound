@@ -82,7 +82,10 @@ function RootComponent() {
     country: account.preferences.country ?? account.deviceCountry,
     services: account.preferences.services,
     setDirectoryOpen,
-    loading: !viewingActive || account.status === "pending",
+    loading:
+      !viewingActive ||
+      account.status === "pending" ||
+      (account.preferences.country === null && account.devicePending),
     error: account.status === "error" || account.status === "stale",
     openSettings,
   };

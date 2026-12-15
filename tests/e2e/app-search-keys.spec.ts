@@ -74,6 +74,21 @@ test("a held Search slash stays out of the query but a fresh slash can repeat", 
   await expect(input).toHaveValue("//");
 });
 
+test("chapter and help shortcuts stay text until focus leaves Search", async ({ page }) => {
+  const query = page.getByRole("searchbox");
+  await page.keyboard.press("/");
+  await expect(query).toBeFocused();
+  await page.keyboard.press("g");
+  await page.keyboard.press("l");
+  await page.keyboard.press("?");
+  await expect(query).toHaveValue("gl?");
+
+  await page.getByRole("link", { name: "Search", exact: true }).focus();
+  await page.keyboard.press("g");
+  await page.keyboard.press("l");
+  await expect(page).toHaveURL("/library");
+});
+
 for (const interruption of ["blur", "visibilitychange"]) {
   test("releases the Search key on " + interruption + " without a keyup", async ({ page }) => {
     const input = page.getByRole("searchbox");

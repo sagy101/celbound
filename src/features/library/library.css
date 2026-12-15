@@ -503,6 +503,10 @@
   left: var(--space-2);
   right: auto;
   height: 36px;
+}
+/* The dark red ribbon also needs paper against dark poster artwork. */
+.library-grid [data-stock="canary"] a[aria-current="location"]::after,
+.library-grid[data-layout="Spines"] a[aria-current="location"]::after {
   box-shadow:
     inset 2px 0 var(--paper),
     inset -2px 0 var(--paper);

@@ -17,7 +17,8 @@ export type ShowAction =
   | { kind: "status"; status: LibraryShow["manualStatus"] }
   | { kind: "refresh" }
   | { kind: "remove" };
-export type ShowChangeResult = (Partial<EpisodeReceipt> & { undo?: UndoOutcome }) | undefined;
+export type ShowChangeResult =
+  (Partial<EpisodeReceipt> & { undo?: UndoOutcome; refresh?: Promise<void> }) | undefined;
 const messages = {
   season: "Season updated",
   upTo: "Episodes marked watched",
@@ -116,6 +117,7 @@ export function useShowActions(
       const token = result?.undoToken;
       finish(target, {
         kind: "saved",
+        refresh: result?.refresh,
         ...(result?.undo
           ? undoNotice(result.undo)
           : { message: token === null ? "Watch status unchanged." : message }),

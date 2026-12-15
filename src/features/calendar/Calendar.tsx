@@ -13,6 +13,7 @@ import {
   type CalendarShow,
   type View,
 } from "./dates";
+import { CalendarBookmark } from "./CalendarBookmark";
 import { DateIndex } from "./DateIndex";
 import { useCalendarTurn } from "./use-calendar-turn";
 import "./calendar.css";
@@ -208,6 +209,7 @@ export function Calendar({
           }}
         />
       )}
+      {days.size > 0 && <CalendarBookmark page={page} />}
       {shows && days.size === 0 && (
         <p className="calendar-empty calendar-break" role="status" aria-busy={refreshing}>
           No episodes this {view}.

@@ -6,10 +6,39 @@ import { releaseMatch } from "./release";
 
 const responseBody = z.json();
 const batch = z.strictObject({
-  pages: z.array(z.json()).min(1),
+  pages: z.array(responseBody).min(1),
   mapping: z.array(z.json()),
   observations: z.array(z.strictObject({ requested: z.int().positive(), response: responseBody })),
 });
+
+// The app's seasonal query limits each page to 50 non-adult anime. An
+// operator capture can include extra evidence that parseLineup would strip.
+const seasonalPage = z.object({
+  pageInfo: z.object({ currentPage: z.int().nullish() }).optional(),
+  media: z
+    .array(z.object({ type: z.literal("ANIME").nullish(), isAdult: z.literal(false).nullish() }))
+    .max(50),
+});
+const capture = z.object({
+  errors: z.array(z.json()).max(0).optional(),
+  data: z.object({ Page: seasonalPage }),
+});
+
+function readSeasonalPage(page: z.infer<typeof responseBody>, position: number, pageCount: number) {
+  const evidence = capture.safeParse(page);
+  if (!evidence.success) throw Error("Inconsistent seasonal query");
+  const ordinal = evidence.data.data.Page.pageInfo?.currentPage;
+  const { pageInfo, media } = parseLineup(page);
+  const more = position < pageCount;
+  if (
+    (ordinal != null && ordinal !== position) ||
+    pageInfo?.hasNextPage !== more ||
+    (more && media.length === 0)
+  ) {
+    throw Error("Inconsistent seasonal pagination");
+  }
+  return media;
+}
 
 function outcome(release: Release, response: z.infer<typeof responseBody> | undefined) {
   if (response === undefined) return "unobserved";
@@ -37,12 +66,7 @@ export function releaseCoverage(input: string) {
   const counts = { releases: 0, missing: 0, conflict: 0, candidates: 0, ratings };
   const seen = new Set<number>();
   for (const [i, page] of pages.entries()) {
-    z.object({ errors: z.array(z.json()).max(0).optional() }).parse(page);
-    const { pageInfo, media } = parseLineup(page);
-    const more = i < pages.length - 1;
-    if (pageInfo?.hasNextPage !== more || (more && media.length === 0)) {
-      throw Error("Inconsistent seasonal pagination");
-    }
+    const media = readSeasonalPage(page, i + 1, pages.length);
     for (const anime of media) {
       if (seen.has(anime.id)) throw Error("Repeated seasonal release");
       seen.add(anime.id);

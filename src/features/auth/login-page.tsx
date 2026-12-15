@@ -2,6 +2,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import masthead from "@fontsource/dela-gothic-one/files/dela-gothic-one-latin-400-normal.woff2?inline";
 import body from "@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-500-normal.woff2?inline";
 import bold from "@fontsource/zen-kaku-gothic-new/files/zen-kaku-gothic-new-latin-700-normal.woff2?inline";
+import { readEnv } from "../../lib/env";
+import { countryDatabase } from "../settings/country-database";
+import { hasSession } from "./session";
 import loginCss from "./login.css?inline";
 
 function fontFace(family: string, weight: number, font: string) {
@@ -17,23 +20,53 @@ const submitFeedback = `
   const form = document.querySelector("form");
   const button = form.querySelector("button");
   const announcement = form.querySelector("[role=status]");
-  form.addEventListener("submit", event => {
+  // A held Enter can repeat after Stop re-enables the form.
+  form.addEventListener("keydown", event => {
+    if (event.key === "Enter" && event.repeat) event.preventDefault();
+  });
+  form.addEventListener("submit", async event => {
     if (button.disabled) {
       event.preventDefault();
       return;
     }
+    event.preventDefault();
     button.disabled = true;
     button.textContent = "Unlocking…";
     announcement.textContent = button.textContent;
+    await clearDeviceLocation();
+    form.submit();
   });
-  window.addEventListener("pageshow", () => {
+  const resetUnlock = () => {
     button.disabled = false;
     button.textContent = "Unlock";
     announcement.textContent = "";
+  };
+  window.addEventListener("pageshow", resetUnlock);
+  // Stopping a native POST can leave this document in place without pageshow.
+  window.navigation?.addEventListener("navigate", event => {
+    if (event.formData && event.destination.url === form.action) {
+      event.signal.addEventListener("abort", resetUnlock, { once: true });
+    }
   });
 `;
 
-export function loginPage(message?: string, status = 200, headers?: Record<string, string>) {
+export function loginPage(
+  request: Request,
+  message?: string,
+  status = 200,
+  headers?: Record<string, string>,
+) {
+  const signedIn = hasSession(request.headers.get("cookie"), readEnv().SESSION_SECRET);
+  // The HttpOnly cookie may have expired since this form opened. An explicit
+  // Unlock starts over, including a voluntary renewal. A valid visit does not.
+  const script = `
+    const { clearCountrySession } = (${countryDatabase.toString()})();
+    const clearDeviceLocation = () => clearCountrySession().catch(() => {
+      console.warn("Device country cleanup failed.");
+    });
+    ${signedIn ? "" : "clearDeviceLocation();"}
+    ${submitFeedback}
+  `;
   const html = renderToStaticMarkup(
     <html lang="en">
       <head>
@@ -71,7 +104,7 @@ export function loginPage(message?: string, status = 200, headers?: Record<strin
             <span className="login-announcement" role="status" />
           </form>
         </main>
-        <script>{submitFeedback}</script>
+        <script>{script}</script>
       </body>
     </html>,
   );

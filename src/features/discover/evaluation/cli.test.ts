@@ -8,6 +8,7 @@ import {
   readFileSync,
   rmSync,
   statSync,
+  unlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -32,6 +33,19 @@ function runInLocale(locale: string, ...args: string[]) {
   );
 }
 
+function rejectLinked(file: string, ...args: string[]) {
+  const alias = file + ".link";
+  linkSync(file, alias);
+  try {
+    const result = run(...args);
+    expect(result.status, result.stderr).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toContain(file);
+  } finally {
+    unlinkSync(alias);
+  }
+}
+
 it("freezes once in private storage and reproduces the exact replay without echoing private data", () => {
   const root = mkdtempSync(join(tmpdir(), "eval-"));
   try {
@@ -43,7 +57,8 @@ it("freezes once in private storage and reproduces the exact replay without echo
     expect(statSync(saved).mode & 0o777).toBe(0o600);
     expect(run("--freeze", source, saved).status).toBe(1);
     const data = sampleOutcomes(readFrozen(readFileSync(saved, "utf8")));
-    writeFileSync(outcomes, JSON.stringify(data));
+    writeFileSync(outcomes, JSON.stringify(data), { mode: 0o600 });
+    rejectLinked(outcomes, "--replay", saved);
     const first = run("--replay", saved);
     expect(first.status).toBe(0);
     expect(first.stdout).toContain('"apiCalls": 0');
@@ -123,7 +138,7 @@ it("measures lost conflicts on the actual slots without outcomes or identifiable
     s.context = Object.fromEntries(names.map((k, i) => [k, i < 16 ? 20 : -2]));
     for (const item of s.candidates) item.features = Object.fromEntries(names.map((k) => [k, 1]));
     const file = join(root, "manifest.json");
-    writeFileSync(file, JSON.stringify(freeze([s])));
+    writeFileSync(file, JSON.stringify(freeze([s])), { mode: 0o600 });
     const response = run("--inputs", file);
     expect(response.status, response.stderr).toBe(0);
     expect(response.stdout).not.toContain("Private");
@@ -151,8 +166,9 @@ it("reproduces both aggregate report formats without exposing inputs or private 
     const input = freeze([{ ...sample(), caseId: 91459937 }]);
     const outcomes = file + ".outcomes.json";
     const data = sampleOutcomes(input);
-    writeFileSync(file, JSON.stringify(input));
-    writeFileSync(outcomes, JSON.stringify(data));
+    writeFileSync(file, JSON.stringify(input), { mode: 0o600 });
+    writeFileSync(outcomes, JSON.stringify(data), { mode: 0o600 });
+    rejectLinked(file, "--report", file);
     const first = run("--report", file);
     expect(first.status, first.stderr).toBe(0);
     expect(first.stdout).toBe(run("--report", file, outcomes).stdout);
@@ -222,11 +238,12 @@ it("accepts a separate request receipt and suppresses details on a mismatched fi
     );
     const [a, b] = variants;
     if (!a || !b) throw Error("Missing simulations");
-    writeFileSync(path("input"), JSON.stringify(frozen));
-    writeFileSync(path("labels"), JSON.stringify(sampleOutcomes(frozen)));
-    writeFileSync(path("receipt"), JSON.stringify(a.receipt));
-    writeFileSync(path("recording"), JSON.stringify(a.recorded));
+    writeFileSync(path("input"), JSON.stringify(frozen), { mode: 0o600 });
+    writeFileSync(path("labels"), JSON.stringify(sampleOutcomes(frozen)), { mode: 0o600 });
+    writeFileSync(path("receipt"), JSON.stringify(a.receipt), { mode: 0o600 });
+    writeFileSync(path("recording"), JSON.stringify(a.recorded), { mode: 0o600 });
     const args = [path("input"), path("labels"), path("receipt"), path("recording")];
+    rejectLinked(path("recording"), "--report-json", ...args);
     const saved = run("--report-json", ...args);
     expect(saved.status).toBe(0);
     expect(JSON.parse(saved.stdout)).toMatchObject({
@@ -257,7 +274,7 @@ it("replays two declared arms across locales without disclosing private paths or
     const frozen = freeze([{ ...fixture, caseId: 91459937 }]);
     const file = (name: string, data: object) => {
       const path = join(folder, name);
-      writeFileSync(path, JSON.stringify(data));
+      writeFileSync(path, JSON.stringify(data), { mode: 0o600 });
       return path;
     };
     const { variants } = await capture(
@@ -285,6 +302,7 @@ it("replays two declared arms across locales without disclosing private paths or
         file(arm + ".recorded", recorded),
       ]),
     ];
+    rejectLinked(join(folder, "deployed.receipt"), "--paired-json", ...args);
     const json = run("--paired-json", ...args);
     expect(json.status, json.stderr).toBe(0);
     const swedish = runInLocale("sv_SE.UTF-8", "--paired-json", ...args);
@@ -327,7 +345,8 @@ it("compares list composition before follow-up without inventing starts or expos
       mal: { mean: c.id === 3 ? 10 : c.id === 1 ? 9 : 5, votes: 2, at: s.cutoff },
     }));
     const file = join(root, "manifest.json");
-    writeFileSync(file, JSON.stringify(freeze([s])));
+    writeFileSync(file, JSON.stringify(freeze([s])), { mode: 0o600 });
+    rejectLinked(file, "--audience-preview", file);
     const result = run("--audience-preview", file);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).not.toMatch(/Quiet|candidates|slots|votes|scored|start|mrr/);
@@ -379,8 +398,11 @@ it("compares repeated inputs from separate private files even when local case nu
     const s = sample();
     const first = join(root, "earlier.json");
     const second = join(root, "later.json");
-    writeFileSync(first, JSON.stringify(freeze([s])));
-    writeFileSync(second, JSON.stringify(freeze([{ ...s, cutoff: s.cutoff + 1 }])));
+    writeFileSync(first, JSON.stringify(freeze([s])), { mode: 0o600 });
+    writeFileSync(second, JSON.stringify(freeze([{ ...s, cutoff: s.cutoff + 1 }])), {
+      mode: 0o600,
+    });
+    rejectLinked(second, "--inputs", first, second);
     const result = run("--inputs", first, second);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).not.toMatch(/private-coverage|Quiet|[a-f0-9]{32}/);

@@ -1,18 +1,22 @@
 import { enableCatalogFixture } from "./library-fixture";
 import { test, expect, type Page } from "@playwright/test";
+import { countryRows, detectCountry } from "./device-country";
 import { deferred } from "../../src/tests/deferred";
 
 test.afterEach(async ({ page }) => {
   await page.unrouteAll({ behavior: "wait" });
 });
 
-async function signIn(page: Page, configured = true) {
+async function unlock(page: Page) {
   const pass = process.env.E2E_OWNER_PASSPHRASE;
   if (!pass) throw Error("Requires isolated browser test");
-  await page.goto("/");
   await page.getByLabel("Passphrase").fill(pass);
   await page.getByRole("button", { name: "Unlock" }).click();
   await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
+}
+async function signIn(page: Page, configured = true) {
+  await page.goto("/");
+  await unlock(page);
   if (configured) await enableCatalogFixture(page);
 }
 const catalog = async (
@@ -135,9 +139,10 @@ test("a deliberate location check keeps only a country and timestamp on the devi
   await detect.click();
   await expect(sheet.getByRole("button", { name: "Refresh location" })).toBeVisible();
   await expect(sheet.getByText("Japan", { exact: true })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("celbound.device-country"))).toMatch(
-    /^JP:\d+$/,
-  );
+  expect(await countryRows(page)).toEqual([{ country: "JP", saved: expect.any(Number) }]);
+  expect(
+    await page.evaluate(() => localStorage.getItem("celbound.device-country.pending")),
+  ).toBeNull();
   await page.reload();
   await expect(sheet.getByRole("button", { name: "Refresh location" })).toBeVisible();
   expect(transmitted).toBe(false);
@@ -178,29 +183,29 @@ test("a manual choice cancels a delayed location check even before Save", async 
   await (await response).finished();
   await country.selectOption("");
   await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("celbound.device-country"))).toBeNull();
+  await expect.poll(() => countryRows(page)).toEqual([]);
 });
 
 test("denied refresh identifies the last known country and keeps a manual choice available", async ({
   context,
   page,
 }) => {
-  await context.grantPermissions([]);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.setViewportSize({ width: 360, height: 800 });
   await signIn(page);
-  const previous = "JP:" + String(Date.now());
-  await page.evaluate((value) => {
-    localStorage.setItem("celbound.device-country", value);
-  }, previous);
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
+  const previous = await detectCountry(page);
+  await context.clearPermissions();
+  await context.grantPermissions([]);
   const refresh = page.getByRole("button", { name: "Refresh location" });
   await refresh.focus();
   await page.keyboard.press("Enter");
   await expect(page.getByText(/choose a country above/i)).toBeVisible();
   await expect(refresh).toBeFocused();
   await expect(page.getByText(/last known country.*Japan/i)).toBeVisible();
-  expect(await page.evaluate(() => localStorage.getItem("celbound.device-country"))).toBe(previous);
+  await expect.poll(() => countryRows(page)).toEqual(previous);
+  expect(
+    await page.evaluate(() => localStorage.getItem("celbound.device-country.pending")),
+  ).toBeNull();
   const retry = page.getByRole("button", { name: "Retry countries" });
   await expect(page.getByRole("button", { name: "Retry services" })).toBeVisible();
   await catalog(page, ["US"]);
@@ -243,4 +248,203 @@ test("a first visit without a TMDB token explains setup and keeps privacy availa
   await expect(sheet.getByRole("button", { name: "Use my location" })).toHaveCount(0);
   await sheet.getByRole("button", { name: "Discover privacy" }).click();
   await expect(sheet.getByText("Off", { exact: true })).toHaveCount(2);
+});
+
+test("country session survives reopening but ends with unauthenticated navigation", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  const saved = await detectCountry(page);
+  await page.evaluate(() => {
+    localStorage.setItem("other", "retained");
+  });
+  const other = await context.newPage();
+  await enableCatalogFixture(other);
+  await other.goto("/settings");
+  await expect(other.getByRole("button", { name: "Refresh location" })).toBeVisible();
+  await page.goto("/login");
+  expect(await countryRows(page)).toEqual(saved);
+  await context.clearCookies();
+  await page.goto("/settings");
+  await expect(page.getByLabel("Passphrase")).toBeVisible();
+  await expect.poll(() => countryRows(page)).toEqual([]);
+  expect(await page.evaluate(() => localStorage.getItem("other"))).toBe("retained");
+  await expect(other.getByRole("button", { name: "Use my location" })).toBeVisible();
+  await signIn(page);
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
+});
+
+for (const action of ["signs back in", "loses access offline"]) {
+  test(
+    "country session drops a late location reply when another tab " + action,
+    async ({ page, context }) => {
+      await context.addInitScript(() => {
+        Reflect.deleteProperty(window, "BroadcastChannel");
+      });
+      await context.grantPermissions(["geolocation"]);
+      await context.setGeolocation({ latitude: 35.6762, longitude: 139.6503 });
+      await signIn(page);
+      const other = await context.newPage();
+      await other.goto("/");
+      await expect(other.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
+      await page.goto("/settings");
+      await expect(page.getByRole("button", { name: "Retry countries" })).toBeVisible();
+      // Hold an approved account read so a later cookie change cannot turn it into a 401.
+      // No follow-up catalog request can rescue a stale write with another 401.
+      await page.route("**/_serverFn/**", (route) => route.fulfill({ status: 503 }));
+      const checked = deferred<undefined>();
+      const release = deferred<undefined>();
+      await page.route(
+        "**/_serverFn/**",
+        async (route) => {
+          const response = await route.fetch();
+          checked.resolve(undefined);
+          await release.promise;
+          await route.fulfill({ response });
+        },
+        { times: 1 },
+      );
+      await page.getByRole("button", { name: "Use my location" }).click();
+      await checked.promise;
+      try {
+        await context.clearCookies();
+        if (action === "signs back in") await signIn(other);
+        else {
+          await other.route("**/login", (route) => route.fulfill({ status: 503, body: "Offline" }));
+          await other.getByRole("link", { name: "Library", exact: true }).click();
+          await expect(other.getByText("Offline")).toBeVisible();
+        }
+      } finally {
+        release.resolve(undefined);
+      }
+      await expect(page.getByRole("button", { name: "Locating…" })).toHaveCount(0);
+      await expect.poll(() => countryRows(page)).toEqual([]);
+    },
+  );
+}
+
+test("country session rejects the first prompt if the session ended before permission", async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 35.6762, longitude: 139.6503 });
+  await signIn(page);
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "Retry countries" })).toBeVisible();
+  await page.evaluate(() => {
+    const geolocation = navigator.geolocation;
+    const locate = geolocation.getCurrentPosition.bind(geolocation);
+    geolocation.getCurrentPosition = (...args) => {
+      window.addEventListener(
+        "allow-location",
+        () => {
+          locate(...args);
+        },
+        { once: true },
+      );
+    };
+  });
+  await page.getByRole("button", { name: "Use my location" }).click();
+  await expect(page.getByRole("button", { name: "Locating…" })).toBeVisible();
+  await context.clearCookies();
+  await signIn(await context.newPage());
+  await page.evaluate(() => window.dispatchEvent(new Event("allow-location")));
+  await expect(page.getByRole("button", { name: "Locating…" })).toHaveCount(0);
+  await expect.poll(() => countryRows(page)).toEqual([]);
+  expect(
+    await page.evaluate(() => localStorage.getItem("celbound.device-country.pending")),
+  ).toBeNull();
+});
+
+for (const session of ["ended", "still valid"]) {
+  test(
+    "country session resets when submitting an open login form, session " + session,
+    async ({ page, context }) => {
+      await signIn(page);
+      const saved = await detectCountry(page);
+      await page.evaluate(() => {
+        localStorage.setItem("other", "retained");
+      });
+      await page.goto("/login");
+      await page.getByRole("button", { name: "Unlock" }).click();
+      expect(await countryRows(page)).toEqual(saved);
+      if (session === "ended") await context.clearCookies();
+      await unlock(page);
+      await expect.poll(() => countryRows(page)).toEqual([]);
+      expect(
+        await page.evaluate(() => localStorage.getItem("celbound.device-country.pending")),
+      ).toBeNull();
+      expect(await page.evaluate(() => localStorage.getItem("other"))).toBe("retained");
+    },
+  );
+}
+
+test("country session storage denial leaves login and manual selection usable", async ({
+  page,
+  context,
+}) => {
+  await context.addInitScript(() => {
+    Object.defineProperty(window, "indexedDB", {
+      get() {
+        throw new DOMException("Unavailable", "SecurityError");
+      },
+    });
+  });
+  await signIn(page);
+  await page.goto("/settings");
+  const retry = page.getByRole("button", { name: "Retry countries" });
+  await expect(retry).toBeVisible();
+  await catalog(page, ["US"]);
+  await retry.click();
+  const manual = page.getByLabel("Viewing country");
+  await manual.selectOption("US");
+  await expect(manual).toHaveValue("US");
+});
+
+test("country session cannot reuse an old detection when login storage was denied", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  await detectCountry(page);
+  await context.clearCookies();
+  await page.addInitScript(() => {
+    if (location.pathname === "/login") {
+      Object.defineProperty(window, "indexedDB", {
+        get() {
+          throw new DOMException("Unavailable", "SecurityError");
+        },
+      });
+    }
+  });
+  await signIn(page);
+  await page.goto("/settings");
+  await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
+  await expect.poll(() => countryRows(page)).toEqual([]);
+  await detectCountry(page);
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Refresh location" })).toBeVisible();
+});
+
+function stallCountryOpen() {
+  Object.defineProperty(indexedDB, "open", { value: () => new EventTarget() });
+}
+test("country session stalled storage cannot block Unlock", async ({ page }) => {
+  await page.addInitScript(stallCountryOpen);
+  await signIn(page);
+  await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
+});
+test("country session stalled storage cannot keep a rejected document visible", async ({
+  page,
+  context,
+}) => {
+  await signIn(page);
+  await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
+  await page.evaluate(stallCountryOpen);
+  await context.clearCookies();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page.getByLabel("Passphrase")).toBeVisible({ timeout: 2500 });
 });

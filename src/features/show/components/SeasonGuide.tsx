@@ -1,3 +1,4 @@
+import { EpisodeRange } from "./EpisodeRange";
 import { useEpisodePress } from "./use-episode-press";
 import { useCallback, useId, useRef, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
@@ -76,25 +77,6 @@ function EpisodeRow({
       >
         <Icon name="check" />
       </button>
-      {e.seasonNumber > 0 && (
-        <button
-          type="button"
-          className="show-through"
-          disabled={pending}
-          title={`Mark ${code} and all earlier episodes watched, excluding specials.`}
-          {...bind(e, markUpTo)}
-        >
-          <svg aria-hidden="true" width="22" height="20" viewBox="0 0 26 20">
-            <path
-              d="M1 10l5 5L17 4M11 13l2 2L24 4"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-            />
-          </svg>
-          Mark through <b>{code}</b>
-        </button>
-      )}
       {children}
     </li>
   );
@@ -277,6 +259,16 @@ export function SeasonGuide({
                     </button>
                   );
                 })}
+                {selected > 0 && (
+                  <EpisodeRange
+                    season={selected}
+                    episodes={episodes}
+                    today={today}
+                    pending={pending}
+                    bind={bind}
+                    run={mark}
+                  />
+                )}
               </div>
             </div>
             <ol className="show-episodes">

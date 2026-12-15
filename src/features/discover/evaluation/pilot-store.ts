@@ -1,10 +1,7 @@
 import {
   closeSync,
-  constants,
-  fstatSync,
   fsyncSync,
   openSync,
-  readFileSync,
   readdirSync,
   realpathSync,
   renameSync,
@@ -16,6 +13,7 @@ import {
 import { isAbsolute, join } from "node:path";
 import { publicationTime } from "./snapshot";
 import { inWorktree } from "../../../lib/in-worktree";
+import { readPrivateUtf8 } from "../../../lib/private-file";
 import {
   advanceWindow,
   blockedName,
@@ -42,21 +40,7 @@ export function pilotDirectory(directory: string) {
 }
 
 export function readPilotFile(path: string, limit?: number) {
-  const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const info = fstatSync(file);
-    if (
-      !info.isFile() ||
-      info.nlink !== 1 ||
-      info.uid !== process.getuid?.() ||
-      info.mode & 0o077 ||
-      (limit !== undefined && info.size > limit)
-    )
-      throw Error("Expected a private pilot file");
-    return readFileSync(file, "utf8");
-  } finally {
-    closeSync(file);
-  }
+  return readPrivateUtf8(path, () => Error("Expected a private pilot file"), limit);
 }
 
 const priorName = "case-prior.json";

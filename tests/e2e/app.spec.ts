@@ -1,7 +1,9 @@
 import { test, expect, type Page, type Route } from "@playwright/test";
 import Database from "better-sqlite3";
+import { countryRows, detectCountry } from "./device-country";
 import { join, basename } from "node:path";
 import { enableCatalogFixture } from "./library-fixture";
+import { markThroughSecondEpisode } from "./mark-through";
 
 test("manual watch and undo persist through reload and navigation", async ({ page }) => {
   const dir = process.env.DATA_DIR;
@@ -10,6 +12,7 @@ test("manual watch and undo persist through reload and navigation", async ({ pag
     throw Error("Requires isolated browser test database");
   const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
   try {
+    db.pragma("foreign_keys=ON");
     db.exec(`INSERT INTO show VALUES(7,'Night train','Night train','A train on its final journey.',NULL,NULL,'Returning Series','2020-01-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
  INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
  (1,7,1,1,'Arrival','2020-01-01'),(2,7,1,2,'Departure','2020-01-02'),(3,7,1,3,'Last stop','2020-01-03'),(4,7,1,4,'Reunion','2020-01-04');
@@ -66,8 +69,7 @@ test("manual watch and undo persist through reload and navigation", async ({ pag
         .pluck()
         .all();
     expect(watched()).toEqual([]);
-    const through = page.getByRole("button", { name: "Mark through S01E02" });
-    await through.press("Enter");
+    const through = await markThroughSecondEpisode(page, "keyboard");
     await expect(through).toBeFocused();
     await expect.poll(watched).toEqual([1, 2]);
     await undo.click();
@@ -92,6 +94,7 @@ test("manual watch and undo persist through reload and navigation", async ({ pag
       "true",
     );
   } finally {
+    db.exec("DELETE FROM show WHERE tmdb_id=7 AND name='Night train'");
     db.close();
   }
 });
@@ -120,6 +123,7 @@ test("switching chapters keeps a pending Home watch and Undo alive", async ({ pa
     throw Error("Requires isolated browser test database");
   const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
   try {
+    db.pragma("foreign_keys=ON");
     db.exec(`INSERT INTO show VALUES(79,'Maple','Maple','A city.',NULL,NULL,'Returning Series','2020-01-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
  INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
  (711,79,1,1,'Welcome','2020-01-01'),(712,79,1,2,'Leaves','2020-01-02');
@@ -179,6 +183,7 @@ test("switching chapters keeps a pending Home watch and Undo alive", async ({ pa
       .poll(() => db.prepare("SELECT watched FROM watch_state WHERE episode_id=712").get())
       .toBeUndefined();
   } finally {
+    db.exec("DELETE FROM show WHERE tmdb_id=79 AND name='Maple'");
     db.close();
   }
 });
@@ -245,11 +250,89 @@ test("a signed-out server response clears the signed-in document", async ({ page
   await page.getByLabel("Passphrase").fill(pass);
   await page.getByRole("button", { name: "Unlock" }).click();
   await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
+  await enableCatalogFixture(page);
+  await detectCountry(page);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
+  await page.evaluate(() => {
+    localStorage.setItem("celbound.device-country", "JP:" + String(Date.now()));
+    localStorage.setItem("celbound.device-country.pending", "legacy");
+  });
+  // A rejected request must forget the country even if the login page cannot load.
+  const observer = await page.context().newPage();
+  await observer.goto("/login");
+  let beforeLogin: number | undefined;
+  await page.route("**/login", async (route) => {
+    if (route.request().isNavigationRequest()) beforeLogin = (await countryRows(observer)).length;
+    await route.continue();
+  });
   await page.context().clearCookies();
   await page.getByRole("link", { name: "Library", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/, { timeout: 2000 });
+  expect(beforeLogin).toBe(0);
   await expect(page.getByLabel("Passphrase")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("celbound.device-country"))).toBeNull();
 });
+
+for (const delayed of ["401", "401 from HEAD"]) {
+  test(`a delayed ${delayed} preserves the country detected after signing back in`, async ({
+    page,
+    context,
+  }) => {
+    const pass = process.env.E2E_OWNER_PASSPHRASE;
+    if (!pass) throw Error("Requires isolated browser test");
+    const unlock = async (tab: Page) => {
+      await tab.goto("/");
+      await tab.getByLabel("Passphrase").fill(pass);
+      await tab.getByRole("button", { name: "Unlock" }).click();
+      await expect(tab.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
+    };
+    // A clock tick cannot prove the renewal happened after the request.
+    await page.clock.setFixedTime(new Date());
+    await unlock(page);
+    const held = await page.evaluateHandle((head) => {
+      const send = window.fetch.bind(window);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      // Hold the actual reply after fetch resolves. The HEAD timeout must not
+      // turn a delayed negative result into a network failure on a slow runner.
+      const status = new Promise<number>((resolve) => {
+        window.fetch = async (...args) => {
+          const response = await send(...args);
+          const path = new URL(response.url).pathname;
+          if (
+            head ? path === "/login" && args[1]?.method === "HEAD" : path.startsWith("/_serverFn/")
+          ) {
+            window.fetch = send;
+            resolve(response.status);
+            await gate;
+          }
+          return response;
+        };
+      });
+      return { status, release };
+    }, delayed === "401 from HEAD");
+    await context.clearCookies();
+    const shelf = page.waitForResponse((r) => !!r.request().headers()["x-celbound-shelf"]);
+    await page.getByRole("link", { name: "Library", exact: true }).click();
+    expect((await shelf).status()).toBe(401);
+    expect(await held.evaluate(({ status }) => status)).toBe(401);
+    const renewed = await context.newPage();
+    await unlock(renewed);
+    await enableCatalogFixture(renewed);
+    const saved = await detectCountry(renewed);
+    await held.evaluate(({ release }) => {
+      release();
+    });
+    await expect(page.getByLabel("Passphrase")).toBeVisible();
+    expect(await countryRows(renewed)).toEqual(saved);
+    await renewed.reload();
+    await expect(renewed.getByRole("button", { name: "Refresh location" })).toBeVisible();
+    expect(await countryRows(renewed)).toEqual(saved);
+  });
+}
 
 function testDatabase() {
   const dir = process.env.DATA_DIR;
@@ -275,12 +358,16 @@ function seedShow(id: number, title: string) {
   }
 }
 
-async function blockChanges(page: Page, count: number) {
+async function unlockHome(page: Page) {
   const pass = process.env.E2E_OWNER_PASSPHRASE;
   if (!pass) throw Error("Requires isolated browser test");
   await page.goto("/");
   await page.getByLabel("Passphrase").fill(pass);
   await page.getByRole("button", { name: "Unlock" }).click();
+}
+
+async function blockChanges(page: Page, count: number) {
+  await unlockHome(page);
   await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
   const blocked: Route[] = [];
   await page.route("**/_serverFn/**", async (route) => {
@@ -306,6 +393,129 @@ test.describe("Changes in flight", () => {
       db.close();
     }
   });
+
+  for (const chapter of ["Up Next", "Show"]) {
+    test(`a late ${chapter} refresh leaves Undo usable without replaying Watch`, async ({
+      page,
+    }) => {
+      seedShow(1001, "Sea Glass");
+      await unlockHome(page);
+      await expect(page.locator(".key-guide:enabled")).toBeAttached();
+      if (chapter === "Show") await page.locator('a[href="/show/1001"]').first().click();
+      const mark =
+        chapter === "Show"
+          ? page.getByRole("button", { name: "Mark S01E02 watched", exact: true })
+          : page.getByRole("button", { name: /Mark Sea Glass season 1 episode 2 watched/ });
+      await expect(mark).toBeEnabled();
+      const undo = page.getByRole("button", { name: "Undo", exact: true });
+      const reads: Route[] = [];
+      let writes = 0;
+      await page.route("**/_serverFn/**", async (route) => {
+        if (route.request().method() === "POST") writes++;
+        else if (route.request().method() === "GET" && writes > reads.length && writes <= 2) {
+          reads.push(route);
+          return;
+        }
+        await route.continue();
+      });
+      try {
+        await mark.click();
+        await expect.poll(() => reads.length).toBe(1);
+        await expect(undo).toBeEnabled();
+        const point = (await mark.isVisible()) ? await mark.boundingBox() : null;
+        if (point) await page.mouse.click(point.x + point.width / 2, point.y + point.height / 2);
+        await undo.click({ timeout: 1500 });
+        await expect.poll(() => reads.length).toBe(2);
+        await expect(page.getByText("Watch history restored")).toBeVisible();
+        expect(writes).toBe(2);
+        await expect(mark).toBeDisabled({ timeout: 500 });
+      } finally {
+        await Promise.all(reads.map((read) => read.continue()));
+      }
+      await expect(mark).toBeEnabled();
+      await mark.click();
+      await expect(undo).toBeEnabled();
+      expect(writes).toBe(3);
+      await page.reload();
+      await expect(
+        page.getByRole("button", {
+          name:
+            chapter === "Show"
+              ? "Mark S01E02 unwatched"
+              : /Mark Sea Glass season 1 episode 3 watched/,
+        }),
+      ).toBeEnabled();
+    });
+  }
+
+  for (const [from, to] of [
+    ["Show", "Up Next"],
+    ["Up Next", "Show"],
+    ["Show", "Library"],
+    ["Up Next", "Library"],
+    ["Mark through S01E02", "Up Next"],
+    ["Mark all watched · Season 1", "Library"],
+  ] as const) {
+    test(`a late save from ${from} keeps Undo usable in ${to}`, async ({ page }) => {
+      seedShow(1001, "Sea Glass");
+      const held = await blockChanges(page, 1);
+      const home = page.getByRole("button", { name: /Mark Sea Glass season 1 episode 2 watched/ });
+      const guide = page.getByRole("button", { name: "Mark S01E02 watched", exact: true });
+      const show = page.locator('a[href="/show/1001"]').first();
+      if (from === "Up Next") await home.click();
+      else {
+        await show.click();
+        if (from === "Mark through S01E02") await markThroughSecondEpisode(page, "click");
+        else if (from === "Show") await page.locator(".show-next").click();
+        else await page.getByRole("button", { name: from, exact: true }).click();
+      }
+      const write = await held(0);
+      const spine = page.getByRole("button", { name: "Watch S01E02 · Sea Glass", exact: true });
+      if (to === "Library") {
+        await page.getByRole("link", { name: "Library", exact: true }).click();
+        await page.getByRole("button", { name: "Spines", exact: true }).click();
+        await expect(spine).toBeDisabled();
+      } else if (to === "Up Next") {
+        await page.getByRole("link", { name: "Up Next", exact: true }).click();
+        await expect(page.locator(".weekly-cover")).toBeVisible();
+      } else {
+        await show.click();
+        await expect(page.getByRole("button", { name: "Mark S01E02 unwatched" })).toBeDisabled();
+      }
+
+      // Retain the actual pre-Undo response, even if it arrives after the correction.
+      let release!: () => void;
+      const wait = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let captured = false;
+      const stale = to === "Library" ? spine : to === "Show" ? guide : home;
+      await page.route(
+        "**/_serverFn/**",
+        async (route) => {
+          expect(route.request().method()).toBe("GET");
+          const response = await route.fetch();
+          expect(response.ok()).toBe(true);
+          captured = true;
+          await wait;
+          await route.fulfill({ response });
+        },
+        { times: 1 },
+      );
+      try {
+        await write.continue();
+        await expect.poll(() => captured).toBe(true);
+        const undo = page.getByRole("button", { name: "Undo", exact: true });
+        await expect(undo).toBeEnabled();
+        await expect(stale.and(page.locator(":enabled"))).toHaveCount(0, { timeout: 500 });
+        await undo.click();
+        await expect(page.getByText("Watch history restored")).toBeVisible();
+      } finally {
+        release();
+      }
+      await expect(stale).toBeEnabled();
+    });
+  }
 
   test("overlapping saves retain both the failed title's Retry and the other Undo", async ({
     page,

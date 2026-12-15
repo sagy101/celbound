@@ -21,13 +21,14 @@ const directory = page.getByRole("button", { name: "Where to watch " + name });
 const progress = page.getByRole("progressbar", { name: "Show progress" });
 const overview = "The last two trains meet at a forgotten station. ".repeat(5).trim();
 
-function openShow(description: string) {
+function openShow(description: string, readTrailer?: () => Promise<null>) {
   const show = series(name, { overview: description, networks: [] });
   const load = vi.fn(() => Promise.resolve({}));
   cleanup = mount(
     <ViewingContext.Provider value={market}>
       <ShowPage
         show={show}
+        readTrailer={readTrailer}
         today="2026-12-15"
         onChange={vi.fn()}
         streaming={<WhereToWatch id={show.tmdbId} title={name} load={load} />}
@@ -36,6 +37,76 @@ function openShow(description: string) {
   );
   return load;
 }
+
+it("keeps the About chevron inside the ink border", async () => {
+  await page.viewport(360, 800);
+  openShow(overview, () => Promise.resolve(null));
+  await document.fonts.ready;
+  for (const open of [false, true]) {
+    if (open) await details.click();
+    const shot = new Image();
+    shot.src = "data:image/png;base64," + (await details.screenshot({ save: false }));
+    await shot.decode();
+    const ctx = document.createElement("canvas").getContext("2d");
+    if (!ctx) throw new Error("Missing test canvas");
+    ctx.drawImage(shot, 1 - shot.width, 0);
+    const edge = ctx.getImageData(0, 0, 1, shot.height).data;
+    expect(edge.every((value, i) => value === edge[i % 4])).toBe(true);
+  }
+});
+
+it.each([
+  [360, 100],
+  [360, 200],
+  [1280, 100],
+])(
+  "keeps Trailer beside series actions and outside the title at %i px and %i percent text",
+  async (width, size) => {
+    await page.viewport(width, 800);
+    document.documentElement.style.fontSize = String(size) + "%";
+    const read = vi.fn(() => Promise.resolve(null));
+    openShow(overview, read);
+    await document.fonts.ready;
+    const trailer = page.getByRole("button", { name: "Series trailer for " + name });
+    const box = () => trailer.element().getBoundingClientRect();
+    const where = directory.element().getBoundingClientRect();
+    expect(box().top).toBeGreaterThanOrEqual(where.top - 1);
+    expect(box().bottom).toBeLessThan(progress.element().getBoundingClientRect().top);
+    expect(Math.min(box().width, box().height)).toBeGreaterThanOrEqual(44);
+    if (size === 100) {
+      expect(box().top).toBeCloseTo(where.top, 0);
+      expect(box().right).toBeLessThan(width);
+      expect(box().left).toBeGreaterThan(where.right);
+      expect(box().height).toBeCloseTo(where.height, 0);
+    } else expect(box().top).toBeGreaterThan(where.bottom);
+    expect(
+      page.getByText("Watching", { exact: true }).element().getBoundingClientRect().height,
+    ).toBeLessThanOrEqual(1);
+    if (size === 100) {
+      const text = document.createRange();
+      const label = details.element().lastChild;
+      if (!label) throw new Error("Expected an About label");
+      text.selectNodeContents(label);
+      expect(text.getClientRects().length).toBe(1);
+    }
+    const before = box().top + window.scrollY;
+    await details.click();
+    await expect.element(page.getByText(overview)).toBeVisible();
+    await userEvent.tab();
+    await expect.element(directory).toHaveFocus();
+    await userEvent.tab();
+    await expect.element(trailer).toHaveFocus();
+    const focused = getComputedStyle(trailer.element());
+    expect(focused.outlineColor).toBe(focused.color);
+    expect(focused.outlineStyle).not.toBe("none");
+    expect(box().top + window.scrollY).toBeCloseTo(before, 0);
+    expect(read).not.toHaveBeenCalled();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText("No official series trailer found.")).toBeVisible();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(trailer).toHaveFocus();
+  },
+);
 
 it.each([
   [360, 100],

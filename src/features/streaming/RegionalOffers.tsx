@@ -3,6 +3,7 @@ import { Icon } from "../../ui/primitives/icon";
 import type { Listings, Service } from "./listings";
 import { useSeriesLinks, type SeriesLinks } from "./use-series-links";
 import type { ViewingTarget } from "./viewing-target";
+import { providers as registry } from "../../integrations/wikidata/providers";
 import { providerSearch } from "./provider-search";
 
 function Providers({
@@ -80,6 +81,58 @@ function Providers({
   );
 }
 
+// Search suggestions never enter the local offers or the official-link resolver.
+function UnconfirmedSearches({
+  choice,
+  services,
+  target,
+}: {
+  choice: Listings[string] | undefined;
+  services: number[];
+  target: ViewingTarget;
+}) {
+  if (target.ambiguous) return null;
+  const { title, episode } = target;
+  const suggestions = registry
+    .filter(
+      ([id]) =>
+        !choice ||
+        (services.includes(id) &&
+          !choice.offers.some((offer) => offer.providers?.some((service) => service.id === id))),
+    )
+    .sort(([a], [b]) => Number(services.includes(b)) - Number(services.includes(a)))
+    .map(([id, name]) => {
+      const search = providerSearch(
+        { id, name },
+        episode
+          ? { title, season: episode.season, episode: episode.episode }
+          : { title, seriesOnly: true },
+      );
+      return (
+        search && (
+          <a
+            ref={restoreViewingFocus}
+            key={search.href}
+            href={search.href}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={search.label}
+          >
+            <Icon name="search" /> {name} ↗
+          </a>
+        )
+      );
+    });
+  if (!suggestions.some(Boolean)) return null;
+  return (
+    <div className="viewing-suggestions">
+      {choice && <strong>Availability unconfirmed</strong>}
+      <span>Search Google for this {episode ? "episode" : "series"}</span>
+      {suggestions}
+    </div>
+  );
+}
+
 export function RegionalOffers({
   id,
   country,
@@ -110,7 +163,7 @@ export function RegionalOffers({
             {matches.length > 0 && (
               <div className="matched-services">
                 <dt>My services · Subscription</dt>
-                <Providers items={matches} links={links} target={target} />
+                <Providers items={matches} links={links} target={season ? target : null} />
               </div>
             )}
             {choice.offers.map(({ label, services: names, providers }) => {
@@ -124,7 +177,7 @@ export function RegionalOffers({
                     <Providers
                       items={items}
                       links={subscription ? links : undefined}
-                      target={subscription ? target : null}
+                      target={subscription && season ? target : null}
                     />
                   ) : (
                     <dd>{names.join(" · ")}</dd>
@@ -134,7 +187,15 @@ export function RegionalOffers({
             })}
           </dl>
         ) : (
-          <p key={country}>No listings in your region. Check again later.</p>
+          <p key={country}>Availability unconfirmed. No listings in your region.</p>
+        )}
+        {target && (
+          <UnconfirmedSearches
+            key={country + ":" + services.join(",")}
+            choice={choice}
+            services={services}
+            target={target}
+          />
         )}
         {message && <small>{message}</small>}
       </div>

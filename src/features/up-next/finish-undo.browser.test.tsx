@@ -92,6 +92,11 @@ it.each([
     await page.viewport(width, height);
     const original = document.documentElement.style.fontSize;
     document.documentElement.style.fontSize = "200%";
+    // A busy browser can return from the click after a timed restore has already finished.
+    let confirmRestore!: () => void;
+    const restoreHold = new Promise<void>((resolve) => {
+      confirmRestore = resolve;
+    });
     const cleanup = mount(
       <Shell path="/" date="2026-12-14">
         <WatchFeedback>
@@ -101,7 +106,7 @@ it.each([
               successor,
             ]}
             week={false}
-            restoreDelay={250}
+            restoreHold={restoreHold}
           />
         </WatchFeedback>
       </Shell>,
@@ -125,6 +130,7 @@ it.each([
         await userEvent.keyboard("{Enter}");
       }
       await expect.element(page.getByText("Undoing watch change…")).toBeVisible();
+      confirmRestore();
       await expect.element(watch).toBeVisible();
       if (trigger === "keyboard") await expect.element(watch, { timeout: 500 }).toHaveFocus();
       const box = watch.element().getBoundingClientRect();

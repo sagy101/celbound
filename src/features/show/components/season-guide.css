@@ -96,8 +96,7 @@
   gap: var(--space-2);
   margin-left: auto;
 }
-.show-season-marks button,
-.show-through {
+.show-season-marks > button {
   display: inline-flex;
   justify-content: center;
   align-items: center;
@@ -105,8 +104,6 @@
   min-height: 44px;
   background: transparent;
   font: 700 0.9rem/1.2 var(--ui);
-}
-.show-season-marks button {
   flex: auto;
   padding: 6px var(--space-3);
   border: 1px solid var(--muted);
@@ -125,44 +122,79 @@
 .show-season-marks button span:has(svg) {
   background: var(--stock);
 }
-.show-season-marks svg {
+.show-season-marks span svg {
   width: 14px;
   height: 14px;
   stroke-width: 3;
 }
-.show-through {
-  grid-column: 2 / -1;
-  justify-self: start;
-  position: relative;
-  isolation: isolate;
-  border: 0;
-  padding: 0 var(--space-3) 0 var(--space-2);
+.show-season-marks > .show-range {
   color: var(--stock);
-  flex-wrap: wrap;
+  border-color: var(--stock);
 }
-/* The bookmark sits inside a full-height touch target. */
-.show-through::before {
-  content: "";
-  position: absolute;
-  inset: 6px 0;
-  z-index: -1;
-  background: color-mix(in srgb, var(--stock) 11%, transparent);
-  border-left: 2px solid var(--stock);
-  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 50%, 100% 100%, 0 100%);
-}
-.show-through:focus-visible {
-  outline-offset: -4px;
-}
-.show-through b {
-  font: 700 var(--caption)/1.3 var(--mono);
-  color: var(--paper);
-}
-.show-through svg {
+.show-range svg {
   flex: none;
 }
-.show-guide :is(.show-season-marks button, .show-through):enabled:is(:focus-visible, :hover) {
+.show-season-marks > button:enabled:is(:focus-visible, :hover) {
   color: var(--white);
   border-color: var(--stock);
+}
+.range-dialog {
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--pulp);
+  border: 0;
+  border-radius: var(--radius);
+  width: min(26rem, calc(100vw - 32px));
+  max-height: calc(100dvh - 32px);
+  padding: var(--space-4);
+  overflow-wrap: anywhere;
+}
+.range-dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+.range-dialog h3 {
+  font-size: var(--subhead);
+  line-height: 1.2;
+}
+.range-dialog label,
+.range-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  font-weight: 700;
+}
+.range-dialog label {
+  flex-direction: column;
+}
+.range-dialog select,
+.range-dialog button {
+  min-height: 44px;
+  min-width: 0;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1) var(--space-2);
+  color: var(--ink);
+  background: var(--paper);
+  scroll-margin-block: var(--space-3);
+}
+.range-dialog :focus-visible {
+  outline-color: var(--ink);
+}
+.range-dialog [aria-live] {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 1px dashed var(--ink);
+  line-height: 1.35;
+}
+.range-actions {
+  flex-wrap: wrap;
+}
+.range-actions button {
+  flex: auto;
+}
+.range-actions button:last-child {
+  color: var(--paper);
+  background: var(--ink);
 }
 .show-episodes {
   display: grid;
@@ -328,7 +360,7 @@
   .show-season-marks {
     width: 100%;
   }
-  .show-season-marks button {
+  .show-season-marks > button {
     padding-inline: var(--space-1);
   }
 }
@@ -341,19 +373,8 @@
   .show-episodes {
     grid-template-columns: minmax(0, 1fr) 44px;
   }
-  .show-ep-info,
-  .show-through {
+  .show-ep-info {
     grid-column: 1 / -1;
-  }
-}
-@container guide (width >= 32rem) {
-  .show-episodes {
-    grid-template-columns: max-content minmax(0, 1fr) auto 44px;
-  }
-  .show-through {
-    grid-row: 1;
-    grid-column: 3;
-    margin-right: var(--space-3);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -400,18 +421,12 @@
       opacity 140ms,
       transform 180ms cubic-bezier(0.22, 0.78, 0.26, 1);
   }
-  .show-through {
-    transition: color 140ms;
-  }
   .guide-return:is(:hover, :focus-visible, :active) svg {
     transform: translateY(-3px);
   }
-  .show-through:is(:focus-visible, :hover) svg {
-    transform: translateX(3px);
-  }
   .show-season-marks button:active span,
   .show-episode-tick:active svg,
-  .show-through:active svg {
+  .show-range:active svg {
     transform: scale(0.8);
   }
 }

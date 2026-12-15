@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -195,8 +195,14 @@ it("runs offline from separate files and emits only anonymous ranks and totals",
       { encoding: "utf8", timeout: 10000 },
     );
   try {
-    writeFileSync(manifest, JSON.stringify(input));
-    writeFileSync(file, JSON.stringify(labels(input)));
+    writeFileSync(manifest, JSON.stringify(input), { mode: 0o600 });
+    writeFileSync(file, JSON.stringify(labels(input)), { mode: 0o600 });
+    chmodSync(file, 0o644);
+    const exposed = run();
+    expect(exposed.status).toBe(1);
+    expect(exposed.stdout).toBe("");
+    expect(exposed.stderr).not.toContain(root);
+    chmodSync(file, 0o600);
     const first = run();
     expect(first.status, first.stderr).toBe(0);
     expect(first.stdout).toBe(run().stdout);
