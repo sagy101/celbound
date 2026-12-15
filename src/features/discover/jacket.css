@@ -1,0 +1,84 @@
+/* The story opens in a portal. Carry the selected volume's stock across the gutter. */
+body:has(.discover-page[data-jacket="cyan"]) > .story {
+  --stock: var(--cyan);
+}
+body:has(.discover-page[data-jacket="pink"]) > .story {
+  --stock: var(--pink);
+}
+body:has(.discover-page[data-jacket="canary"]) > .story {
+  --stock: var(--canary);
+}
+body:has(.discover-page[data-jacket="pulp"]) > .story {
+  --stock: var(--pulp);
+}
+
+.discover-lead .discover-plate:not(:has(> img)):has(.key-visual)::before,
+body:has(.discover-page[data-jacket]) > .story .story-plate::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    repeating-conic-gradient(
+      from 2deg at 49% 52%,
+      transparent 0 5deg,
+      var(--ink) 5.1deg 5.7deg,
+      transparent 5.9deg 6.3deg,
+      var(--ink) 6.5deg 6.9deg,
+      transparent 7.2deg 9deg
+    ),
+    repeating-conic-gradient(
+      from 28deg at 49% 52%,
+      transparent 0 14deg,
+      var(--ink) 14.1deg 15.2deg,
+      transparent 15.5deg 18deg
+    ),
+    var(--paper);
+  mask-image: radial-gradient(ellipse, transparent 45%, black 96%);
+}
+
+.discover-plate .key-visual:focus-visible {
+  box-shadow: inset 0 0 0 7px var(--ink);
+}
+
+body:has(.discover-page[data-jacket]) > .story .story-plate {
+  background: var(--dots), var(--stock);
+  animation: none;
+}
+body:has(.discover-page[data-jacket]) > .story .story-plate::after {
+  box-shadow:
+    inset 2px 0 var(--paper),
+    inset 3px 0 var(--ink),
+    inset 5px 0 var(--pulp),
+    inset 6px 0 var(--line),
+    inset 9px 0 var(--paper),
+    inset 10px 0 var(--ink);
+}
+body:has(.discover-page[data-jacket]) > .story .story-plate > img {
+  width: auto;
+  height: auto;
+  max-width: calc(100% - var(--cover-inset, 32px));
+  max-height: 95%;
+  margin: auto;
+  padding: 4px;
+  background: var(--paper);
+  border: 2px solid;
+  box-shadow: 0 7px 14px color-mix(in srgb, var(--ink) 42%, transparent);
+}
+@media (min-width: 721px) {
+  body:has(.discover-page[data-jacket]) > .story .story-plate {
+    position: sticky;
+    top: 0;
+    max-height: 92dvh;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:has(.discover-page[data-unfold]) > .story[open]:not([data-turn]) .story-plate > img {
+    transform-origin: right;
+    animation: unfold-jacket 260ms cubic-bezier(0.22, 0.72, 0.24, 1);
+  }
+  @keyframes unfold-jacket {
+    from {
+      transform: perspective(950px) rotateY(45deg) scale(0.83) rotateZ(-2deg);
+    }
+  }
+}

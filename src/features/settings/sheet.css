@@ -1,0 +1,98 @@
+.settings-sheet,
+.discard-settings {
+  width: min(32rem, 100% - 24px);
+  max-width: calc(100% - 24px);
+  max-height: calc(100dvh - 24px);
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  padding: 0;
+  overscroll-behavior: contain;
+  overflow-wrap: anywhere;
+}
+.settings-sheet::backdrop,
+.discard-settings::backdrop {
+  background: color-mix(in srgb, var(--ink) 76%, transparent);
+}
+.settings-sheet > header {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 2px solid;
+  background: var(--canary);
+  isolation: isolate;
+  position: relative;
+}
+.settings-sheet > header::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 45%;
+  background: var(--canary) url("/issue-panels.webp") 84% 100% / auto 400% no-repeat;
+  background-blend-mode: multiply;
+  mask-image: linear-gradient(100deg, transparent 8%, var(--ink) 72%);
+  z-index: -1;
+}
+.settings-sheet > header > svg {
+  color: var(--canary);
+  background: var(--ink);
+  box-sizing: content-box;
+  padding: var(--space-1);
+  flex: none;
+}
+.settings-sheet h2 {
+  width: fit-content;
+  background: var(--canary);
+  padding-inline-end: var(--space-1);
+  font: 400 min(1.5rem, 9vw)/1.12 var(--display);
+  margin-right: auto;
+  min-width: 0;
+}
+.settings-sheet header button {
+  display: grid;
+  place-items: center;
+  border: 2px solid;
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: 50%;
+  color: var(--paper);
+  background: var(--ink);
+  cursor: pointer;
+}
+.settings-sheet header button:focus-visible {
+  outline-color: var(--ink);
+}
+.settings-page,
+.discard-settings {
+  padding: var(--space-4);
+}
+.discard-settings[open] {
+  display: grid;
+  gap: var(--space-3);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settings-sheet[open] {
+    animation: settings-unfold 215ms ease-out;
+    transform-origin: top right;
+  }
+  .settings-sheet[open] > header > svg {
+    animation: setting-turn 290ms ease-out;
+  }
+  @keyframes settings-unfold {
+    from {
+      transform: translateY(-12px) rotate(1deg);
+      clip-path: inset(0 0 80% 0);
+    }
+    to {
+      transform: none;
+      clip-path: inset(0);
+    }
+  }
+  @keyframes setting-turn {
+    from {
+      transform: rotate(-60deg);
+    }
+  }
+}

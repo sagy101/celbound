@@ -1,0 +1,30 @@
+name: celbound
+services:
+  celbound:
+    build: .
+    env_file:
+      - path: ${CELBOUND_ENV:?Set CELBOUND_ENV to the absolute path of your private instance.env}
+        # Argon2 hashes contain literal dollar signs.
+        format: raw
+    environment:
+      DATA_DIR: /data
+      PORT: "3000"
+    ports:
+      - target: 3000
+        host_ip: 127.0.0.1
+        published: "${CELBOUND_PORT-3000}"
+    volumes:
+      - data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/health').then(async r => process.exit(r.ok && (await r.json()).status === 'ok' ? 0 : 1))"
+      interval: 10s
+      timeout: 5s
+      start_period: 10s
+      retries: 5
+
+volumes:
+  data:

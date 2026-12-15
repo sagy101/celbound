@@ -1,0 +1,176 @@
+.discover-why {
+  font: 700 var(--body)/1.3 var(--ui);
+  overflow-wrap: anywhere;
+  text-wrap: pretty;
+}
+.discover-why > strong {
+  font-weight: 900;
+  background: linear-gradient(
+    transparent 25%,
+    color-mix(in srgb, var(--paper) 58%, transparent) 25% 94%,
+    transparent 94%
+  );
+}
+.discover-why:has(a) {
+  width: min(100%, 28rem);
+}
+.discover-why a {
+  display: grid;
+  /* Shrink the illustration before splitting “Recommended” at large text sizes. */
+  grid-template-columns:
+    minmax(20px, clamp(42px, 20%, 66px)) minmax(min(11ch, 100% - 52px), 1fr)
+    22px;
+  gap: var(--space-1);
+  align-items: center;
+  min-height: 44px;
+  border: 1px solid;
+  background: var(--paper);
+  text-decoration: none;
+  font: 500 var(--caption)/1.2 var(--mono);
+}
+/* The cat belongs to the Library. Only its ink follows the linked title. */
+.pick-source {
+  position: relative;
+  align-self: stretch;
+  background: var(--dots), var(--stock);
+  color: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 86% 100%, 0 100%);
+}
+.pick-source::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  max-height: 68px;
+  margin: auto;
+  background: var(--stock) url("/issue-panels.webp") 90% 33.3333% / auto 400% no-repeat;
+  background-blend-mode: multiply;
+}
+.pick-source svg {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 16px;
+  height: 16px;
+  padding: 1px;
+  background: var(--stock);
+}
+.discover-why a span + span {
+  padding-block: var(--space-1);
+}
+.discover-why a strong {
+  display: block;
+  font: 900 var(--body)/1.2 var(--ui);
+}
+.discover-why a:is(:hover, :focus-visible) {
+  color: var(--paper);
+  background: var(--ink);
+  border-color: var(--ink);
+}
+.discover-why a:focus-visible {
+  outline-color: var(--ink);
+}
+/* Unfold below the pick so Add, Trailer and dismissal stay where they were. */
+.discover-grid:has(.pick-insert) > .discover-card {
+  align-self: start;
+}
+.discover-card > .pick-insert {
+  border-width: 2px 0 0;
+  box-shadow: none;
+}
+.pick-insert {
+  grid-column: 1/-1;
+  container-type: inline-size;
+}
+.pick-insert strong {
+  display: block;
+  font: 400 1rem/1.25 var(--display);
+  transform: skew(-9deg);
+  text-transform: uppercase;
+}
+.pick-insert small {
+  display: block;
+  font: 500 var(--caption)/1.1 var(--mono);
+}
+.pick-insert p {
+  font: 700 var(--body)/1.4 var(--ui);
+}
+.pick-contrast {
+  margin: 0 0 var(--space-2);
+  font: 500 var(--caption)/1.3 var(--mono);
+  overflow-wrap: anywhere;
+}
+.pick-contrast > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  background: var(--cyan);
+}
+.pick-contrast > div + div {
+  background: var(--canary);
+}
+.pick-contrast dd {
+  margin: 0;
+  font: 900 var(--body)/1.2 var(--ui);
+}
+@container (width < 14rem) {
+  .pick-insert strong {
+    font: 900 var(--body)/1.2 var(--ui);
+    text-transform: none;
+    transform: none;
+  }
+}
+/* A sliver of the Discover illustration travels from the planet to its reader. */
+.pick-insert summary {
+  position: relative;
+}
+/* Clear the focus ring without scrolling the card when the caption grows. */
+.pick-insert summary > span {
+  padding-block: 0.125rem 0.25rem;
+}
+.pick-insert summary:focus-visible {
+  outline-offset: -4px;
+}
+.pick-insert summary:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 2px var(--paper),
+    inset 0 0 0 4px var(--ink);
+}
+.pick-orbit {
+  position: absolute;
+  inset: 0 36px 0 auto;
+  width: clamp(0px, 100cqi - 13rem, 6rem);
+  clip-path: polygon(16px 0, 100% 0, calc(100% - 16px) 100%, 0 100%);
+  overflow: clip;
+}
+.pick-orbit::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  height: 100%;
+  aspect-ratio: 5;
+  background: var(--slip) url("/issue-panels.webp") center 61%/100% 750% no-repeat;
+  background-blend-mode: multiply;
+  transform: translateX(-44%);
+}
+.pick-insert[open] .pick-orbit::before {
+  transform: translateX(-77%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pick-source::before {
+    transition: transform 180ms ease-out;
+  }
+  .discover-why a:is(:hover, :focus-visible) .pick-source::before {
+    transform: scale(1.15) rotate(-4deg);
+  }
+  .pick-orbit::before {
+    transition: transform 190ms cubic-bezier(0.2, 0.8, 0.3, 1);
+  }
+}

@@ -1,0 +1,25 @@
+# In a new Git checkout, use pnpm hooks:install for staged checks and the pre-push gate.
+# The optional pnpm ci:local command tests a clean worktree.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: format
+      glob: "*.{ts,tsx,js,cjs,json,md,yml,yaml,css,html}"
+      run: PATH="$HOME/.local/bin:$PATH" mise exec -- pnpm exec prettier --check {staged_files}
+    - name: lint
+      glob: "*.{ts,tsx,js,cjs}"
+      run: PATH="$HOME/.local/bin:$PATH" mise exec -- pnpm exec eslint --max-warnings 0 --no-warn-ignored {staged_files}
+    - name: typecheck
+      glob: "{*.ts,*.tsx,tsconfig.json}"
+      run: PATH="$HOME/.local/bin:$PATH" mise exec -- pnpm typecheck
+
+pre-push:
+  jobs:
+    - name: full gate
+      run: |
+        set -e
+        . ./scripts/ci-env.sh
+        export PATH="$HOME/.local/bin:$PATH"
+        mise exec -- pnpm check
+        mise exec -- pnpm test:coverage
+        mise exec -- pnpm build

@@ -1,0 +1,16 @@
+:root {
+  --ink: #17140f;
+  --paper: #f1eadb;
+  --muted: #b5ab98;
+  --line: #4a4337;
+  --pulp: #e6dcc8;
+  --pink: #e9a3b5;
+  --canary: #ebcb5a;
+  --cyan: #7fc4d1;
+  --vermilion: #e03a1e;
+  --vermilion-text: #982710;
+  --white: #fff;
+  --display: "Dela Gothic One", sans-serif;
+  --ui: "Zen Kaku Gothic New", system-ui, sans-serif;
+  --mono: "M PLUS 1 Code", ui-monospace, monospace;
+}

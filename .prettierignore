@@ -1,0 +1,18 @@
+.output/
+dist/
+coverage/
+node_modules/
+pnpm-lock.yaml
+src/routeTree.gen.ts
+.impeccable/
+SPEC.md
+PRODUCT.md
+tasks/
+docs/
+storybook-static/
+playwright-report/
+test-results/
+
+# Preserve the exact texts verified by SHA256SUMS.
+/licenses/
+/THIRD-PARTY-NOTICES.md

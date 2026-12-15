@@ -1,0 +1,122 @@
+@import "@fontsource/dela-gothic-one/latin-400.css";
+@import "@fontsource/zen-kaku-gothic-new/latin-500.css";
+@import "@fontsource/zen-kaku-gothic-new/latin-700.css";
+@import "@fontsource/zen-kaku-gothic-new/latin-900.css";
+@import "@fontsource/m-plus-1-code/latin-500.css";
+@import "./shell.css";
+@import "./issue-nav.css";
+@import "./episodes.css";
+@import "./palette.css";
+:root {
+  --caption: 0.8125rem;
+  --body: 1rem;
+  --subhead: 1.1875rem;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --gutter: clamp(16px, 3vw, 44px);
+  --radius: 12px;
+  --radius-sm: 6px;
+  --dots: radial-gradient(circle, var(--ink) 0.85px, transparent 1.1px) 0 0/4px 4px;
+  color-scheme: dark;
+  font-family: var(--ui);
+  font-weight: 500;
+  color: var(--paper);
+  background: var(--ink);
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+a {
+  text-decoration: none;
+}
+a,
+button {
+  color: inherit;
+}
+button,
+input,
+select {
+  font: inherit;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 3px solid var(--canary);
+  outline-offset: 3px;
+}
+::selection {
+  background: var(--canary);
+  color: var(--ink);
+}
+[data-stock="pulp"] {
+  --stock: var(--pulp);
+}
+[data-stock="pink"] {
+  --stock: var(--pink);
+}
+[data-stock="cyan"] {
+  --stock: var(--cyan);
+}
+[data-stock="canary"] {
+  --stock: var(--canary);
+}
+.paper-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding: 0 var(--space-4);
+  border: 1px solid currentColor;
+  border-radius: 100px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.paper-button.compact-close {
+  flex: none;
+  width: 44px;
+  padding: 0;
+}
+.paper-button:hover {
+  background: var(--canary);
+}
+
+@font-face {
+  font-family: "M PLUS 1 Code";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/m-plus-1-code/files/m-plus-1-code-112-500-normal.woff2") format("woff2");
+  unicode-range: U+7b2c;
+}
+@font-face {
+  font-family: "M PLUS 1 Code";
+  font-style: normal;
+  font-weight: 500;
+  font-display: swap;
+  src: url("@fontsource/m-plus-1-code/files/m-plus-1-code-115-500-normal.woff2") format("woff2");
+  unicode-range: U+8a71;
+}

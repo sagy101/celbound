@@ -1,0 +1,240 @@
+/* Both trailer hosts use a scrollable sheet with a sticky Close button. */
+body:has(.story[open]) {
+  overflow: hidden;
+}
+.story {
+  max-width: none;
+  max-height: 92dvh;
+  background: var(--paper);
+  color: var(--ink);
+  color-scheme: light;
+  border: 0;
+  padding: 0;
+  overscroll-behavior: contain;
+  box-shadow: 0 14px 34px color-mix(in srgb, var(--ink) 62%, transparent);
+}
+.story::backdrop {
+  background: color-mix(in srgb, var(--ink) 82%, transparent);
+}
+.story-leaf {
+  container-type: inline-size;
+  padding: clamp(18px, 3vw, 42px);
+  overflow-wrap: anywhere;
+  box-shadow: inset 10px 0 16px -14px var(--line);
+}
+.story-header,
+.story-actions,
+.screening-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.story-header {
+  position: sticky;
+  top: 0;
+  background: var(--paper);
+  z-index: 2;
+  justify-content: space-between;
+  border-bottom: 3px double var(--ink);
+  padding-bottom: var(--space-2);
+}
+.story h2 {
+  font: 400 clamp(1.7rem, 3.3vw, 3rem)/1.12 var(--display);
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+  margin: var(--space-4) 0 var(--space-2);
+}
+.story-line,
+.story small {
+  font: 500 var(--caption)/1.6 var(--mono);
+}
+.story button,
+.story-actions > a,
+.screening a {
+  font: 700 var(--body)/1.25 var(--ui);
+  min-height: 44px;
+  padding: var(--space-2) var(--space-3);
+  color: var(--ink);
+  border: 2px solid var(--ink);
+  background: transparent;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+}
+.story-actions > button:first-child,
+.story-actions > a:first-child {
+  background: var(--canary);
+}
+.story button:hover,
+.story-actions > a:hover,
+.screening a:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.story :focus-visible {
+  outline-color: var(--vermilion-text);
+}
+/* A turning cover changes its visual bounds. Keep the screening anchored to the
+   reader's scroll position while the artwork and series details settle. */
+.story:has(.screening[data-open="true"]) {
+  overflow-anchor: none;
+}
+.screening {
+  margin-top: var(--space-4);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.release-rating a,
+.story-actions > :is(button, a),
+.screening,
+.screening-controls > :is(button, a) {
+  scroll-margin-block: 4.25rem var(--space-2);
+}
+.screening-controls button {
+  padding-inline: var(--space-2);
+  background: var(--ink);
+  color: var(--paper);
+}
+.screening-controls button:hover {
+  background: var(--canary);
+  color: var(--ink);
+}
+.screening-controls a {
+  border: 1px solid currentColor;
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.screening-controls a:hover {
+  background: transparent;
+  color: var(--vermilion-text);
+}
+/* Show the filmstrip below the connecting iframe. A provider can draw
+   before load, so the artwork must never cover or delay the player. */
+.story .screening-skip {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) and (min-height: 640px) {
+  @container (width >= 18rem) {
+    .screening-cue {
+      display: grid;
+      width: 100%;
+      align-items: center;
+      min-height: 44px;
+    }
+    .screening-hint,
+    .story .screening-skip {
+      grid-area: 1 / 1;
+    }
+    .story .screening-skip {
+      display: inline-flex;
+      justify-self: end;
+    }
+    .screening:has(.screening-skip) .screening-frame::before {
+      content: "";
+      position: absolute;
+      inset: 0 -10px;
+      pointer-events: none;
+      --holes: repeating-linear-gradient(to right, var(--ink) 0 12px, var(--paper) 12px 19px);
+      background:
+        var(--holes) top / 100% 6px no-repeat,
+        var(--holes) bottom / 100% 6px no-repeat,
+        linear-gradient(to right, transparent 48%, var(--ink) 48% 51%, transparent 51%),
+        url("/issue-panels.webp") 68% 66.667% / auto 400% var(--ink);
+      border: 4px solid var(--ink);
+      transform-origin: right;
+      animation: unfold-film 220ms ease-out;
+    }
+    @keyframes unfold-film {
+      from {
+        transform: perspective(860px) rotateY(-63deg);
+      }
+    }
+  }
+}
+
+/* Keep the same room for both captions as the frame connects. */
+.screening-stall {
+  border-inline-start: 6px double currentColor;
+  padding-inline-start: var(--space-2);
+}
+.screening-hint {
+  display: grid;
+}
+.screening-hint > span {
+  grid-area: 1/1;
+}
+.screening-hint > [aria-hidden="true"] {
+  visibility: hidden;
+}
+.screening-hint > span:first-child::before {
+  content: "";
+  display: inline-block;
+  width: 1.5em;
+  height: 1em;
+  margin-right: 0.5em;
+  vertical-align: middle;
+  border-block: 2px solid;
+  background: var(--dots);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .screening-stall {
+    animation: reel-stop 200ms ease-out;
+  }
+  @keyframes reel-stop {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+  .screening-hint > [aria-hidden="false"]:first-child::before {
+    animation: reel-feed 500ms steps(3) 6;
+  }
+  @keyframes reel-feed {
+    to {
+      background-position: 4px 0;
+    }
+  }
+}
+.screening-frame {
+  display: grid;
+  place-items: center;
+  position: relative;
+  justify-self: center;
+  min-width: 0;
+  width: min(100%, calc((92dvh - 12rem) * 16 / 9));
+  min-height: 200px;
+  aspect-ratio: 16/9;
+  background: var(--ink);
+  color: var(--paper);
+}
+.screening iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+@media (max-height: 460px) and (min-width: 465px) {
+  .screening[data-open="true"] {
+    grid-template-columns: 9rem minmax(0, 1fr);
+    align-items: center;
+  }
+  .screening[data-open="true"] .screening-controls {
+    display: grid;
+    text-align: center;
+    gap: var(--space-1);
+  }
+  .screening-frame {
+    width: min(100%, calc((92dvh - 5rem) * 16 / 9));
+  }
+}
+@media (max-width: 720px) {
+  .story-leaf {
+    box-shadow: none;
+  }
+}

@@ -1,0 +1,212 @@
+import { ViewingAction } from "./ViewingAction";
+import { useDialogPress } from "../../ui/use-dialog-press";
+import { CloseButton } from "../../ui/primitives/button";
+import { useEffect, useId, useRef, useState } from "react";
+import { countryName } from "../settings/catalog";
+import { useViewing } from "../settings/viewing";
+import type { Listings } from "./listings";
+import { RegionalOffers } from "./RegionalOffers";
+import { Icon } from "../../ui/primitives/icon";
+import { ViewingProgress, type ProgressKeys } from "./ViewingProgress";
+import type { ViewingTarget, episodeOptions } from "./viewing-target";
+import "./streaming.css";
+
+interface Lookup {
+  season?: number | undefined;
+  id: number;
+  load: (id: number) => Promise<Listings>;
+}
+
+function Availability({
+  id,
+  load,
+  open,
+  season,
+  target,
+  fallback,
+}: Lookup & {
+  open: boolean;
+  target: ViewingTarget | null;
+  fallback?: Lookup["load"] | undefined;
+}) {
+  const { country, services, loading, error, openSettings } = useViewing();
+  const [data, setData] = useState<Listings | "failed" | null>(null);
+  const started = useRef(false);
+  const [general, setGeneral] = useState(false);
+  const region = loading || error ? null : country;
+
+  // One request returns every region. Always choose from the latest preferences.
+  useEffect(() => {
+    if (!open || !region || data || started.current) return;
+    started.current = true;
+    async function lookup() {
+      try {
+        setData(await load(id));
+      } catch {
+        setData("failed");
+      }
+    }
+    void lookup();
+  }, [id, load, open, region, data]);
+
+  if (!open) return null;
+  const name = region && countryName(region);
+  return (
+    <>
+      {error ? (
+        <p role="alert">Couldn’t load viewing settings.</p>
+      ) : loading ? (
+        <p role="status" className="checking-services">
+          Checking viewing settings…
+        </p>
+      ) : !region || !name ? (
+        <p role="status">Choose your viewing country to see local offers.</p>
+      ) : data === "failed" ? (
+        <>
+          <p role="alert">Couldn’t check streaming services.</p>
+          <ViewingAction
+            onPress={() => {
+              started.current = false;
+              setData(null);
+            }}
+          >
+            Try again
+          </ViewingAction>
+        </>
+      ) : data ? (
+        <RegionalOffers
+          id={id}
+          country={name}
+          target={target}
+          choice={data[region]}
+          services={services}
+          season={season}
+        />
+      ) : (
+        <p role="status" className="checking-services">
+          Checking streaming services…
+        </p>
+      )}
+      {!loading && !name && (
+        <ViewingAction opensDialog onPress={openSettings}>
+          Open Settings
+        </ViewingAction>
+      )}
+      {region &&
+        fallback &&
+        data &&
+        (data === "failed" || !data[region]) &&
+        (general ? (
+          <section aria-label="Series listings">
+            <h3>Series listings</h3>
+            <Availability id={id} open={open} target={null} load={fallback} />
+          </section>
+        ) : (
+          <ViewingAction
+            onPress={() => {
+              setGeneral(true);
+            }}
+          >
+            Check series listings
+          </ViewingAction>
+        ))}
+    </>
+  );
+}
+
+export function WhereToWatch({
+  id,
+  title,
+  season,
+  episodes,
+  load,
+  providers,
+  progressKeys,
+  onOpen,
+}: Lookup & {
+  title: string;
+  episodes?: ReturnType<typeof episodeOptions>;
+  progressKeys?: ProgressKeys;
+  onOpen?: () => void;
+  providers?: string | undefined;
+}) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const label = useId();
+  const press = useDialogPress();
+  const scope = season ? title + " · Season " + String(season) : title;
+  const [open, setOpen] = useState(false);
+  const { setDirectoryOpen, readTarget, loadSeason } = useViewing();
+  useEffect(() => {
+    if (!open || !setDirectoryOpen) return;
+    setDirectoryOpen(true);
+    return () => {
+      setDirectoryOpen(false);
+    };
+  }, [open, setDirectoryOpen]);
+
+  const key = String(id) + "/" + String(season);
+  function listings(target: ViewingTarget | null) {
+    const goal = target?.episode?.season ?? season;
+    if (!goal || !loadSeason) {
+      return <Availability key={key} id={id} open={open} target={null} load={load} />;
+    }
+    return (
+      <Availability
+        key={key + "/" + String(goal)}
+        id={id}
+        season={goal}
+        target={target}
+        fallback={load}
+        open={open}
+        load={(id) => loadSeason({ id, season: goal })}
+      />
+    );
+  }
+  return (
+    <>
+      <button
+        key={key}
+        className="watch-directory"
+        title={season ? "Where to watch Season " + String(season) : undefined}
+        aria-label={["Where to watch " + scope, providers].filter(Boolean).join(" · ")}
+        aria-haspopup="dialog"
+        onClick={() => {
+          onOpen?.();
+          dialog.current?.showModal();
+          setOpen(true);
+        }}
+      >
+        <Icon name="screen" />
+        {!season && <span>{providers ?? "Where to watch"}</span>}
+      </button>
+      <dialog
+        {...press}
+        className="watch-listings"
+        ref={dialog}
+        aria-labelledby={label}
+        onClose={(event) => {
+          setOpen(event.currentTarget.open);
+        }}
+      >
+        <header>
+          <CloseButton onClick={() => dialog.current?.close()} />
+          <h2 id={label}>{scope}</h2>
+        </header>
+        {readTarget
+          ? open && (
+              <ViewingProgress
+                key={key}
+                id={id}
+                title={title}
+                season={season}
+                progressKeys={progressKeys}
+                episodes={episodes}
+              >
+                {listings}
+              </ViewingProgress>
+            )
+          : listings(null)}
+      </dialog>
+    </>
+  );
+}

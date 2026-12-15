@@ -1,0 +1,76 @@
+.motion-lab > header,
+.lab-caption,
+.lab-empty,
+.lab-cover {
+  margin: var(--space-6) var(--gutter);
+}
+.motion-lab > header h2 {
+  font: 900 clamp(1.7rem, 4vw, 3rem)/1 var(--ui);
+  margin-bottom: var(--space-4);
+}
+.motion-lab header button,
+.lab-empty button {
+  min-height: 44px;
+  padding: 4px 16px;
+  border: 1px solid var(--line);
+  border-radius: 40px;
+  background: var(--ink);
+  color: var(--paper);
+  margin-right: 8px;
+}
+.motion-lab header button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+}
+.lab-caption,
+.lab-cover p {
+  max-width: 65ch;
+  color: var(--muted);
+}
+.lab-cover {
+  max-width: 56rem;
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--stock);
+  color: var(--ink);
+}
+.lab-cover .key-visual {
+  height: clamp(240px, 42vh, 420px);
+}
+.lab-cover > div {
+  padding: var(--space-4);
+  border-top: 2px solid var(--ink);
+}
+.lab-cover h3 {
+  font: 900 2rem/1.1 var(--ui);
+}
+.lab-cover p {
+  color: inherit;
+  margin-top: var(--space-2);
+}
+.lab-variant {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) var(--gutter);
+  font: 500 var(--caption)/1.3 var(--mono);
+}
+.lab-variant select {
+  min-height: 44px;
+  padding: 4px 10px;
+  background: var(--ink);
+  color: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.motion-lab[data-variant="proof"] .tick {
+  border-radius: 6px;
+}
+.motion-lab[data-variant="proof"] .numeral {
+  color: var(--stock);
+  -webkit-text-stroke: 1px var(--ink);
+}
+.motion-lab[data-variant="proof"] .numeral small {
+  color: var(--ink);
+  -webkit-text-stroke: 0;
+}

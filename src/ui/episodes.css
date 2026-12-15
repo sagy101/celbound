@@ -1,0 +1,578 @@
+.continue-section {
+  --gap: 12px;
+  --card-width: min(310px, calc(100vw - 78px));
+}
+@media (max-width: 639px) {
+  .episode-rail:has(> .stock-card:only-child) {
+    --card-width: 100%;
+    margin-right: 0;
+  }
+  .episode-rail:has(> .stock-card:only-child)::after {
+    content: none;
+  }
+}
+.continue-section .section-heading {
+  flex-wrap: wrap;
+}
+.pager {
+  margin-inline-start: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font: 500 var(--caption)/1 var(--mono);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.pager span {
+  text-align: center;
+}
+.pager button {
+  border: 0;
+  color: var(--paper);
+}
+.pager button:disabled {
+  opacity: 0.25;
+}
+.pager svg {
+  width: 16px;
+}
+.episode-rail {
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+  gap: var(--gap);
+  overflow: auto;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: var(--radius) 0 0 var(--radius);
+  margin-right: calc(-1 * var(--gutter));
+  padding-bottom: 5px;
+}
+.episode-rail::after {
+  content: "";
+  flex: 0 0 max(0px, calc(100% - var(--card-width) - var(--gap)));
+}
+.stock-card {
+  position: relative;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  flex: 0 0 var(--card-width);
+  border-radius: var(--radius);
+  background-color: var(--stock);
+  background-image: repeating-linear-gradient(
+    99deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--ink) 4%, transparent) 5px 6px
+  );
+  color: var(--ink);
+  overflow: hidden;
+}
+.card-art {
+  position: relative;
+  aspect-ratio: 16/9;
+  container-type: inline-size;
+  background: var(--stock);
+}
+.card-art img,
+.card-art .missing-art {
+  position: absolute;
+  inset: 0;
+}
+.card-art img,
+.tone img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.missing-art {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  height: 100%;
+  width: 100%;
+  overflow: hidden;
+  padding: 16px;
+  font: 400 max(1rem, min(12cqi, calc(380cqi / var(--letters))))/1.05 var(--display);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+  color: var(--stock);
+  background: var(--ink);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--stock) 27%, transparent) 1px,
+    transparent 1.2px
+  );
+  background-size: 5px 5px;
+}
+.missing-art > span {
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.card-art :is(.watch-saving, .fraction, progress) {
+  pointer-events: none;
+}
+.card-art progress {
+  appearance: none;
+  position: absolute;
+  inset: auto 0 0;
+  width: 100%;
+  height: 4px;
+  border: 0;
+  background: var(--ink);
+  color: var(--stock);
+}
+.card-art progress::-webkit-progress-bar {
+  background: var(--ink);
+}
+.card-art progress::-webkit-progress-value {
+  background: var(--stock);
+}
+.card-art progress::-moz-progress-bar {
+  background: var(--stock);
+}
+.fraction {
+  position: absolute;
+  max-width: calc(100% - 20px);
+  overflow-wrap: anywhere;
+  top: 10px;
+  left: 10px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 500 var(--caption)/1 var(--mono);
+}
+.tick {
+  position: absolute;
+  z-index: 2;
+  bottom: -21px;
+  right: 16px;
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: var(--vermilion);
+  color: var(--white);
+  box-shadow: 0 0 0 3px var(--stock);
+  transition: transform 150ms ease-out;
+}
+.tick:hover {
+  transform: scale(1.04);
+}
+.tick:active {
+  transform: scale(0.93);
+}
+.tick svg {
+  stroke-width: 3;
+  width: 29px;
+  height: 29px;
+}
+.tick:disabled {
+  opacity: 0.7;
+}
+.stock-card :focus-visible {
+  outline-color: var(--ink);
+  outline-offset: 4px;
+}
+.card-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 16px 16px;
+}
+.card-body h3,
+.upcoming h3 {
+  font-size: var(--body);
+  font-weight: 700;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.card-body h3 {
+  margin-right: 58px;
+}
+.episode-lead,
+.upcoming-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.episode-lead {
+  margin: var(--space-4) 0 var(--space-6);
+  container-type: inline-size;
+  flex-wrap: wrap;
+}
+.numeral {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 3px;
+  font: 400 clamp(3rem, 14vw, 4.45rem)/0.9 var(--display);
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+}
+.numeral small {
+  font-size: 0.23em;
+  letter-spacing: 0;
+}
+.episode-lead .numeral {
+  font-size: min(clamp(3.4rem, 17vw, 4.5rem), calc(48cqi / var(--digits)));
+}
+.episode-name {
+  min-width: 0;
+  flex: 1 0 min(7.5rem, 100%);
+}
+.notation,
+.episode-facts,
+.day-chip {
+  font: 500 var(--caption)/1.3 var(--mono);
+}
+.episode-name p {
+  font-weight: 900;
+  font-size: var(--subhead);
+  line-height: 1.14;
+  overflow-wrap: anywhere;
+  margin-top: 4px;
+}
+.card-body footer {
+  margin-top: auto;
+}
+.episode-facts {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+.episode-facts strong {
+  white-space: nowrap;
+}
+.upcoming {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.upcoming + .upcoming {
+  margin-top: 8px;
+}
+.tone {
+  height: 60px;
+  border-radius: 5px;
+  position: relative;
+  overflow: hidden;
+  background: var(--stock);
+  border: 1px solid var(--stock);
+}
+.tone img {
+  filter: grayscale(1);
+  mix-blend-mode: multiply;
+}
+.tone::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+  background: var(--dots);
+  opacity: 0.75;
+}
+.tone .missing-art {
+  font-size: 0.85rem;
+  padding: 0;
+}
+.tone .missing-art > span {
+  -webkit-line-clamp: 3;
+}
+.upcoming-line {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 5px;
+}
+.upcoming .numeral {
+  font-size: 1.75rem;
+}
+.upcoming .numeral small {
+  font-size: 0.52rem;
+}
+.upcoming-line > span:last-child {
+  flex: 1 0 min(7rem, 100%);
+  font-size: 0.875rem;
+  color: var(--muted);
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.day-chip {
+  border: 1px solid var(--stock);
+  border-radius: 40px;
+  padding: 5px 7px;
+}
+.undo-toast button {
+  white-space: nowrap;
+}
+.undo-toast {
+  position: fixed;
+  z-index: 5;
+  bottom: calc(76px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 16px;
+  justify-content: space-between;
+  align-items: center;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 8px 12px;
+  width: max-content;
+  max-width: calc(100% - 32px);
+  box-shadow: 0 2px 14px var(--ink);
+}
+/* Keep Reload and Dismiss in reach. Only the message scrolls on a single receipt. */
+.undo-toast:has(> .notice-reload),
+.undo-toast > [role="group"]:only-child:has(> .notice-reload) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: minmax(0, 1fr) auto;
+  align-items: stretch;
+  min-height: 0;
+  gap: var(--space-2);
+}
+.undo-toast:has(> .notice-reload) > div,
+.undo-toast > [role="group"]:only-child:has(> .notice-reload) > [role="alert"] {
+  grid-column: 1 / -1;
+  overflow-y: auto;
+}
+.notice-reload {
+  justify-self: start;
+}
+@media (min-width: 640px) {
+  .continue-section {
+    --card-width: clamp(320px, 34vw, 440px);
+    --gap: 16px;
+  }
+  .upcoming {
+    grid-template-columns: 96px minmax(0, 1fr) auto;
+  }
+  .upcoming-line > span:last-child {
+    font-size: var(--body);
+  }
+}
+@media (min-width: 1024px) {
+  .undo-toast {
+    bottom: 28px;
+  }
+  .episode-lead .numeral {
+    font-size: min(clamp(4.5rem, 6vw, 6rem), calc(48cqi / var(--digits)));
+  }
+  .card-body {
+    padding: 18px 22px 20px;
+  }
+  .upcoming {
+    grid-template-columns: 108px minmax(0, 1fr) auto;
+  }
+  .upcoming .tone {
+    height: 64px;
+  }
+  .upcoming .day-chip {
+    padding: 8px 12px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tick {
+    transition: none;
+  }
+  .tick:hover,
+  .tick:active {
+    transform: none;
+  }
+}
+
+.stock-card h3 a,
+.upcoming h3 a {
+  font-weight: 900;
+}
+:is(.stock-card, .upcoming) h3 a::before {
+  content: "";
+  display: inline-block;
+  width: 0.47em;
+  height: 0.47em;
+  border-top: 2px solid;
+  border-right: 2px solid;
+  transform: rotate(45deg);
+  margin-right: 0.55em;
+  vertical-align: 0.1em;
+}
+/* One link covers the print. The separate watch button sits above it. */
+.stock-card h3 a::after,
+.upcoming h3 a::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.stock-card h3 a:focus-visible::after,
+.upcoming h3 a:focus-visible::after {
+  outline: 3px solid var(--canary);
+  outline-offset: -4px;
+  border-radius: var(--radius);
+}
+.stock-card h3 a:hover,
+.upcoming h3 a:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+
+@media (max-width: 639px) {
+  .card-body h3 {
+    font-size: 0.9375rem;
+    margin-right: 48px;
+  }
+  .episode-lead {
+    margin: 12px 0 16px;
+  }
+}
+
+.fraction.watch-saving {
+  color: var(--canary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fraction.watch-saving {
+    animation: print-saving 160ms ease-out;
+  }
+  @keyframes print-saving {
+    from {
+      clip-path: inset(0 90% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}
+
+.upcoming:has(a:active) {
+  background-color: color-mix(in srgb, var(--stock) 18%, transparent);
+}
+.stock-card:has(a:active) .card-body {
+  background-color: color-mix(in srgb, var(--stock) 65%, var(--paper));
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stock-card,
+  .upcoming {
+    transition: scale 120ms ease-out;
+  }
+  .stock-card:has(a:active),
+  .upcoming:has(a:active) {
+    scale: 0.98;
+  }
+}
+
+/* Only panels near the current page contribute to the rail height. */
+.episode-rail .stock-card[data-distant="true"]:not(:focus-within) {
+  contain: size;
+  contain-intrinsic-height: 18rem;
+}
+
+/* Let full colour show through the centre of the frame. */
+.card-art:has(img)::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--dots);
+  opacity: 0.32;
+  mask-image: linear-gradient(54deg, var(--ink), transparent 31%, transparent 73%, var(--ink));
+}
+.stock-card:has(h3 a:focus-visible) .card-art::after {
+  opacity: 0;
+}
+@media (hover: hover) {
+  .stock-card:hover .card-art::after {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .card-art::after {
+    transition: opacity 160ms ease-out;
+  }
+}
+@media (max-width: 480px) {
+  .upcoming {
+    grid-template-columns: 82px minmax(0, 1fr);
+    align-items: start;
+    gap: 6px var(--space-3);
+  }
+  .upcoming .tone {
+    grid-column: 1;
+    grid-row: 1;
+    height: 56px;
+  }
+  .upcoming .day-chip {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: center;
+    padding: 3px 0;
+  }
+  .upcoming > div:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
+  }
+}
+
+.continue-section {
+  position: relative;
+  isolation: isolate;
+}
+.continue-section::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  pointer-events: none;
+  inset: calc(-1 * var(--space-6)) calc(-1 * var(--gutter)) auto;
+  height: clamp(110px, 18vw, 220px);
+  background-image: radial-gradient(ellipse 60% 100% at 40% 90%, var(--stock), transparent);
+  opacity: 0.28;
+  mask-image: radial-gradient(var(--ink) 1px, transparent 1.2px);
+  mask-size: 5px 5px;
+}
+
+.undo-toast [role="status"]:has(> svg) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.undo-toast [role="status"] > svg {
+  color: var(--vermilion-text);
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 2px solid currentColor;
+  stroke-width: 3;
+  rotate: -9deg;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .undo-toast [role="status"] > svg {
+    animation: ink-receipt 180ms ease-out;
+  }
+  @keyframes ink-receipt {
+    from {
+      scale: 1.35;
+      opacity: 0;
+    }
+    65% {
+      scale: 0.9;
+      opacity: 1;
+    }
+    to {
+      scale: 1;
+    }
+  }
+}

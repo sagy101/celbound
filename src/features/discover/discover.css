@@ -1,0 +1,457 @@
+.discover-page {
+  margin: var(--space-6) var(--gutter);
+}
+.discover-page section + section {
+  margin-top: clamp(32px, 6vw, 72px);
+}
+.discover-page section > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.discover-page h2 {
+  font: 900 clamp(1.4rem, 3vw, 2.6rem)/1.05 var(--ui);
+  letter-spacing: -0.035em;
+}
+.discover-page section > header > span,
+.discover-facts,
+.discover-services,
+.discover-filter {
+  font: 500 var(--caption)/1.45 var(--mono);
+}
+.discover-page section > header > span {
+  color: var(--muted);
+  white-space: nowrap;
+}
+.discover-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(245px, 10rem)), 1fr));
+  gap: var(--space-4);
+}
+.discover-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  background: var(--stock);
+  overflow: hidden;
+}
+.discover-art {
+  background: var(--dots), var(--stock);
+  perspective: 900px;
+  overflow: hidden;
+  border-bottom: 2px solid var(--ink);
+}
+.discover-plate {
+  aspect-ratio: 4/3;
+  width: 100%;
+  overflow: hidden;
+}
+.discover-plate > img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 28%;
+}
+.discover-plate > span {
+  display: grid;
+  align-content: center;
+  height: 100%;
+  padding: var(--space-4);
+  background: var(--ink);
+  color: var(--stock);
+  font: 400 clamp(1.5rem, 4vw, 3rem)/1 var(--display);
+  overflow-wrap: anywhere;
+}
+/* Interior plates use the chapter mark. Keep the only title in the reading column. */
+.discover-plate > span:has(svg) {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  max-height: 108px;
+  padding: var(--space-3) var(--space-2);
+  clip-path: polygon(0 15%, 100% 0, 100% 85%, 0 100%);
+}
+.discover-plate > span svg {
+  width: 100%;
+  height: 72px;
+  fill: currentColor;
+  stroke: none;
+}
+.discover-copy {
+  display: flex;
+  flex: 1;
+  align-items: start;
+  flex-direction: column;
+  --copy-inset: var(--space-4);
+  padding: var(--copy-inset);
+  gap: 6px;
+}
+.discover-copy h3 {
+  align-self: stretch;
+  font: 900 clamp(1.35rem, 2.5vw, 2rem)/1.07 var(--ui);
+  letter-spacing: -0.025em;
+  overflow-wrap: anywhere;
+}
+.discover-services {
+  margin: 2px 0 var(--space-2);
+}
+.discover-actions {
+  display: flex;
+  gap: var(--space-2);
+  align-self: stretch;
+  margin-top: auto;
+}
+.discover-actions :is(button, a) {
+  display: inline-flex;
+  flex: 1 1 0;
+  min-width: 44px;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  color: var(--ink);
+  font: 700 var(--caption)/1.1 var(--ui);
+  border: 1.5px solid var(--ink);
+  padding: 4px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+}
+.discover-actions svg {
+  flex: none;
+}
+.discover-actions :is(button, a):is(:hover, :focus-visible):not(:disabled) {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: 2px 2px var(--ink);
+}
+.discover-actions :is(button, a):active:not(:disabled) {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.discover-actions .discover-add {
+  background: var(--ink);
+  color: var(--stock);
+}
+.discover-actions .discover-add[aria-busy="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  border-style: dashed;
+}
+.discover-add > svg:only-child {
+  stroke-width: 2.6;
+}
+.discover-add > svg:last-child:not(:only-child) {
+  width: 15px;
+}
+.discover-actions :focus-visible {
+  outline-color: var(--ink);
+}
+.discover-actions button:disabled {
+  opacity: 0.63;
+}
+.discover-lead {
+  grid-column: 1/-1;
+}
+.discover-lead .discover-plate {
+  aspect-ratio: 16/9;
+}
+.discover-lead h3 {
+  font: 900 clamp(2rem, 4.2vw, 3.8rem)/1 var(--ui);
+  letter-spacing: -0.04em;
+  text-wrap: balance;
+}
+.discover-filter {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+  margin-bottom: var(--space-4);
+  color: var(--muted);
+}
+.discover-filter select {
+  min-height: 44px;
+  max-width: 100%;
+  padding: 0 10px;
+  background: var(--ink);
+  color: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.discover-empty {
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--line);
+  color: var(--muted);
+}
+.discover-more {
+  margin-top: var(--space-4);
+}
+.discover-notice {
+  margin-bottom: calc(var(--watch-stack-height, 0px) + var(--space-2));
+  max-height: 25svh;
+  max-width: min(32rem, calc(100vw - 32px));
+  overflow-wrap: anywhere;
+}
+/* Centering the whole message clips its first lines at large text sizes.
+   Only the words scroll. Dismiss stays within reach at either end. */
+.discover-notice > div {
+  align-self: stretch;
+  align-content: safe center;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.discover-notice > div:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.discover-notice:has(.notice-reload) {
+  max-height: clamp(25svh, 8rem, 40svh);
+}
+.discover-notice[data-above] {
+  top: max(env(safe-area-inset-top), 11svh);
+  bottom: auto;
+}
+.discover-working::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: var(--dots);
+  border: 1px solid var(--ink);
+  border-radius: 50%;
+}
+@media (min-width: 760px) {
+  .discover-lead {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  }
+  .discover-lead .discover-art {
+    border: 0;
+    border-right: 2px solid var(--ink);
+  }
+  .discover-lead .discover-plate {
+    min-height: 100%;
+    aspect-ratio: 4/3;
+  }
+  .discover-lead .discover-copy {
+    --copy-inset: clamp(20px, 3vw, 44px);
+    gap: 12px;
+  }
+  .discover-lead .discover-actions {
+    margin-top: var(--space-4);
+  }
+}
+@media (max-width: 639px) {
+  .discover-card:not(.discover-lead) {
+    display: grid;
+    /* Let the plate yield to enlarged type before the title loses a word to the icon. */
+    grid-template-columns: clamp(60px, 100% - 7.25rem, 31%) minmax(0, 1fr);
+  }
+  .discover-card:not(.discover-lead) .discover-art {
+    border: 0;
+    border-right: 2px solid var(--ink);
+  }
+  .discover-card:not(.discover-lead) .discover-plate {
+    height: 100%;
+    aspect-ratio: 2/3;
+  }
+  .discover-card:not(.discover-lead) .discover-copy {
+    --copy-inset: var(--space-3);
+  }
+  .discover-card:not(.discover-lead) .discover-actions {
+    gap: 4px;
+  }
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .discover-card:not(.discover-lead) .discover-art:hover .discover-plate {
+    transform: rotateY(var(--tilt, 0deg)) scale(0.975);
+    box-shadow: 3px 3px 0 var(--ink);
+  }
+  .discover-plate {
+    transition: transform 130ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .issue-empty[role="status"] p::before {
+    content: "";
+    display: inline-block;
+    vertical-align: middle;
+    margin-right: var(--space-2);
+    width: 1.5em;
+    height: 1em;
+    transform: skew(-12deg);
+    border-inline: 2px solid;
+    background: var(--dots), var(--canary);
+    animation: discover-print 650ms steps(3) infinite;
+  }
+  .discover-notice[data-above] {
+    top: max(env(safe-area-inset-top), 11svh);
+    bottom: auto;
+  }
+  .discover-working::before {
+    animation: discover-print 650ms steps(3) infinite;
+  }
+  @keyframes discover-print {
+    to {
+      background-position: 4px 4px;
+    }
+  }
+}
+.discover-page .discover-credit {
+  margin-top: var(--space-6);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+.discover-page .discover-credit > header {
+  flex-basis: 100%;
+  align-items: center;
+  margin-bottom: 0;
+}
+.discover-credit h2 {
+  font: 400 1rem/1.25 var(--display);
+}
+.discover-credit header::after {
+  content: "";
+  flex: 1;
+  border-top: 3px double var(--line);
+}
+.discover-credit img {
+  order: 1;
+}
+.discover-credit p {
+  flex: 1 1 21rem;
+  text-wrap: pretty;
+}
+.discover-credit p:last-child {
+  color: var(--muted);
+}
+
+.discover-lead .discover-plate {
+  position: relative;
+  isolation: isolate;
+}
+.discover-plate .key-visual {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: none;
+  filter: drop-shadow(5px 8px 8px color-mix(in srgb, var(--ink) 50%, transparent));
+}
+.discover-plate .key-visual:focus-visible {
+  outline-offset: -5px;
+}
+.discover-plate > img + .key-visual {
+  width: 70%;
+}
+.discover-plate .key-visual:before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--dots);
+  mask-image: linear-gradient(to right, black, transparent 75%);
+  opacity: 0.42;
+}
+.ranking-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  font: 500 var(--caption)/1.4 var(--mono);
+  color: var(--canary);
+}
+.discover-page .watch-directory {
+  width: 100%;
+  font: 500 var(--caption)/1.35 var(--mono);
+  padding-inline: var(--space-2);
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: color-mix(in srgb, var(--paper) 30%, transparent);
+}
+.discover-page .watch-directory > svg,
+.discover-page .watch-directory::after {
+  flex: none;
+}
+
+.discover-plate {
+  position: relative;
+}
+.discover-plate .story-hit {
+  position: absolute;
+  inset: 0;
+}
+.discover-copy h3 a {
+  display: flow-root;
+  scroll-margin-block-start: var(--copy-inset);
+  margin-top: calc(-1 * var(--copy-inset));
+  padding-top: var(--copy-inset);
+  min-height: calc(44px + var(--copy-inset));
+  color: inherit;
+  text-decoration: none;
+}
+/* Float only the first lines around the bookmark. A fixed column strands the
+   symbol beside the middle of long titles and takes width from every line. */
+.story-tab {
+  float: right;
+  display: grid;
+  place-items: center;
+  width: clamp(40px, 1.6rem, 50px);
+  padding: 8px 7px 14px;
+  margin: calc(-1 * var(--copy-inset)) 0 0 6px;
+  color: var(--stock);
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 84%, 0 100%);
+}
+.story-tab svg {
+  width: 100%;
+  height: auto;
+}
+.discover-copy h3 a:is(:hover, :focus-visible) {
+  background: var(--paper);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .story-tab {
+    transition: transform 160ms ease-out;
+    transform-origin: top;
+  }
+  .discover-copy h3 a:is(:focus-visible, :active) .story-tab {
+    transform: scaleY(1.08);
+  }
+}
+.discover-copy h3 a:focus-visible {
+  outline-color: var(--ink);
+}
+
+/* Allow both credit lines to scroll past a bottom notice at its actual wrapped height. */
+@media (min-width: 1024px) {
+  .discover-page:has(> .discover-notice:not([data-above])) {
+    padding-bottom: calc(var(--notice-height, 0px) + var(--watch-stack-height, 0px));
+  }
+}
+
+/* Keep focus and the start of the wildcard explanation clear of the chapter dock. */
+@media (max-width: 1023px) {
+  .discover-page:has(> .discover-notice) {
+    --notice-clearance: calc(
+      max(25svh, var(--notice-height, 0px)) + var(--watch-stack-height, 0px)
+    );
+    padding-bottom: var(--notice-clearance);
+  }
+  .discover-card :is(a, button, summary),
+  .discover-more,
+  .discover-filter select {
+    scroll-margin-block-end: calc(
+      84px + 2rem + env(safe-area-inset-bottom) + var(--notice-clearance, 0px)
+    );
+  }
+}

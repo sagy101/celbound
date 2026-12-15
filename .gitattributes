@@ -1,0 +1,4 @@
+/licenses/** -text
+/THIRD-PARTY-NOTICES.md -text
+/SHA256SUMS -text
+*.sh text eol=lf

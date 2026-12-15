@@ -1,0 +1,27 @@
+node_modules/
+dist/
+# Published dependency notices retain their upstream paths.
+!/licenses/**/dist/
+.output/
+coverage/
+.vitest/
+playwright-report/
+test-results/
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+.env
+.env.*
+!.env.example
+.impeccable/config.local.json
+tasks/reports/
+.wt/
+.tanstack/
+storybook-static/
+# Owner setup and one-time history snapshot outputs
+owner-*.txt
+shows.csv
+episodes.csv
+reconciliation.json

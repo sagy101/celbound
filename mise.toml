@@ -1,0 +1,7 @@
+[tools]
+node = "24.24.0"
+pnpm = "12.29.0"
+
+# Keep child commands on the pinned Node even when another node leads PATH.
+[settings]
+activate_aggressive = true

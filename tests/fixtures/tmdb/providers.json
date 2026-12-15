@@ -1,0 +1,80 @@
+{
+  "id": 95162001,
+  "results": {
+    "US": {
+      "link": "https://www.themoviedb.org/tv/95162001-the-clockwork-fen/watch?locale=US",
+      "free": [
+        {
+          "logo_path": "/alder-kite.png",
+          "provider_id": 95320015,
+          "provider_name": "Alder Kite",
+          "display_priority": 12
+        },
+        {
+          "logo_path": "/alder-kite-open.png",
+          "provider_id": 95320027,
+          "provider_name": "Alder Kite Open",
+          "display_priority": 21
+        }
+      ],
+      "buy": [
+        {
+          "logo_path": "/kettle-reel.png",
+          "provider_id": 95320065,
+          "provider_name": "Kettle Reel",
+          "display_priority": 1
+        },
+        {
+          "logo_path": "/cove-shelf.png",
+          "provider_id": 95320083,
+          "provider_name": "Cove Shelf",
+          "display_priority": 6
+        },
+        {
+          "logo_path": "/oarlock.png",
+          "provider_id": 95320034,
+          "provider_name": "Oarlock",
+          "display_priority": 19
+        },
+        {
+          "logo_path": "/bell-pier.png",
+          "provider_id": 95320077,
+          "provider_name": "Bell Pier",
+          "display_priority": 26
+        },
+        {
+          "logo_path": "/plover-box.png",
+          "provider_id": 95320087,
+          "provider_name": "Plover Box",
+          "display_priority": 49
+        }
+      ],
+      "flatrate": [
+        {
+          "logo_path": "/lumen-loom.png",
+          "provider_id": 95320057,
+          "provider_name": "Lumen Loom",
+          "display_priority": 3
+        },
+        {
+          "logo_path": "/alder-kite.png",
+          "provider_id": 95320015,
+          "provider_name": "Alder Kite",
+          "display_priority": 12
+        },
+        {
+          "logo_path": "/orchard-pass.png",
+          "provider_id": 95320011,
+          "provider_name": "Orchard Pass",
+          "display_priority": 20
+        },
+        {
+          "logo_path": "/cinderbox.png",
+          "provider_id": 95320062,
+          "provider_name": "Cinderbox",
+          "display_priority": 31
+        }
+      ]
+    }
+  }
+}

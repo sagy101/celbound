@@ -1,0 +1,22 @@
+import { tmdbAvailability } from "../../integrations/tmdb/client";
+import { createServerFn } from "@tanstack/react-start";
+import { measurementStatus } from "../discover/measurement/status.server";
+import { preferencesSchema, type Preferences } from "./preferences";
+import { getPreferences, setPreferences } from "./preferences.server";
+
+export const readPreferences = createServerFn({ method: "GET" }).handler(() => ({
+  ...getPreferences(),
+  catalog: tmdbAvailability(),
+}));
+
+export const readMeasurementStatus = createServerFn({ method: "GET" }).handler(() =>
+  measurementStatus(),
+);
+
+const save = createServerFn({ method: "POST" })
+  .validator(preferencesSchema)
+  .handler(({ data }) => setPreferences(data));
+
+export function savePreferences(next: Preferences) {
+  return save({ data: next });
+}

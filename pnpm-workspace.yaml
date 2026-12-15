@@ -1,0 +1,10 @@
+allowBuilds:
+  "@tanstack/react-router": false
+  "@tanstack/react-start": false
+  "@railway/cli": true
+  better-sqlite3: true
+  # esbuild uses its platform package from the lockfile.
+  esbuild: false
+  lefthook: true
+minimumReleaseAge: 1440
+trustPolicy: no-downgrade

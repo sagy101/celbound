@@ -1,0 +1,305 @@
+import { useHydrated } from "@tanstack/react-router";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { cancelOnInput, exposed } from "./focus-visible";
+import { CatalogImage } from "./catalog-image";
+import { Icon } from "./primitives/icon";
+import { Button } from "./primitives/button";
+export type Stock = "pulp" | "pink" | "canary" | "cyan";
+export interface EpisodePrint {
+  id: string;
+  showHref?: string;
+  show: string;
+  title: string;
+  season: number;
+  episode: number;
+  stock: Stock;
+  stillUrl: string | null;
+  backdropUrl?: string;
+  airDate: string | null;
+}
+export interface ReadyEpisode extends EpisodePrint {
+  watchKey?: string;
+  watched: number;
+  total: number;
+  ready: number;
+}
+function Numeral({ value }: { value: number }) {
+  const digits = String(value).padStart(2, "0");
+  const style: CSSProperties & { "--digits": number } = { "--digits": digits.length };
+  return (
+    <span style={style} className="numeral" aria-label={`Episode ${String(value)}`}>
+      <small>EP</small>
+      {digits}
+    </span>
+  );
+}
+function ShowTitle({ episode }: { episode: EpisodePrint }) {
+  return <h3>{episode.showHref ? <a href={episode.showHref}>{episode.show}</a> : episode.show}</h3>;
+}
+// Use the decoded still or fallback, including images loaded before hydration.
+function frameArtwork(image: HTMLImageElement) {
+  image.toggleAttribute("data-upright", image.naturalHeight >= image.naturalWidth);
+}
+function Art({ episode, printable = false }: { episode: EpisodePrint; printable?: boolean }) {
+  const style: CSSProperties & { "--letters": number } = { "--letters": episode.show.length };
+  const print = (
+    <span className="missing-art" aria-hidden="true" style={style}>
+      <span>{episode.show}</span>
+    </span>
+  );
+  if (!episode.stillUrl) return print;
+  return (
+    <CatalogImage onReady={frameArtwork} src={episode.stillUrl} printable={printable}>
+      {episode.backdropUrl ? (
+        <CatalogImage onReady={frameArtwork} src={episode.backdropUrl} printable={printable}>
+          {print}
+        </CatalogImage>
+      ) : (
+        print
+      )}
+    </CatalogImage>
+  );
+}
+function EpisodeCard({
+  episode: e,
+  onWatch,
+  pending,
+  ready,
+  distant,
+  saving,
+}: {
+  episode: ReadyEpisode;
+  onWatch: (id: string) => void;
+  pending: boolean;
+  ready: boolean;
+  distant: boolean;
+  saving: ReadyEpisode | undefined;
+}) {
+  const ink: CSSProperties & { "--filled": number } = {
+    "--filled": e.watched / Math.max(1, e.total),
+  };
+  const tick = useRef<HTMLButtonElement>(null);
+  // A refresh can reuse the same focused button for a new episode or correction.
+  const target = e.watchKey ?? e.id;
+  const pointer = useRef<{ id: number; target: string } | null>(null);
+  const space = useRef<string | null>(null);
+  const returnFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!returnFocus.current) return;
+    if (pending)
+      return cancelOnInput(() => {
+        returnFocus.current = false;
+      });
+    returnFocus.current = false;
+    // A swipe, a page scroll or a newly covered tick must not arm Enter
+    // for the next episode of a show the reader can no longer see.
+    if (document.activeElement === document.body && tick.current && exposed(tick.current))
+      tick.current.focus({ preventScroll: true });
+  }, [pending]);
+  const label = `${e.show} season ${String(e.season)} episode ${String(e.episode)}`;
+  return (
+    <article
+      className="stock-card"
+      data-ready-episode={e.id}
+      data-distant={distant}
+      data-stock={e.stock}
+    >
+      <div className="card-art">
+        <Art episode={e} printable />
+        {pending ? (
+          <span className="fraction watch-saving" role="status">
+            {saving
+              ? `Saving S${String(saving.season)} · E${String(saving.episode)}…`
+              : "Saving watched status…"}
+          </span>
+        ) : (
+          <span className="fraction">{`S${String(e.season)} · ${String(e.watched)} / ${String(e.total)} watched`}</span>
+        )}
+        <span className="season-ink" style={ink}>
+          <progress aria-label="Season progress" value={e.watched} max={Math.max(e.total, 1)} />
+        </span>
+        <button
+          type="button"
+          ref={tick}
+          onPointerDown={(event) => {
+            if (event.isPrimary) pointer.current = { id: event.pointerId, target };
+          }}
+          onPointerCancel={(event) => {
+            if (event.pointerId === pointer.current?.id) pointer.current = null;
+          }}
+          onKeyDown={(event) => {
+            if (event.key === " " && !event.repeat) space.current = target;
+            // A held key can repeat after the next episode receives focus.
+            if (event.key === "Enter" && event.repeat) event.preventDefault();
+          }}
+          onKeyUp={(event) => {
+            if (event.key !== " ") return;
+            if (space.current !== target) event.preventDefault();
+            space.current = null;
+          }}
+          className="tick"
+          aria-label={saving?.id === e.id ? `Saving ${label}` : `Mark ${label} watched`}
+          disabled={!ready || pending}
+          onClick={(event) => {
+            // A touchscreen laptop can have a primary mouse and touch at once.
+            const click = event.nativeEvent;
+            if (
+              event.detail &&
+              (pointer.current?.target !== target ||
+                (click instanceof PointerEvent && click.pointerId !== pointer.current.id))
+            ) {
+              event.stopPropagation();
+              return;
+            }
+            pointer.current = null;
+            returnFocus.current = document.activeElement === tick.current;
+            onWatch(e.id);
+          }}
+        >
+          <Icon name="check" />
+        </button>
+      </div>
+      <div className="card-body">
+        <ShowTitle episode={e} />
+        <div className="episode-lead">
+          <Numeral value={e.episode} />
+          <div className="episode-name">
+            <span className="notation">
+              S{e.season} · 第{e.episode}話
+            </span>
+            <p>{e.title}</p>
+          </div>
+        </div>
+        <footer>
+          <div className="episode-facts">
+            <span>{e.airDate && `Aired ${e.airDate}`}</span>
+            <strong>{String(e.ready) + " ready"}</strong>
+          </div>
+        </footer>
+      </div>
+    </article>
+  );
+}
+export function ContinueWatching({
+  episodes,
+  onWatch,
+  pendingIds = [],
+  saving,
+}: {
+  episodes: ReadyEpisode[];
+  onWatch: (id: string) => void;
+  pendingIds?: readonly string[];
+  saving?: ReadonlyMap<string, ReadyEpisode>;
+}) {
+  const ready = useHydrated();
+  const rail = useRef<HTMLDivElement>(null);
+  const [index, setIndex] = useState(0);
+  const current = Math.max(0, Math.min(index, episodes.length - 1));
+  function scrollToItem(position: number) {
+    const track = rail.current;
+    const item = track?.children.item(position);
+    if (track && item instanceof HTMLElement)
+      track.scrollTo({ left: item.offsetLeft, behavior: "instant" });
+  }
+  function updatePosition(track: HTMLDivElement) {
+    const first = track.firstElementChild;
+    const second = first?.nextElementSibling;
+    if (first instanceof HTMLElement && second instanceof HTMLElement)
+      setIndex(Math.round(track.scrollLeft / (second.offsetLeft - first.offsetLeft)));
+  }
+  useLayoutEffect(() => {
+    // The browser can restore the rail before hydration attaches onScroll.
+    const track = rail.current;
+    if (track?.scrollLeft) updatePosition(track);
+  }, []);
+  if (!episodes.length) return null;
+  return (
+    <section
+      className="continue-section"
+      aria-label="Continue watching"
+      data-stock={episodes[current]?.stock}
+    >
+      <div className="section-heading">
+        <h2>Continue watching</h2>
+        {episodes.length > 1 && (
+          <div className="pager">
+            <button
+              type="button"
+              aria-label="Previous show"
+              disabled={!ready || current === 0}
+              onClick={() => {
+                scrollToItem(current - 1);
+              }}
+            >
+              <Icon name="previous" />
+            </button>
+            {/* Size for the last position so a second tap still hits the arrow. */}
+            <span
+              aria-live="polite"
+              style={{ minInlineSize: String(2 * String(episodes.length).length + 3) + "ch" }}
+            >
+              {current + 1} / {episodes.length}
+            </span>
+            <button
+              type="button"
+              aria-label="Next show"
+              disabled={!ready || current === episodes.length - 1}
+              onClick={() => {
+                scrollToItem(current + 1);
+              }}
+            >
+              <Icon name="next" />
+            </button>
+          </div>
+        )}
+      </div>
+      <div
+        ref={rail}
+        className="episode-rail"
+        tabIndex={ready ? undefined : 0}
+        onScroll={(event) => {
+          updatePosition(event.currentTarget);
+        }}
+      >
+        {episodes.map((e, i) => (
+          <EpisodeCard
+            key={e.showHref ?? e.id}
+            episode={e}
+            distant={i < current - 1 || i > current + 4}
+            onWatch={onWatch}
+            ready={ready}
+            pending={pendingIds.includes(e.id)}
+            saving={saving?.get(e.id)}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+export function UpcomingRow({ episode: e }: { episode: EpisodePrint }) {
+  return (
+    <article className="upcoming" data-stock={e.stock}>
+      <div className="tone">
+        <Art episode={e} />
+      </div>
+      <div>
+        <ShowTitle episode={e} />
+        <div className="upcoming-line">
+          <Numeral value={e.episode} />
+          <span>{e.title}</span>
+        </div>
+      </div>
+      {e.airDate && <span className="day-chip">{e.airDate}</span>}
+    </article>
+  );
+}
+export function UndoToast({ message, onUndo }: { message: string; onUndo: () => void }) {
+  return (
+    <div className="undo-toast">
+      <span role="status">{message}</span>
+      <Button type="button" onClick={onUndo}>
+        Undo
+      </Button>
+    </div>
+  );
+}

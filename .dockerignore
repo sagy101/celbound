@@ -1,0 +1,25 @@
+.git
+node_modules
+.output
+dist
+.tanstack
+coverage
+tasks
+.env
+.env.*
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+.vitest
+playwright-report
+test-results
+storybook-static
+.wt
+.impeccable
+# Owner setup and one-time history snapshot outputs
+**/owner-*.txt
+**/shows.csv
+**/episodes.csv
+**/reconciliation.json

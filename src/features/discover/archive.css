@@ -1,0 +1,23 @@
+.discover-archive .discover-more {
+  max-width: 100%;
+  padding-inline: var(--space-6);
+  text-align: left;
+}
+.discover-archive .discover-more svg {
+  flex: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .discover-archive .discover-grid {
+    animation: archive-print 210ms cubic-bezier(0.17, 0.8, 0.23, 1);
+  }
+  @keyframes archive-print {
+    from {
+      clip-path: inset(0 0 0 12px);
+      opacity: 0.5;
+    }
+    to {
+      clip-path: inset(0);
+      opacity: 1;
+    }
+  }
+}

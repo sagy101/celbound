@@ -1,0 +1,186 @@
+.viewing-settings {
+  color-scheme: light;
+  color: var(--ink);
+  line-height: 1.38;
+  overflow-wrap: anywhere;
+  accent-color: var(--ink);
+}
+.viewing-settings fieldset {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-2);
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+.viewing-settings :focus-visible {
+  outline-color: var(--ink);
+}
+.viewing-settings :is(select, input[type="search"]) {
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid;
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 var(--body)/1.3 var(--ui);
+}
+.viewing-settings input::placeholder {
+  color: var(--line);
+}
+.viewing-settings .country-choice,
+.viewing-settings legend {
+  width: 100%;
+  padding: 0;
+  font: 900 var(--subhead)/1.3 var(--ui);
+  letter-spacing: -0.02em;
+}
+.country-choice select {
+  display: block;
+  margin-top: var(--space-2);
+}
+.viewing-settings .my-services {
+  width: 100%;
+  margin-top: var(--space-2);
+}
+.my-services legend {
+  padding-top: var(--space-3);
+  margin-bottom: var(--space-1);
+  border-top: 2px solid;
+}
+.device-country,
+.service-count,
+.settings-save {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  width: 100%;
+}
+.service-count p,
+.settings-save p {
+  flex: 1 1 8rem;
+  font: 500 var(--caption)/1.45 var(--mono);
+}
+.service-options {
+  width: 100%;
+  max-height: clamp(9rem, 26svh, 16rem);
+  overflow-y: auto;
+  scrollbar-color: var(--ink) var(--pulp);
+  scroll-padding-block: var(--space-2);
+}
+.service-options label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: var(--space-2);
+  min-height: 48px;
+  cursor: pointer;
+  font-weight: 700;
+  border-bottom: 1px solid var(--line);
+}
+.service-options input {
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  flex: none;
+}
+.service-options img {
+  border-radius: var(--radius-sm);
+}
+.service-options label:hover {
+  background: var(--pulp);
+}
+.service-options label:has(:checked) {
+  background: var(--canary);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .service-options label:has(:checked) {
+    animation: service-ink 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+  @keyframes service-ink {
+    from {
+      box-shadow: inset 0 -3rem var(--pulp);
+    }
+    to {
+      box-shadow: inset 0 0 var(--pulp);
+    }
+  }
+}
+.settings-save {
+  border-top: 2px solid;
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+}
+.settings-save button[aria-disabled="false"] {
+  background: var(--ink);
+  color: var(--paper);
+}
+.settings-save button[aria-disabled="false"]:hover {
+  background: var(--canary);
+  color: var(--ink);
+}
+.viewing-settings button[aria-disabled="true"] {
+  background: var(--pulp);
+  border-style: dashed;
+  cursor: default;
+}
+.viewing-settings [role="alert"] {
+  font-weight: 700;
+  color: var(--vermilion-text);
+}
+.discover-privacy {
+  margin-top: var(--space-3);
+}
+.discover-privacy > button {
+  scroll-margin-top: var(--space-2);
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 22px;
+  width: 100%;
+  padding: var(--space-2) var(--space-3);
+  font: 900 var(--body)/1.3 var(--ui);
+  text-align: left;
+  border-radius: var(--radius-sm);
+}
+.discover-privacy > button[aria-expanded="true"] {
+  background: var(--canary);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+}
+.discover-privacy > button[aria-expanded="true"] svg:last-child {
+  transform: rotate(90deg);
+}
+.discover-privacy section {
+  border: 1px solid;
+  border-top: 0;
+  padding: var(--space-3);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+.discover-privacy section > * + * {
+  margin-top: var(--space-2);
+}
+.discover-privacy [role="status"] {
+  padding-block: var(--space-2);
+  border-block: 1px dashed;
+}
+.discover-privacy [role="status"] p {
+  min-height: calc(2lh + var(--space-1));
+}
+.discover-privacy dl {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  margin: 0;
+}
+.discover-privacy dd {
+  margin: 0;
+  font-weight: 900;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .discover-privacy > button svg:last-child {
+    transition: transform 180ms cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}

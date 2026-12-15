@@ -1,0 +1,5 @@
+.search-arrival {
+  margin: var(--space-4) var(--gutter) 0;
+  color: var(--paper);
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,190 @@
+.discover-opening {
+  margin: var(--space-6) var(--gutter);
+  display: grid;
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--radius-sm);
+  overflow: clip;
+}
+
+.opening-cover {
+  position: relative;
+  aspect-ratio: 1.65;
+  border: 3px solid var(--ink);
+  margin: var(--space-3);
+  perspective: 58rem;
+  overflow: clip;
+}
+.opening-cover,
+.opening-cover span {
+  background: var(--cyan) url("/issue-panels.webp") 82% 66.6667% / auto 400% no-repeat;
+  background-blend-mode: multiply;
+}
+.opening-cover span {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background-position-y: 33.3333%;
+  background-color: var(--pink);
+}
+.opening-cover span:last-child {
+  background-position-y: 0;
+  background-color: var(--canary);
+}
+.opening-copy {
+  align-self: center;
+  container-type: inline-size;
+  padding: var(--space-4) var(--space-6) var(--space-8);
+}
+.opening-copy h2 {
+  font: 400 clamp(1.5rem, 15cqi, 5rem)/1.14 var(--display);
+  letter-spacing: -0.035em;
+  transform: skew(-7deg);
+  overflow-wrap: anywhere;
+}
+.opening-copy em {
+  display: block;
+  width: fit-content;
+  font-style: normal;
+  background: linear-gradient(transparent 62%, var(--cyan) 62% 94%, transparent 94%);
+}
+.opening-copy p {
+  max-width: 32ch;
+  margin-top: var(--space-4);
+  font: 700 var(--body)/1.4 var(--ui);
+  text-wrap: balance;
+}
+
+.opening-airing > span {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  background: var(--canary);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 9px) 50%, 100% 100%, 0 100%);
+  padding: var(--space-1) var(--space-6) var(--space-1) var(--space-2);
+  font: 500 clamp(var(--caption), 4.5cqi, var(--body))/1.3 var(--mono);
+}
+.opening-airing strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  margin-top: var(--space-1);
+}
+
+@media (min-width: 640px), (max-height: 480px) and (min-width: 530px) {
+  .discover-opening {
+    grid-template-columns: 44% 56%;
+  }
+  .opening-cover {
+    grid-column: 2;
+    grid-row: 1;
+    aspect-ratio: auto;
+    min-height: min(58svh, clamp(15rem, 30vw, 32rem));
+    clip-path: polygon(10% 0, 100% 0, 100% 100%, 0 100%);
+    margin-left: 0;
+  }
+  .opening-copy {
+    grid-column: 1;
+    grid-row: 1;
+    padding: clamp(20px, 4vw, 66px) 0 clamp(20px, 4vw, 66px) clamp(20px, 4vw, 66px);
+  }
+  .opening-copy p {
+    font-size: clamp(var(--body), 4.5cqi, var(--subhead));
+  }
+}
+@media (max-width: 639px) and (max-height: 600px) {
+  .opening-copy:has(.opening-airing) {
+    padding-bottom: var(--space-4);
+  }
+}
+@media (max-height: 480px) {
+  .discover-opening {
+    margin-top: var(--space-3);
+  }
+  .opening-cover {
+    min-height: 7rem;
+    max-height: 34svh;
+  }
+  .opening-cover,
+  .opening-cover span {
+    background-position-x: right;
+  }
+  .opening-copy {
+    padding-block: var(--space-3) var(--space-4);
+  }
+  .opening-copy h2 {
+    font-size: 1.5rem;
+  }
+  .opening-copy p {
+    margin-top: var(--space-2);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .opening-cover span {
+    display: block;
+    transform-origin: right;
+    box-shadow: -5px 0 14px color-mix(in srgb, var(--ink) 56%, transparent);
+    animation: opening-turn 860ms 2.7s cubic-bezier(0.5, 0, 0.3, 1) both;
+  }
+  .opening-cover span:last-child {
+    animation-delay: 100ms;
+  }
+  @keyframes opening-turn {
+    from {
+      transform: rotateY(0);
+    }
+    to {
+      transform: rotateY(90deg);
+    }
+  }
+}
+
+/* Give the airing the full row when a short landscape cannot fit two columns
+   at enlarged text. Keep the side-by-side illustration on a 50rem phone. */
+@container issue-shell (width < 20rem) or ((width < 43rem) and (width > 100svh)) {
+  .discover-opening {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .opening-copy {
+    grid-area: 1 / 1;
+    padding: var(--space-3);
+  }
+  .opening-cover {
+    grid-area: 2 / 1;
+    clip-path: none;
+    margin: 0 var(--space-3) var(--space-3);
+    aspect-ratio: 1.65;
+    min-height: 0;
+  }
+  .opening-copy h2 {
+    font-size: 1rem;
+    word-spacing: 0.13em;
+    text-wrap: balance;
+  }
+  .opening-copy em {
+    display: inline;
+  }
+  .opening-copy p {
+    margin-top: var(--space-2);
+    font-size: var(--body);
+    max-width: none;
+  }
+  @media (max-height: 480px) {
+    .discover-opening {
+      margin-top: var(--space-1);
+    }
+    .opening-copy {
+      padding-block: var(--space-1);
+    }
+    .opening-copy h2,
+    .opening-copy p {
+      font-size: var(--caption);
+    }
+    .opening-copy p {
+      margin-top: var(--space-1);
+      line-height: 1.2;
+    }
+  }
+}

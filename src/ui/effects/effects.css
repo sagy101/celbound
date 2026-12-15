@@ -1,0 +1,204 @@
+.print-surface {
+  display: contents;
+}
+.print-film {
+  position: absolute;
+  pointer-events: none;
+  overflow: hidden;
+  contain: strict;
+  border-radius: var(--radius) var(--radius) 0 0;
+  animation: print-fade 350ms linear both;
+}
+.print-film img,
+.print-film canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.print-film img {
+  filter: grayscale(1);
+  mix-blend-mode: multiply;
+}
+.print-film::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--dots);
+  animation: print-wipe 260ms ease-out both;
+}
+.print-film canvas {
+  z-index: 1;
+}
+@keyframes print-fade {
+  0%,
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes print-wipe {
+  from {
+    clip-path: circle(0% at 90% 95%);
+  }
+  to {
+    clip-path: circle(145% at 90% 95%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .print-film {
+    display: none;
+  }
+}
+.key-visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  isolation: isolate;
+  border: 0;
+  overflow: hidden;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 12rem;
+  aspect-ratio: 4/3;
+  background-color: var(--stock, var(--pulp));
+  background:
+    radial-gradient(
+      ellipse at 50% 86%,
+      color-mix(in srgb, var(--ink) 19%, transparent),
+      transparent 35%
+    ),
+    var(--stock, var(--pulp));
+}
+:is(a, button).key-visual {
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: pan-y pinch-zoom;
+  /* Keep the press on the jacket. Native tap tint can linger over the open story. */
+  -webkit-tap-highlight-color: transparent;
+}
+:is(a, button).key-visual:active {
+  cursor: grabbing;
+}
+:is(a, button).key-visual:is(:active, [data-pressed])::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-shadow:
+    inset 0 0 0 4px var(--ink),
+    inset 0 0 0 6px var(--paper);
+}
+.printed-volume {
+  position: relative;
+  display: block;
+  container-type: inline-size;
+  grid-area: 1/1;
+  width: auto;
+  height: 80%;
+  max-width: 76%;
+  aspect-ratio: 1.72 / 2.55;
+  object-fit: contain;
+  background: var(--stock, var(--pulp));
+  border-right: 5px solid var(--paper);
+  box-shadow:
+    2px 0 var(--ink),
+    4px 0 var(--paper),
+    6px 1px var(--ink);
+  transform: perspective(700px) rotateY(var(--key-y, -0.15rad)) rotateX(var(--key-x, -0.045rad))
+    rotate(-1.4deg);
+  transition: transform 150ms ease-out;
+  pointer-events: none;
+}
+.key-visual-poster {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.cover-proof {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  color: var(--stock, var(--pulp));
+  border: 3px double;
+}
+.cover-proof svg {
+  width: 52%;
+  height: auto;
+  fill: currentColor;
+  stroke: none;
+  margin-bottom: 20%;
+}
+.cover-imprint {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  display: grid;
+  align-content: center;
+  padding: 1cqi;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 7cqi/1.1 var(--display);
+  transform: rotate(-3deg);
+}
+.cover-imprint span {
+  color: var(--ink);
+  background: var(--stock, var(--canary));
+  font-size: 4.1cqi;
+  padding: 0.5cqi;
+}
+.paper-band {
+  display: grid;
+  grid-template-columns: 20% 1fr;
+  gap: 3%;
+  align-items: center;
+  background: var(--stock, var(--canary));
+  color: var(--ink);
+  position: absolute;
+  bottom: 4%;
+  left: 0;
+  right: -4px;
+  padding: 2% 3%;
+  border-block: 1px solid var(--ink);
+  font: 900 7.4cqi/1.1 var(--ui);
+  text-align: center;
+  overflow: hidden;
+  max-height: 30%;
+  overflow-wrap: anywhere;
+}
+.paper-band > span:last-child {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.key-visual-scene {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.key-visual:has(.key-visual-scene[data-ready]) .printed-volume {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  .printed-volume {
+    transform: none;
+    transition: none;
+  }
+  .key-visual {
+    cursor: default;
+  }
+}
+.print-surface .card-art :is(.tick, .watch-saving, .fraction, progress) {
+  z-index: 2;
+}

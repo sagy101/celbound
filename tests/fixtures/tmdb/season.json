@@ -1,0 +1,95 @@
+{
+  "season_number": 1,
+  "episodes": [
+    {
+      "id": 95230107,
+      "name": "A Reed That Ticks",
+      "season_number": 1,
+      "episode_number": 1,
+      "runtime": 28,
+      "air_date": "2013-09-07",
+      "still_path": "/fen-reed.jpg"
+    },
+    {
+      "id": 95230116,
+      "name": "The Sluice at Half Past",
+      "season_number": 1,
+      "episode_number": 2,
+      "runtime": 25,
+      "air_date": "2013-09-14",
+      "still_path": "/fen-sluice.jpg"
+    },
+    {
+      "id": 95230118,
+      "name": "Two Minutes for a Ferry",
+      "season_number": 1,
+      "episode_number": 3,
+      "runtime": 24,
+      "air_date": "2013-09-21",
+      "still_path": "/fen-ferry.jpg"
+    },
+    {
+      "id": 95230129,
+      "name": "A Bell Beneath the Mud",
+      "season_number": 1,
+      "episode_number": 4,
+      "runtime": 22,
+      "air_date": "2013-09-28",
+      "still_path": "/fen-bell.jpg"
+    },
+    {
+      "id": 95230137,
+      "name": "Winding the Footbridge",
+      "season_number": 1,
+      "episode_number": 5,
+      "runtime": 26,
+      "air_date": "2013-10-05",
+      "still_path": "/fen-bridge.jpg"
+    },
+    {
+      "id": 95230144,
+      "name": "The Heron’s Appointment",
+      "season_number": 1,
+      "episode_number": 6,
+      "runtime": 27,
+      "air_date": "2013-10-12",
+      "still_path": "/fen-heron.jpg"
+    },
+    {
+      "id": 95230152,
+      "name": "Borrowed High Water",
+      "season_number": 1,
+      "episode_number": 7,
+      "runtime": 25,
+      "air_date": "2013-10-19",
+      "still_path": "/fen-water.jpg"
+    },
+    {
+      "id": 95230168,
+      "name": "A Village Out of Step",
+      "season_number": 1,
+      "episode_number": 8,
+      "runtime": 26,
+      "air_date": "2013-10-26",
+      "still_path": "/fen-dance.jpg"
+    },
+    {
+      "id": 95230171,
+      "name": "Spare Hands for the Tower",
+      "season_number": 1,
+      "episode_number": 9,
+      "runtime": 23,
+      "air_date": "2013-11-02",
+      "still_path": "/fen-tower.jpg"
+    },
+    {
+      "id": 95230189,
+      "name": "When the Marsh Strikes Twelve",
+      "season_number": 1,
+      "episode_number": 10,
+      "runtime": 32,
+      "air_date": "2013-11-09",
+      "still_path": "/fen-twelve.jpg"
+    }
+  ]
+}

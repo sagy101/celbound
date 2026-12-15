@@ -1,0 +1,816 @@
+{
+  "data": {
+    "Page": {
+      "pageInfo": {
+        "hasNextPage": false
+      },
+      "media": [
+        {
+          "id": 920001,
+          "title": {
+            "english": "The Paper Observatory Season 3: The Clock That Counted Winter Twice",
+            "romaji": "Kami no Tenmondai 3"
+          },
+          "genres": ["Adventure", "Fantasy", "Mystery"],
+          "tags": [
+            {
+              "name": "Clocks",
+              "rank": 93,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Telescope",
+              "rank": 81,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Snow",
+              "rank": 69,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Maps",
+              "rank": 57,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Seven Kites Ink"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": null,
+          "averageScore": null,
+          "popularity": 32000,
+          "status": "NOT_YET_RELEASED",
+          "startDate": {
+            "year": 2027,
+            "month": 1,
+            "day": 17
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/920001/cover.png"
+          },
+          "bannerImage": null,
+          "trailer": {
+            "id": "DemoClip011",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Wave",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Almanac",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Lens",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 1,
+            "airingAt": 1800194400
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "PREQUEL",
+                "node": {
+                  "id": 930001
+                }
+              },
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950110
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 920002,
+          "title": {
+            "english": "Boarding the Violet Bus",
+            "romaji": "Murasaki Basu"
+          },
+          "genres": ["Music", "Slice of Life"],
+          "tags": [
+            {
+              "name": "Road Trip",
+              "rank": 92,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Snow",
+              "rank": 80,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Orchestra",
+              "rank": 68,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Postcards",
+              "rank": 56,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Fable Workshop"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": null,
+          "averageScore": null,
+          "popularity": 29900,
+          "status": "NOT_YET_RELEASED",
+          "startDate": {
+            "year": 2027,
+            "month": 1,
+            "day": 13
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/920002/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/920002/wide.png",
+          "trailer": {
+            "id": "DemoClip012",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Reel",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Almanac",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Lens",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 1,
+            "airingAt": 1799848800
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950120
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 920003,
+          "title": {
+            "english": "Four Foxes on the Last Tram",
+            "romaji": "Kitsune Yonhiki"
+          },
+          "genres": ["Adventure", "Comedy", "Supernatural", "Mystery"],
+          "tags": [
+            {
+              "name": "Railway",
+              "rank": 91,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Foxes",
+              "rank": 79,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Doors",
+              "rank": 67,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Island",
+              "rank": 55,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Tin Kettle Pictures"
+              }
+            ]
+          },
+          "source": "VIDEO_GAME",
+          "format": "TV",
+          "episodes": 9,
+          "averageScore": null,
+          "popularity": 27800,
+          "status": "NOT_YET_RELEASED",
+          "startDate": {
+            "year": 2027,
+            "month": 1,
+            "day": null
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/920003/cover.png"
+          },
+          "bannerImage": null,
+          "trailer": {
+            "id": "DemoClip013",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Studio",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Lens",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": null,
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950130
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 920004,
+          "title": {
+            "english": null,
+            "romaji": "Mizuiro no Tegami"
+          },
+          "genres": ["Romance", "Drama", "Slice of Life"],
+          "tags": [
+            {
+              "name": "Letters",
+              "rank": 90,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Watercolor",
+              "rank": 78,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Friends",
+              "rank": 66,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "School",
+              "rank": 54,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Loomlight Assembly"
+              }
+            ]
+          },
+          "source": "LIGHT_NOVEL",
+          "format": "TV",
+          "episodes": null,
+          "averageScore": null,
+          "popularity": 25700,
+          "status": "NOT_YET_RELEASED",
+          "startDate": {
+            "year": 2027,
+            "month": 1,
+            "day": 12
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/920004/cover.png"
+          },
+          "bannerImage": null,
+          "trailer": {
+            "id": "DemoClip014",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 1,
+            "airingAt": 1799762400
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950140
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 920005,
+          "title": {
+            "english": null,
+            "romaji": "Hoshi no Nimotsu"
+          },
+          "genres": ["Sci-Fi", "Adventure", "Comedy"],
+          "tags": [
+            {
+              "name": "Space Port",
+              "rank": 89,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Delivery",
+              "rank": 77,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Lost Property",
+              "rank": 65,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Ferryhouse Ink"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": null,
+          "averageScore": null,
+          "popularity": 23600,
+          "status": "NOT_YET_RELEASED",
+          "startDate": {
+            "year": 2027,
+            "month": 1,
+            "day": 4
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/920005/cover.png"
+          },
+          "bannerImage": null,
+          "trailer": {
+            "id": "DemoClip015",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Night",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 1,
+            "airingAt": 1799071200
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950150
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 920006,
+          "title": {
+            "english": "A Garden Under Platform Six",
+            "romaji": "Rokuban no Niwa"
+          },
+          "genres": ["Fantasy", "Slice of Life", "Drama"],
+          "tags": [
+            {
+              "name": "Railway",
+              "rank": 96,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Gardening",
+              "rank": 84,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Rain",
+              "rank": 72,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Hidden Room",
+              "rank": 60,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Foghorn Papers"
+              }
+            ]
+          },
+          "source": "OTHER",
+          "format": "TV",
+          "episodes": null,
+          "averageScore": null,
+          "popularity": 21500,
+          "status": "NOT_YET_RELEASED",
+          "startDate": {
+            "year": 2027,
+            "month": 1,
+            "day": 19
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/920006/cover.png"
+          },
+          "bannerImage": null,
+          "trailer": {
+            "id": "DemoClip016",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Paper",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": null,
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950160
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 920007,
+          "title": {
+            "english": null,
+            "romaji": "Nami no Shokudou"
+          },
+          "genres": ["Comedy", "Adventure", "Fantasy", "Romance", "Music"],
+          "tags": [
+            {
+              "name": "Cafe",
+              "rank": 95,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Island",
+              "rank": 83,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Seven Kites Ink"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": null,
+          "averageScore": null,
+          "popularity": 19400,
+          "status": "NOT_YET_RELEASED",
+          "startDate": {
+            "year": 2027,
+            "month": 1,
+            "day": 11
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/920007/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/920007/wide.png",
+          "trailer": {
+            "id": "DemoClip017",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 1,
+            "airingAt": 1799676000
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950170
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950171
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 920008,
+          "title": {
+            "english": "Night Freight: Reverse Route",
+            "romaji": "Akari Densha 2"
+          },
+          "genres": ["Adventure"],
+          "tags": [
+            {
+              "name": "Night Shift",
+              "rank": 94,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Railway",
+              "rank": 82,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Maps",
+              "rank": 70,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Letters",
+              "rank": 58,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Fable Workshop"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": null,
+          "averageScore": null,
+          "popularity": 17300,
+          "status": "NOT_YET_RELEASED",
+          "startDate": {
+            "year": 2027,
+            "month": 1,
+            "day": 23
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/920008/cover.png"
+          },
+          "bannerImage": null,
+          "trailer": {
+            "id": "DemoClip018",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Cast",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Station",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Wave",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 1,
+            "airingAt": 1800712800
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "PREQUEL",
+                "node": {
+                  "id": 910001
+                }
+              },
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950180
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 920009,
+          "title": {
+            "english": "The Snowdrop Relay",
+            "romaji": "Yuki no Riree"
+          },
+          "genres": ["Action", "Sports", "Comedy"],
+          "tags": [
+            {
+              "name": "Snow",
+              "rank": 93,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Friends",
+              "rank": 81,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "School",
+              "rank": 69,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Running",
+              "rank": 57,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Tin Kettle Pictures"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": null,
+          "averageScore": null,
+          "popularity": 15200,
+          "status": "NOT_YET_RELEASED",
+          "startDate": {
+            "year": 2027,
+            "month": 1,
+            "day": 14
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/920009/cover.png"
+          },
+          "bannerImage": null,
+          "trailer": {
+            "id": "DemoClip019",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 1,
+            "airingAt": 1799935200
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950190
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

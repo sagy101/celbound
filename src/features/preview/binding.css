@@ -1,0 +1,190 @@
+/* Leave the complete cover between the exposed bindings. */
+.story-plate:has(.story-binding) {
+  --cover-inset: 122px;
+}
+.story-binding {
+  position: absolute;
+  z-index: 1;
+  inset: 6% auto 6% 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 44px;
+  border: 2px solid var(--ink);
+  border-radius: 8px 3px 3px 8px;
+  background:
+    linear-gradient(
+      to right,
+      var(--line),
+      transparent 10%,
+      color-mix(in srgb, var(--paper) 60%, transparent) 16%,
+      transparent 32%,
+      transparent 81%,
+      var(--line)
+    ),
+    var(--stock);
+  box-shadow: 4px 4px 5px color-mix(in srgb, var(--ink) 34%, transparent);
+  color: var(--ink);
+  font: 900 var(--body)/1 var(--ui);
+  cursor: pointer;
+  user-select: none;
+}
+.story-binding[data-side="next"] {
+  left: auto;
+  right: 10px;
+  border-radius: 3px 8px 8px 3px;
+}
+.story-binding b {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 32px;
+  flex: none;
+  color: var(--paper);
+  background: var(--ink);
+}
+.story-binding span {
+  /* Prefer fonts with vertical metrics for Japanese titles. */
+  font-family:
+    "Zen Kaku Gothic New", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans CJK JP", IPAGothic,
+    system-ui, sans-serif;
+  writing-mode: vertical-rl;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.story-binding::after {
+  content: "";
+  height: 12px;
+  flex: none;
+  width: 100%;
+  border-block: 2px solid;
+  background: var(--dots);
+  margin-block: auto 6px;
+}
+@media (max-width: 720px) {
+  .story-binding {
+    container: story-spine / size;
+    font-size: var(--caption);
+    gap: var(--space-1);
+  }
+  .story-binding b {
+    height: 26px;
+  }
+  .story-binding span {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    line-height: 1.2;
+    padding-block: 3px;
+    overflow-wrap: anywhere;
+  }
+  .story-binding::after {
+    height: 8px;
+    margin-block-end: 3px;
+  }
+}
+.story-binding span:has(i) {
+  display: flex;
+}
+.story-binding span > i {
+  font-style: normal;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.story-binding i + i {
+  flex: none;
+  max-inline-size: 50%;
+}
+@media (max-width: 720px) {
+  .story-binding span:has(i) {
+    flex-direction: column;
+  }
+  .story-binding i + i {
+    max-inline-size: 100%;
+  }
+}
+
+/* At enlarged text sizes only one column fits inside the binding. */
+@container story-spine (width < calc(2.4em + 6px)) {
+  .story-binding span {
+    -webkit-line-clamp: 1;
+  }
+  .story-binding span:has(i) {
+    flex-direction: row;
+  }
+}
+
+/* The shortest bindings only have room for the distinguishing word. */
+@container story-spine (height < 6em) {
+  .story-binding span i:first-child {
+    display: none;
+  }
+}
+
+/* One direction at a time. Keyboard focus wins over a parked pointer,
+   then an actual press or pull takes over. */
+.story-spread:has(.story-next:focus-visible):not(:has(.story-binding:active))
+  .story-plate:not([data-pull])
+  .story-binding[data-side="next"]
+  b,
+.story-spread:has(.story-previous:focus-visible):not(:has(.story-binding:active))
+  .story-plate:not([data-pull])
+  .story-binding[data-side="previous"]
+  b,
+.story-spread:not(:has(:is(.story-next, .story-previous):focus-visible))
+  .story-plate:not([data-pull])
+  .story-binding:hover
+  b,
+.story-plate:not([data-pull]) .story-binding:active b {
+  background: var(--paper);
+  color: var(--ink);
+  border-bottom: 2px solid;
+}
+.story-plate[data-pull="next"] .story-binding[data-side="next"] b,
+.story-plate[data-pull="previous"] .story-binding[data-side="previous"] b {
+  background: var(--canary);
+  color: var(--ink);
+  border-bottom: 2px solid;
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:has(.discover-page[data-unfold]) .story-binding {
+    transition: translate 160ms ease-out;
+  }
+  body:has(.discover-page[data-unfold]) .story-binding:active {
+    translate: 0 3px;
+  }
+  body:has(.discover-page[data-unfold])
+    .story-plate[data-pull="next"]
+    .story-binding[data-side="next"],
+  body:has(.discover-page[data-unfold])
+    .story-plate[data-pull="previous"]
+    .story-binding[data-side="previous"] {
+    translate: calc(min(100px, var(--curl)) * var(--reach, 0.25)) 0;
+    transition: none;
+  }
+  .story-binding[data-side="next"] {
+    --reach: -0.25;
+  }
+}
+@media (prefers-reduced-motion: no-preference) and (hover: hover) {
+  body:has(.discover-page[data-unfold]) .story-binding:hover:not(:active) {
+    translate: 0 -5px;
+  }
+}
+
+/* A missing release gets the chapter imprint without suggesting substitute key art. */
+.story-imprint {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: auto;
+  height: 92%;
+  max-width: calc(100% - var(--cover-inset, 32px));
+  color: var(--stock, var(--canary));
+  filter: drop-shadow(4px 4px var(--ink));
+  pointer-events: none;
+}

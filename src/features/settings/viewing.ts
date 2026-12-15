@@ -1,0 +1,32 @@
+import type { EpisodeChoice } from "../streaming/episode-request";
+import { createContext, useContext } from "react";
+import type { ViewingTarget } from "../streaming/viewing-target";
+import type { Listings } from "../streaming/listings";
+interface Viewing {
+  readTarget?: (
+    id: number,
+    season?: number,
+    choice?: EpisodeChoice,
+  ) => Promise<ViewingTarget | null>;
+  loadSeason?: (scope: { id: number; season: number }) => Promise<Listings>;
+  issueDate?: string;
+  country: string | null;
+  resolveSeries?: (id: number) => Promise<Partial<Record<number, string>>>;
+  services: number[];
+  openSettings: () => void;
+  setDirectoryOpen?: (open: boolean) => void;
+  loading: boolean;
+  error: boolean;
+}
+export const ViewingContext = createContext<Viewing>({
+  country: null,
+  services: [],
+  openSettings: () => {
+    throw Error("Missing viewing settings provider");
+  },
+  loading: false,
+  error: false,
+});
+export function useViewing() {
+  return useContext(ViewingContext);
+}

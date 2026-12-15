@@ -1,0 +1,357 @@
+/* Keep the check above the fixed chapter tabs on a short, wide screen. */
+@media (orientation: landscape) and (max-height: 480px) and (max-width: 1023px) {
+  .press:has(.weekly-cover) {
+    --landscape-panel: min(688px, calc(100vw - var(--gutter) - 60px));
+  }
+  .weekly-cover .continue-section {
+    --card-width: var(--landscape-panel);
+  }
+  /* A different top margin on the empty panel shifts the scroll anchor on
+     Undo. Keep both states aligned and put the heading before the artwork. */
+  .weekly-cover .continue-section,
+  .weekly-cover .issue-empty {
+    margin-top: var(--space-1);
+  }
+  .weekly-cover .issue-empty {
+    padding-top: var(--space-2);
+    gap: var(--space-2);
+  }
+  .weekly-cover .issue-empty::before {
+    order: 2;
+  }
+  /* Browse Library is the next Tab stop. Keep it together with the heading. */
+  .weekly-cover .issue-empty p {
+    order: 1;
+  }
+  .weekly-cover .issue-empty h2 {
+    margin-bottom: 0;
+    font-size: clamp(1rem, 5vw, 1.8rem);
+    /* Focus can precede Undo measurement. Reserve its maximum height and two rows of tabs. */
+    scroll-margin-block-end: calc(40svh + 100px + env(safe-area-inset-bottom));
+  }
+  .weekly-cover .continue-section .section-heading {
+    margin-bottom: var(--space-1);
+  }
+  .weekly-cover .episode-rail:has(> .stock-card:only-child) {
+    --card-width: 100%;
+    margin-right: 0;
+  }
+  .weekly-cover .tick {
+    inset: var(--space-2) 10px auto auto;
+  }
+  .weekly-cover .fraction {
+    top: auto;
+    bottom: 10px;
+  }
+
+  .press:has(.weekly-cover) main .undo-toast:not(.opening) {
+    left: var(--gutter);
+    transform: none;
+    max-width: calc(var(--landscape-panel) - 76px);
+  }
+
+  /* Keep the episode code and the title together above the chapter tabs. */
+  .weekly-cover + .undo-toast [role="status"]:has(> svg) {
+    font-size: var(--caption);
+  }
+  .weekly-cover + .undo-toast .watch-milestone {
+    line-height: 1.2;
+  }
+  .weekly-cover + .undo-toast .watch-milestone strong {
+    line-height: 1.15;
+  }
+
+  /* Tab can reach an episode before Saving grows into Undo. Reserve another
+     line, but stop adding room at a third of the screen so enlarged rows
+     stay in view. Always respect a taller measured receipt. */
+  .weekly-cover:has(+ .undo-toast) {
+    --weekly-clearance: clamp(
+      var(--watch-stack-height, 0px),
+      calc(var(--watch-stack-height, 0px) + 1.5rem),
+      100svh / 3
+    );
+  }
+  .weekly-cover:has(+ .undo-toast) .weekly-contents:has(.upcoming:focus-within) {
+    --watch-stack-height: var(--weekly-clearance);
+  }
+
+  .weekly-cover .weekly-contents :is(button, a),
+  .weekly-cover .issue-empty a,
+  .weekly-cover .card-body a,
+  .weekly-cover .tick {
+    scroll-margin-block-end: calc(
+      84px + var(--watch-stack-height, 0px) + env(safe-area-inset-bottom)
+    );
+  }
+  @container issue-shell (width < 16rem) {
+    .weekly-cover .issue-empty a {
+      scroll-margin-block-end: calc(
+        104px + var(--watch-stack-height, 0px) + env(safe-area-inset-bottom)
+      );
+    }
+  }
+
+  /* Keep a readable column when enlarged type no longer fits beside the still. */
+  @container issue-shell (min-width: max(480px, 22rem)) {
+    /* A distant portrait placeholder must not push the focused week behind the tabs. */
+    .weekly-cover .episode-rail .stock-card[data-distant="true"]:not(:focus-within) {
+      contain-intrinsic-height: 0;
+    }
+    .weekly-cover .weekly-contents :is(button, a) {
+      scroll-margin-block-end: calc(
+        84px + 4rem + var(--watch-stack-height, 0px) + env(safe-area-inset-bottom)
+      );
+    }
+    .weekly-cover .stock-card {
+      flex-direction: row-reverse;
+    }
+    .weekly-cover .card-art {
+      flex: 0 0 43%;
+      align-self: start;
+    }
+    .weekly-cover .card-body {
+      min-width: 0;
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      /* Keep the date with the title when Undo occupies the lower edge. */
+      align-content: start;
+      grid-template-rows: auto auto auto;
+      gap: var(--space-1) var(--space-3);
+      padding: var(--space-2) var(--space-3);
+    }
+    .weekly-cover .card-body h3 {
+      margin-right: 0;
+    }
+    .weekly-cover .episode-lead {
+      display: contents;
+    }
+    .weekly-cover .episode-lead .numeral {
+      grid-row: 1 / 3;
+      align-self: start;
+      font-size: min(4rem, calc(19vw / var(--digits)));
+    }
+    /* Print the number beside Watch so neither a wrapped title nor the
+       Undo receipt can push it behind the tabs. */
+    @container issue-shell (max-width: 32rem) {
+      .weekly-cover .card-body {
+        grid-template-columns: minmax(0, 1fr);
+        padding-block: var(--space-1);
+        row-gap: 0;
+      }
+      /* One line of progress fits between the 56px stamp and Undo here.
+         Wrapped counts at larger text sizes stay anchored to the art edge. */
+      @container issue-shell (min-width: 30rem) {
+        .weekly-cover .fraction {
+          top: calc(56px + var(--space-3));
+          bottom: auto;
+        }
+      }
+      .weekly-cover .stock-card .episode-lead .numeral {
+        position: absolute;
+        inset: var(--space-2) auto auto calc(57% + var(--space-2));
+        padding: var(--space-1) var(--space-2);
+        font-size: min(3rem, calc(13vw / var(--digits)));
+        background: var(--stock);
+        pointer-events: none;
+      }
+      /* Keep the episode number on the progress side of a narrow illustration. */
+      .weekly-cover .stock-card:has(.card-art > img[data-upright]) .episode-lead .numeral {
+        font-size: min(3rem, calc(10vw / var(--digits)));
+        padding-inline: var(--space-1);
+      }
+      .weekly-cover .card-art .missing-art > span {
+        translate: 13cqi -14cqi;
+        --initial-size: 9cqi;
+      }
+    }
+    .weekly-cover .episode-name p {
+      font-size: var(--body);
+    }
+    .weekly-cover .card-body footer {
+      grid-column: 1 / -1;
+    }
+  }
+}
+
+/* Desktop has a side rail. Measure the actual space left for Up Next. */
+@media (min-width: 1024px) {
+  .issue:has(.weekly-cover) {
+    container: issue-shell / inline-size;
+  }
+  @container releases (width < 17rem) {
+    /* Cap both stills as the narrow column grows on a wide screen. */
+    .weekly-cover .weekly-contents section .upcoming {
+      grid-template-columns: min(40%, 6rem, var(--weekly-still, 16svh)) minmax(0, 1fr);
+    }
+    /* Fit the arrival count on the heading’s last line. */
+    .weekly-cover .new-releases h2 button {
+      display: block;
+    }
+    .weekly-cover .new-releases h2 button span {
+      display: inline-flex;
+    }
+  }
+  @media (480px < height <= 720px) {
+    @container issue-shell (22rem <= width <= 36rem) {
+      /* Keep the 16:9 still near a third of the screen on a wider tablet. */
+      .weekly-cover .continue-section {
+        --card-width: clamp(320px, min(34vw, 57svh), 440px);
+      }
+      /* Keep Undo in the issue column, clear of the Calendar tab. */
+      .weekly-cover + .undo-toast:not(.opening) {
+        left: calc(100% - 50cqi);
+        bottom: var(--space-4);
+        max-width: calc(100cqi - 2 * var(--space-2));
+      }
+      .weekly-cover + .undo-toast [role="status"]:has(> svg) {
+        font-size: var(--caption);
+      }
+    }
+    /* Match the still to the date and the number to its caption. */
+    @container releases (width < 17rem) {
+      .weekly-cover .weekly-contents section .upcoming {
+        --weekly-still: 2.125rem;
+      }
+      .weekly-cover .upcoming-line {
+        margin-top: 0;
+      }
+      .weekly-cover .upcoming .numeral {
+        font-size: min(1.25rem, calc(88cqi / (var(--digits) + 1)));
+      }
+      .weekly-cover .weekly-contents .missing-art > span::first-letter {
+        font-size: var(--body);
+      }
+    }
+  }
+}
+
+/* Keep the issue date beside the heading when the weekly row needs
+   clearance above Undo. Reserve the same space before and after a tap. */
+@media (orientation: landscape) and (max-height: 800px) and (max-width: 1023px) {
+  @container issue-shell (min-width: max(480px, 30rem)) {
+    .issue:has(.weekly-cover) .appbar {
+      padding-block: var(--space-1);
+    }
+    .issue:has(.weekly-cover) .chapter-print + div {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: var(--space-2);
+    }
+    .weekly-cover .continue-section {
+      margin-top: var(--space-1);
+    }
+    .weekly-cover .continue-section .section-heading {
+      margin-bottom: var(--space-1);
+    }
+  }
+}
+
+/* Leave the dates and next weekly title above Undo at enlarged text sizes.
+   Keep these dimensions stable through Saving, Undo and receipt expiry. */
+@media (orientation: landscape) and (height > 480px) and ((max-height: 800px) or (min-width: 1024px)) {
+  @container issue-shell (22rem <= width <= 36rem) {
+    .issue:has(.weekly-cover) .appbar {
+      padding-block: var(--space-1);
+    }
+    .weekly-cover .continue-section {
+      margin-top: var(--space-1);
+    }
+    .weekly-cover .weekly-contents {
+      margin-top: var(--space-1);
+      gap: var(--space-1);
+    }
+    .weekly-cover .weekly-contents h2 > * {
+      row-gap: 0;
+    }
+    .weekly-cover .weekly-contents section .upcoming {
+      padding-block: var(--space-1);
+      row-gap: var(--space-1);
+    }
+    .weekly-cover .upcoming-line > span:last-child {
+      flex-basis: min(4.5rem, 100%);
+    }
+    .weekly-cover .card-body {
+      padding: var(--space-2) var(--space-3);
+    }
+    .weekly-cover .episode-lead {
+      margin-block: var(--space-2);
+      row-gap: var(--space-1);
+    }
+    /* Put the season beside the number and let the title use the whole line. */
+    .weekly-cover .episode-name {
+      display: contents;
+    }
+    .weekly-cover .episode-name p {
+      margin-top: 0;
+      width: 100%;
+    }
+    .weekly-cover .episode-lead .numeral {
+      font-size: min(2rem, calc(38cqi / var(--digits)));
+    }
+    @media (max-height: 720px) {
+      .weekly-cover .card-body {
+        padding-block: var(--space-1);
+      }
+      .weekly-cover .episode-lead {
+        margin-block: var(--space-1);
+        row-gap: 0;
+      }
+      .weekly-cover .episode-lead .numeral {
+        font-size: min(1.25rem, calc(30cqi / var(--digits)));
+      }
+      .weekly-cover .episode-lead .numeral small {
+        font-size: 0.52rem;
+      }
+    }
+  }
+}
+
+/* On a short phone fit the notation under the numeral and the episode
+   under its series. Leave the picture and count clear beside Undo. */
+@media (orientation: landscape) and (max-height: 360px) {
+  @container issue-shell (32rem < width < 44rem) {
+    /* At this width a long Undo can grow to the full receipt limit
+       after a reader has already tabbed to the weekly list. */
+    .weekly-cover:has(+ .undo-toast) {
+      --weekly-clearance: var(--watch-stack-limit, 40svh);
+    }
+    .weekly-cover .card-body {
+      padding-block: var(--space-1);
+    }
+    .weekly-cover .episode-lead .numeral {
+      grid-row: 1;
+      font-size: min(2rem, calc(12vw / var(--digits)));
+    }
+    .weekly-cover .episode-name {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: subgrid;
+    }
+    .weekly-cover .episode-name p {
+      margin-top: 0;
+    }
+    .press:has(.weekly-cover) main .undo-toast:not(.opening) {
+      max-width: calc(var(--landscape-panel) * 0.57);
+      gap: var(--space-2);
+    }
+  }
+}
+
+/* Above the side-by-side artwork breakpoint, leave the dates above Undo. */
+@media (orientation: landscape) and (480px < height <= 576px) {
+  @container issue-shell (width > 36rem) {
+    .weekly-cover .card-body {
+      padding-block: var(--space-1);
+    }
+    .weekly-cover .episode-lead {
+      margin-block: var(--space-1);
+    }
+    .weekly-cover .episode-name p {
+      margin-top: 0;
+    }
+    .weekly-cover .episode-lead .numeral {
+      font-size: min(2rem, calc(30cqi / var(--digits)));
+    }
+  }
+}

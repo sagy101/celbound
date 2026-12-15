@@ -1,0 +1,84 @@
+.weekly-cover .tick {
+  background: var(--paper);
+  color: var(--ink);
+}
+.weekly-cover .tick:disabled {
+  background: var(--dots), var(--stock);
+  border-style: dashed;
+}
+.weekly-cover .tick:disabled svg {
+  opacity: 0;
+}
+.weekly-cover .season-ink {
+  position: absolute;
+  inset: auto 0 0;
+  height: 4px;
+  background: var(--ink);
+  pointer-events: none;
+}
+.weekly-cover .season-ink progress {
+  transform-origin: left;
+  transform: scaleX(var(--filled));
+  background: var(--stock);
+}
+.weekly-cover .season-ink progress::-webkit-progress-bar {
+  background: var(--stock);
+}
+
+.weekly-cover .season-ink,
+.weekly-cover .fraction {
+  z-index: 1;
+}
+.print-film[data-inset] {
+  border-radius: 0;
+}
+.weekly-cover .print-film:not(:has(img)) {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* The outgoing cel carries the perforations. Keep both sides clipped
+     inside the illustration, especially beside a landscape title. */
+  .weekly-cover .print-film[data-strip]:has(img) {
+    animation: slide-strip 225ms cubic-bezier(0.36, 0, 0.2, 1) both;
+  }
+  .weekly-cover .print-film[data-strip]::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    inset: 0 0 0 auto;
+    width: 12px;
+    background:
+      radial-gradient(ellipse 3px 2px, var(--paper) 90%, transparent) center top / 100% 10px
+        repeat-y,
+      var(--ink);
+  }
+  .weekly-cover .card-art:has(.print-film[data-strip] img) > img:not([data-upright]) {
+    animation: enter-strip 225ms cubic-bezier(0.36, 0, 0.2, 1) both;
+  }
+  @keyframes slide-strip {
+    to {
+      translate: -100%;
+      clip-path: inset(0 0 0 100%);
+    }
+    from {
+      translate: 0;
+      clip-path: inset(0);
+    }
+  }
+  @keyframes enter-strip {
+    from {
+      translate: 100%;
+    }
+  }
+
+  /* Start with the binding alone. An existing receipt crossing chapters
+     has already rendered, so its volume won't close a second time. */
+  .weekly-cover + .undo-toast .volume-closed {
+    transform-origin: left;
+    transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1);
+    @starting-style {
+      transform: perspective(70px) rotateY(-75deg);
+    }
+  }
+}

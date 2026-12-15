@@ -1,0 +1,44 @@
+.show-print-poster {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--stock);
+  aspect-ratio: 2 / 3;
+}
+.show-print-poster img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+.show-print-type {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: var(--dots), var(--stock);
+  background-size: 5px 5px;
+  color: var(--ink);
+  container-type: inline-size;
+}
+.show-print-type::before {
+  content: "";
+  position: absolute;
+  inset: 7% 6%;
+  background: var(--stock);
+  border: 2px solid var(--ink);
+}
+.show-print-type::after {
+  content: "";
+  position: absolute;
+  inset: auto 13% 12%;
+  height: 7%;
+  background: repeating-linear-gradient(to bottom, var(--ink) 0 2px, transparent 2px 4px);
+}
+.show-print-type b {
+  position: relative;
+  font: 400 40cqw/0.9 var(--display);
+  letter-spacing: -0.12em;
+  padding-right: 0.12em;
+  transform: rotate(-8deg);
+}

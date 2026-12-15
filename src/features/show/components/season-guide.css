@@ -1,0 +1,435 @@
+.show-guide {
+  container: guide / inline-size;
+}
+.guide-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+.guide-heading h2 {
+  scroll-margin-top: var(--space-4);
+}
+.guide-bookmark {
+  border: 0;
+  min-height: 44px;
+  background: var(--stock);
+  color: var(--ink);
+  padding: var(--space-2) var(--space-3);
+  font: 700 var(--caption)/1.35 var(--mono);
+}
+.guide-bookmark::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 14px;
+  margin-right: var(--space-2);
+  background: currentColor;
+  vertical-align: text-bottom;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+}
+.guide-heading h2:focus,
+.show-ep-info h4[tabindex="-1"]:focus {
+  position: relative;
+  outline: 2px solid var(--stock);
+  outline-offset: 3px;
+}
+.show-season-rail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.show-season-rail button {
+  flex-basis: auto;
+  min-width: 80px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 46px;
+  text-align: left;
+  background: transparent;
+  color: var(--paper);
+  border: 1px solid var(--line);
+  border-bottom: 4px solid var(--line);
+  padding: 6px var(--space-3);
+  font-weight: 700;
+}
+.show-season-rail button[aria-expanded="true"] {
+  background: var(--stock);
+  color: var(--ink);
+  border-color: var(--stock);
+}
+.show-season-rail button:hover {
+  border-color: var(--stock);
+}
+.show-season-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  padding-block: var(--space-3);
+}
+.show-season-heading > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex: auto;
+  font: 500 var(--caption)/1.4 var(--mono);
+  color: var(--stock);
+}
+.show-season-heading > span::before,
+.show-season-heading > span::after {
+  content: "";
+  flex: 1;
+  border-bottom: 1px dashed var(--line);
+}
+.show-season-heading > span::after {
+  flex: 5;
+}
+.show-season-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.show-season-marks button,
+.show-through {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  background: transparent;
+  font: 700 0.9rem/1.2 var(--ui);
+}
+.show-season-marks button {
+  flex: auto;
+  padding: 6px var(--space-3);
+  border: 1px solid var(--muted);
+  border-radius: 3px;
+}
+.show-season-marks button span {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 2px solid var(--stock);
+  color: var(--ink);
+  border-radius: 50%;
+}
+.show-season-marks button span:has(svg) {
+  background: var(--stock);
+}
+.show-season-marks svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 3;
+}
+.show-through {
+  grid-column: 2 / -1;
+  justify-self: start;
+  position: relative;
+  isolation: isolate;
+  border: 0;
+  padding: 0 var(--space-3) 0 var(--space-2);
+  color: var(--stock);
+  flex-wrap: wrap;
+}
+/* The bookmark sits inside a full-height touch target. */
+.show-through::before {
+  content: "";
+  position: absolute;
+  inset: 6px 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--stock) 11%, transparent);
+  border-left: 2px solid var(--stock);
+  clip-path: polygon(0 0, 100% 0, calc(100% - 6px) 50%, 100% 100%, 0 100%);
+}
+.show-through:focus-visible {
+  outline-offset: -4px;
+}
+.show-through b {
+  font: 700 var(--caption)/1.3 var(--mono);
+  color: var(--paper);
+}
+.show-through svg {
+  flex: none;
+}
+.show-guide :is(.show-season-marks button, .show-through):enabled:is(:focus-visible, :hover) {
+  color: var(--white);
+  border-color: var(--stock);
+}
+.show-episodes {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) 44px;
+  column-gap: var(--space-3);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  border-top: 1px solid var(--line);
+}
+.guide-return {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+  min-height: 44px;
+  padding: 0 0 0 var(--space-3);
+  border: 0;
+  background: var(--stock);
+  color: var(--ink);
+  text-align: left;
+}
+.guide-return span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 900;
+}
+.guide-return b {
+  font: 500 var(--caption)/1.3 var(--mono);
+}
+.guide-return strong {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px 5px 20px;
+  background: var(--ink);
+  color: var(--paper);
+  font-size: 0.9rem;
+  clip-path: polygon(9px 0, 100% 0, 100% 100%, 0 100%);
+}
+@container guide (width >= 30rem) {
+  .guide-return span {
+    flex: initial;
+    order: -1;
+  }
+  .guide-return::before {
+    content: "";
+    align-self: stretch;
+    flex: 1;
+    background: var(--dots);
+    mask-image: linear-gradient(110deg, transparent, black 70%, transparent);
+    opacity: 0.4;
+  }
+}
+@container guide (width < 18rem) {
+  .guide-return {
+    flex-wrap: wrap;
+    gap: 0 8px;
+    padding-block: 4px;
+    justify-content: space-between;
+  }
+  .guide-return span {
+    flex-basis: 100%;
+  }
+}
+.show-episode {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: start;
+  gap: 0 var(--space-3);
+  border-bottom: 1px solid var(--line);
+  padding: var(--space-3) 0 var(--space-1);
+}
+.show-number {
+  min-width: clamp(44px, 6vw, 76px);
+  white-space: nowrap;
+  font: 400 clamp(1.55rem, 3vw, 2.8rem)/1.14 var(--display);
+  letter-spacing: -0.04em;
+  color: var(--stock);
+  overflow-wrap: anywhere;
+}
+.show-episode[data-future="true"] .show-number,
+.show-episode[data-future="true"] h4 {
+  color: var(--muted);
+}
+.show-ep-info h4 {
+  margin: 0;
+  font-size: var(--subhead);
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+}
+.show-ep-meta {
+  display: flex;
+  align-items: center;
+  min-height: 22px;
+  gap: 3px 5px;
+  flex-wrap: wrap;
+  margin-top: 5px;
+  color: var(--muted);
+}
+.show-source {
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  padding: 0 3px;
+  color: var(--paper);
+}
+.show-episode-tick {
+  grid-row: 1;
+  grid-column: -2;
+  border-color: var(--line);
+  background: transparent;
+  color: var(--muted);
+  width: 44px;
+  height: 44px;
+}
+.show-episode-tick[aria-pressed="true"] {
+  background: var(--stock);
+  border-color: var(--stock);
+  color: var(--ink);
+}
+.show-episode-tick:hover {
+  border-color: var(--stock);
+}
+@media (min-width: 760px) {
+  .show-episode {
+    padding: var(--space-4) 0;
+  }
+}
+@media (max-width: 639px) {
+  .show-season-rail button {
+    flex-basis: 0;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    min-width: max-content;
+  }
+}
+
+.show-episode-tick[aria-pressed="false"] {
+  border-color: var(--muted);
+}
+.show-episode-tick[aria-pressed="false"] svg {
+  opacity: 0;
+  transform: scale(0.5);
+}
+@media (hover: hover) {
+  .show-episode-tick[aria-pressed="false"]:hover svg {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (max-width: 639px) {
+  .show-season-heading > span::after {
+    content: none;
+  }
+  .show-season-marks {
+    width: 100%;
+  }
+  .show-season-marks button {
+    padding-inline: var(--space-1);
+  }
+}
+@media (max-width: 359px) {
+  .show-season-marks button span {
+    display: none;
+  }
+}
+@container guide (width < 16rem) {
+  .show-episodes {
+    grid-template-columns: minmax(0, 1fr) 44px;
+  }
+  .show-ep-info,
+  .show-through {
+    grid-column: 1 / -1;
+  }
+}
+@container guide (width >= 32rem) {
+  .show-episodes {
+    grid-template-columns: max-content minmax(0, 1fr) auto 44px;
+  }
+  .show-through {
+    grid-row: 1;
+    grid-column: 3;
+    margin-right: var(--space-3);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  /* The same cut as the Jump bookmark slips into the margin at the destination. */
+  .guide-heading h2:focus::before,
+  .show-ep-info h4[tabindex="-1"]:focus::before {
+    content: "";
+    position: absolute;
+    left: -10px;
+    top: -5px;
+    width: 9px;
+    height: 18px;
+    clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 72%, 0 100%);
+    background: var(--stock);
+    animation: guide-bookmark-in 260ms cubic-bezier(0.18, 0.84, 0.28, 1);
+  }
+  @keyframes guide-bookmark-in {
+    from {
+      transform: translateY(-10px) scaleY(0.35);
+      opacity: 0;
+    }
+    70% {
+      transform: translateY(2px);
+    }
+  }
+  .show-season-heading > span {
+    animation: guide-count 160ms ease-out;
+  }
+  @keyframes guide-count {
+    from {
+      transform: translateY(-3px);
+      opacity: 0.65;
+    }
+  }
+  .show-episode-tick {
+    transition:
+      background-color 160ms,
+      border-color 160ms,
+      color 160ms;
+  }
+  .show-guide button svg,
+  .show-season-marks button span {
+    transition:
+      opacity 140ms,
+      transform 180ms cubic-bezier(0.22, 0.78, 0.26, 1);
+  }
+  .show-through {
+    transition: color 140ms;
+  }
+  .guide-return:is(:hover, :focus-visible, :active) svg {
+    transform: translateY(-3px);
+  }
+  .show-through:is(:focus-visible, :hover) svg {
+    transform: translateX(3px);
+  }
+  .show-season-marks button:active span,
+  .show-episode-tick:active svg,
+  .show-through:active svg {
+    transform: scale(0.8);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .show-guide button,
+  .show-guide button svg,
+  .show-season-marks button span {
+    transition: none;
+  }
+}
+
+.show-season-heading > .watch-directory {
+  width: 44px;
+  padding: 0;
+  justify-content: center;
+  color: var(--stock);
+}
+.show-season-heading > .watch-directory::after {
+  content: none;
+}

@@ -1,0 +1,97 @@
+# Run Celbound on Railway
+
+Start with the self-hosting release, a Railway account, the [Railway CLI](https://docs.railway.com/cli) and Node.js 24.24.0. Use Bash for the shell commands. This guide sets up one private library behind an HTTPS sign-in. Railway hosts the service and its storage. Review [current prices](https://docs.railway.com/pricing/plans) for compute, network traffic and storage, including backups. Set a budget before deploying. For the first watch, you also need permission to use TMDB and the public anime ID map, plus your own TMDB API Read Access Token. Optional providers can charge separately.
+
+## Prepare the service
+
+1. Create an empty project in your own workspace. Add an [empty service](https://docs.railway.com/services). Record the project ID, environment name and service ID. Leave the source disconnected for now.
+2. On the project canvas, right-click to add a [volume](https://docs.railway.com/volumes). Attach a new empty volume to this service at `/data`. Use one instance in one region. SQLite needs a single writer. Expect brief downtime during deployments.
+3. Use the following service settings. New services cannot opt into [legacy configuration files](https://docs.railway.com/config-as-code). Leave the config file path empty.
+
+| Setting | Value |
+| --- | --- |
+| Source root | Keep the default upload root. Leave the local folder name out of this setting. |
+| Build | Use the detected Dockerfile. Leave custom build, start and pre-deploy commands empty. |
+| [Health check](https://docs.railway.com/deployments/healthchecks) | `/health` with a 60-second timeout |
+| [Restart policy](https://docs.railway.com/deployments/restart-policy) | On Failure, maximum 5 retries |
+
+The supplied entrypoint sets volume ownership and starts the app as the `node` user. Migrations run on startup. The volume is unavailable during build and pre-deploy. A custom start command can bypass Litestream even if it launches the same app.
+
+## Set up sign-in
+
+From the release root on your computer, choose a fresh private path outside the upload directory and any Git repository.
+
+```sh
+export CELBOUND_ENV="$HOME/.config/celbound/railway.env"
+node scripts/auth-setup.ts --instance "$CELBOUND_ENV"
+```
+
+Wait for the helper to confirm that it created the instance file. **Stop on any error or missing confirmation.** Setup can leave files behind without printing a path. Keep them private. Fix the cause and retry in a fresh private directory. Only use the pair from a confirmed successful run. Save the sign-in passphrase from the printed path in a password manager. The separate `railway.env` file contains the two values for the service. Keep both files private.
+
+Read the file with a private editor. Never source it in a shell. In the service’s [Variables](https://docs.railway.com/variables) tab, add each value individually. Preserve every literal `$` in the hash. Seal sensitive values after saving a secure recovery copy. Railway cannot reveal sealed values later.
+
+| Variable | Value |
+| --- | --- |
+| `APP_PASSPHRASE_HASH`, `SESSION_SECRET` | Exact values from the generated file. Keep the sign-in passphrase off Railway. |
+| `DATA_DIR` | `/data` |
+| `PORT` | `3000` |
+| `APP_VERSION` | The publisher’s version or the installation label below. Update it with every upload. |
+
+If the publisher supplied no version, use the full SHA-256 digest of the original archive as the installation label. Run `sha256sum source.tar` on your computer in the download directory, substituting the archive’s filename. Copy the 64 hexadecimal characters only. Compare with the publisher’s digest when available and stop on a mismatch. A local digest does not authenticate the publisher. Keep the label and matching archive for recovery.
+
+## Deploy and verify
+
+Review and apply the staged changes. Set the shell variables `PROJECT_ID`, `ENVIRONMENT` and `SERVICE_ID` to the target you recorded. Run [Railway up](https://docs.railway.com/cli/up) from the release directory containing the [Dockerfile](../Dockerfile). It uploads the current directory. Use only the clean release files. Check that no credentials, local databases, exports or backups are present.
+
+```sh
+railway login
+railway whoami
+railway up --project "${PROJECT_ID:?}" --environment "${ENVIRONMENT:?}" --service "${SERVICE_ID:?}"
+```
+
+Cancel if the CLI offers to create a different project or service. Check the build log for Dockerfile detection. Under **Settings → Networking → Public Networking**, [generate a domain](https://docs.railway.com/networking/public-networking) targeting port 3000. Open its HTTPS address with `/health` appended. Expect HTTP 200, `status` equal to `ok` and the version you set. Health checks signal startup readiness. They cannot confirm persistent storage or detect a mislabeled upload.
+
+Open `/login` in a fresh browser profile. Enter your saved passphrase and choose **Unlock**. Open **Library** and confirm it is empty. If you see unfamiliar data, stop before making changes and inspect the service and volume.
+
+## Save a first episode
+
+The app starts without provider keys. Search and Add need outbound HTTPS access to TMDB at `api.themoviedb.org` and the public anime ID map at `raw.githubusercontent.com`. If the map is unavailable, the app may be unable to verify a series even with a valid token. You can leave AniList off.
+
+Set `TMDB_API_TOKEN` to your own [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) and deploy the change. In **Search**, choose **Add** beside a show with at least two aired regular episodes. Select **Nothing watched**, then **Add to library**. Open the show under **Library → Plan to watch**. After watching the first episode, choose **Mark watched**. Refresh, then [restart the deployment](https://docs.railway.com/deployments/deployment-actions). Confirm the mark survived.
+
+### Optional integrations
+
+Leave private measurement and evaluation options unset on a normal installation. See [variables and secrets](../README.md#variables-and-secrets).
+
+Review each provider’s terms and data use before enabling it. Existing watch tracking works without these integrations.
+
+- **AniList** is off by default. Only set `ANILIST_ENABLED=1` after confirming permission to use AniList for Discover recommendations and airing times.
+- **MyAnimeList** uses `MAL_CLIENT_ID` for eligible edition scores.
+- **Claude** uses `Claude_API_KEY` for optional paid ranking when Discover is enabled. Review usage limits and costs first.
+- **Direct series links** require a dedicated public HTTPS project contact in `WIKIDATA_CONTACT_URL`. See [Wikidata setup](wikidata.md). Without it, regional guides and supported episode searches remain available.
+
+## Protect the library
+
+- **Back up.** In **Backups**, enable a schedule and create a manual snapshot after the first mark. Check its timestamp. [Railway backups](https://docs.railway.com/volumes/backups) restore within the same project and environment. Wiping the volume removes its backups.
+- **Upgrade.** Finish edits. Record the current release, volume, service, a recent mark and the time of a completed pre-upgrade snapshot. Keep the volume and sign-in values. Upload the clean new release to the same target with its version label. Reload open tabs, check the build and health, then verify the mark after a restart.
+
+If an upgrade fails, stop edits. [Deployment rollback](https://docs.railway.com/deployments/deployment-actions) can bring back an earlier image and variables. It cannot undo database migrations. Check for old secrets, replica settings and database compatibility before rolling back. If the previous image cannot read the upgraded database, use the matching release and pre-upgrade snapshot together. Stop if you cannot verify the combination before startup.
+
+### Restore a Railway snapshot
+
+1. Practice on a disposable installation. Back up one mark, change it and stop edits. Before restoring a real library, take a current backup. Changes since the chosen snapshot will be absent.
+2. **Isolate the replacement before it starts.** Keep private recovery copies of your settings. In the staged service configuration, remove all four R2 variables together and leave optional integrations off. In particular, remove `TMDB_API_TOKEN` because the metadata job checks for updates at startup. A restored database connected to the old replica could send older data to that bucket.
+3. Select the earlier snapshot, choose **Restore** and review **Details** for the intended replacement volume at `/data`, matching release and sign-in settings. Verify that the replacement deployment excludes all four R2 variables and optional providers. If you cannot confirm these settings, stop. Once verified, choose **Deploy**.
+4. Check health, sign in and confirm that the earlier mark returned and survives a restart. If anything differs, stop edits and keep both volumes. Keep the detached volume until verified. Only then reconnect the integrations you need. For replication, use a fresh empty bucket and keep the old replica isolated.
+
+### Optional off-site copy
+
+The image also supports Litestream replication to a dedicated private R2 bucket. Review [R2 costs](https://developers.cloudflare.com/r2/pricing/) and use a [bucket-scoped Object Read & Write key](https://developers.cloudflare.com/r2/api/tokens/). Start with an empty bucket. Set `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` together. Use the [R2 S3 endpoint](https://developers.cloudflare.com/r2/get-started/s3/) with no bucket suffix. A partial set prevents startup.
+
+The default command attempts recovery from that bucket when the local database is missing. Keep recovery credentials separately. Maintain a tested Railway snapshot. See **R2 recovery limits** in the [recovery guide](recovery.md) before relying on the replica. Never run two writers against the same bucket. The replica path is fixed at `tracktv` within each bucket.
+
+[Local recovery](recovery.md) uses a standalone SQLite checkpoint created by the Compose helper. For a Railway snapshot, use the steps above. The local helper cannot import a hosted snapshot or read an R2 bucket.
+
+## If startup fails
+
+Check the volume mount, `DATA_DIR`, both generated values and port 3000. Leave the start command blank. If the library unexpectedly appears empty, stop edits and check the attached volume before initializing anything else. For a lost passphrase or to revoke existing sessions, follow **Set up sign-in** with a fresh private directory. After confirmed success, replace both sign-in values and deploy them together. Preserve the existing volume and verify known progress after unlocking.

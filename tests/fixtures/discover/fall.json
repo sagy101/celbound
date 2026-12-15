@@ -1,0 +1,953 @@
+{
+  "data": {
+    "Page": {
+      "pageInfo": {
+        "hasNextPage": false
+      },
+      "media": [
+        {
+          "id": 910001,
+          "title": {
+            "english": "Night Freight: Lantern Express",
+            "romaji": "Akari Densha"
+          },
+          "genres": ["Adventure", "Mystery", "Sci-Fi"],
+          "tags": [
+            {
+              "name": "Night Shift",
+              "rank": 95,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Railway",
+              "rank": 83,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Last Delivery",
+              "rank": 71,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Secret Map",
+              "rank": 59,
+              "isMediaSpoiler": true
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Tin Kettle Pictures"
+              }
+            ]
+          },
+          "source": "VIDEO_GAME",
+          "format": "ONA",
+          "episodes": 10,
+          "averageScore": 81,
+          "popularity": 89000,
+          "status": "FINISHED",
+          "startDate": {
+            "year": 2026,
+            "month": 10,
+            "day": 5
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/910001/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/910001/wide.png",
+          "trailer": {
+            "id": "DemoClip001",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Wave",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Reel",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Almanac",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Lens",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": null,
+          "relations": {
+            "edges": [
+              {
+                "relationType": "SEQUEL",
+                "node": {
+                  "id": 920008
+                }
+              },
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950010
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 910002,
+          "title": {
+            "english": "House of Lost Sounds Season 3",
+            "romaji": "Oto no Wasureno 3"
+          },
+          "genres": ["Mystery", "Drama"],
+          "tags": [
+            {
+              "name": "Record Repair",
+              "rank": 94,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Sound Archives",
+              "rank": 82,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Rain",
+              "rank": 70,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Hidden Room",
+              "rank": 58,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Loomlight Assembly"
+              }
+            ]
+          },
+          "source": "LIGHT_NOVEL",
+          "format": "TV",
+          "episodes": 14,
+          "averageScore": 86,
+          "popularity": 84300,
+          "status": "RELEASING",
+          "startDate": {
+            "year": 2026,
+            "month": 10,
+            "day": 11
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/910002/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/910002/wide.png",
+          "trailer": {
+            "id": "DemoClip002",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Reel",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Studio",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Orchard",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Almanac",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Lens",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 11,
+            "airingAt": 1797789600
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "PREQUEL",
+                "node": {
+                  "id": 930005
+                }
+              },
+              {
+                "relationType": "SEQUEL",
+                "node": {
+                  "id": 940002
+                }
+              },
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950020
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950021
+                }
+              },
+              {
+                "relationType": "OTHER",
+                "node": {
+                  "id": 950022
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 910003,
+          "title": {
+            "english": "The Bellmaker of East Ferry Season 2",
+            "romaji": "Higashi no Kane 2"
+          },
+          "genres": ["Adventure", "Fantasy"],
+          "tags": [
+            {
+              "name": "Island",
+              "rank": 93,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Ferry",
+              "rank": 81,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Bell Casting",
+              "rank": 69,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Sea Wind",
+              "rank": 57,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Ferryhouse Ink"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": null,
+          "averageScore": 89,
+          "popularity": 79600,
+          "status": "RELEASING",
+          "startDate": {
+            "year": 2026,
+            "month": 10,
+            "day": 8
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/910003/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/910003/wide.png",
+          "trailer": {
+            "id": "DemoClip003",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Studio",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Almanac",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Lens",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 11,
+            "airingAt": 1797530400
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "PREQUEL",
+                "node": {
+                  "id": 930004
+                }
+              },
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950030
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950031
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 910004,
+          "title": {
+            "english": "The Little Moon Workshop",
+            "romaji": "Tsuki no Koubou"
+          },
+          "genres": ["Adventure", "Action", "Comedy", "Fantasy"],
+          "tags": [
+            {
+              "name": "Moon Dust",
+              "rank": 92,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Friends",
+              "rank": 80,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Machinery",
+              "rank": 68,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Clocks",
+              "rank": 56,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Foghorn Papers"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "ONA",
+          "episodes": 8,
+          "averageScore": 78,
+          "popularity": 74900,
+          "status": "FINISHED",
+          "startDate": {
+            "year": 2026,
+            "month": 10,
+            "day": 15
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/910004/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/910004/wide.png",
+          "trailer": {
+            "id": "DemoClip004",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Orchard",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Night",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Lens",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": null,
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950040
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 910005,
+          "title": {
+            "english": "Paper Boots at Sunrise",
+            "romaji": "Hizashi to Kutsu"
+          },
+          "genres": ["Mystery", "Romance"],
+          "tags": [
+            {
+              "name": "Shoe Shop",
+              "rank": 91,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Midnight",
+              "rank": 79,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Wishes",
+              "rank": 67,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Childhood",
+              "rank": 55,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Seven Kites Ink"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": 15,
+          "averageScore": 75,
+          "popularity": 70200,
+          "status": "RELEASING",
+          "startDate": {
+            "year": 2026,
+            "month": 10,
+            "day": 12
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/910005/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/910005/wide.png",
+          "trailer": {
+            "id": "DemoClip005",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Night",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 11,
+            "airingAt": 1797876000
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950050
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950051
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 910006,
+          "title": {
+            "english": "Racing the Orchard Train",
+            "romaji": "Kajitsu Ressha"
+          },
+          "genres": ["Comedy", "Sports", "Slice of Life"],
+          "tags": [
+            {
+              "name": "Cycling",
+              "rank": 90,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Railway",
+              "rank": 78,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Fruit",
+              "rank": 66,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Best Friends",
+              "rank": 54,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Fable Workshop"
+              }
+            ]
+          },
+          "source": "LIGHT_NOVEL",
+          "format": "TV",
+          "episodes": 16,
+          "averageScore": 74,
+          "popularity": 65500,
+          "status": "RELEASING",
+          "startDate": {
+            "year": 2026,
+            "month": 10,
+            "day": 6
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/910006/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/910006/wide.png",
+          "trailer": {
+            "id": "DemoClip006",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Paper",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Cloud",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Cast",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 11,
+            "airingAt": 1797357600
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950060
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950061
+                }
+              },
+              {
+                "relationType": "OTHER",
+                "node": {
+                  "id": 950062
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 910007,
+          "title": {
+            "english": "I Can Only Repair Clocks When the Tide Goes Out",
+            "romaji": "Shio to Tokei"
+          },
+          "genres": ["Action", "Comedy", "Fantasy", "Slice of Life"],
+          "tags": [
+            {
+              "name": "Clocks",
+              "rank": 89,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Island",
+              "rank": 77,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Ghosts",
+              "rank": 65,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Time Loop",
+              "rank": 53,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Tin Kettle Pictures"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": 12,
+          "averageScore": 71,
+          "popularity": 60800,
+          "status": "RELEASING",
+          "startDate": {
+            "year": 2026,
+            "month": 10,
+            "day": 3
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/910007/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/910007/wide.png",
+          "trailer": {
+            "id": "DemoClip007",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Cloud",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Cast",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 12,
+            "airingAt": 1797703200
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950070
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950071
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 910008,
+          "title": {
+            "english": "Skyline Mail Club Season 2",
+            "romaji": "Sora no Yuubin 2"
+          },
+          "genres": ["Adventure", "Action", "Fantasy"],
+          "tags": [
+            {
+              "name": "Night Shift",
+              "rank": 96,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Postcards",
+              "rank": 84,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Air Race",
+              "rank": 72,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "City Lights",
+              "rank": 60,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Loomlight Assembly"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "ONA",
+          "episodes": 13,
+          "averageScore": 76,
+          "popularity": 56100,
+          "status": "RELEASING",
+          "startDate": {
+            "year": 2026,
+            "month": 10,
+            "day": 10
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/910008/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/910008/wide.png",
+          "trailer": {
+            "id": "DemoClip008",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Cast",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Station",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Wave",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Reel",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 11,
+            "airingAt": 1797703200
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "PREQUEL",
+                "node": {
+                  "id": 940008
+                }
+              },
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950080
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950081
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 910009,
+          "title": {
+            "english": "A Quartet in Cobalt Season 2",
+            "romaji": "Aoi Gassou 2"
+          },
+          "genres": ["Romance", "Slice of Life", "Music"],
+          "tags": [
+            {
+              "name": "Orchestra",
+              "rank": 95,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Friends",
+              "rank": 83,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Practice",
+              "rank": 71,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Reunion",
+              "rank": 59,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Ferryhouse Ink"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": 16,
+          "averageScore": 84,
+          "popularity": 51400,
+          "status": "RELEASING",
+          "startDate": {
+            "year": 2026,
+            "month": 10,
+            "day": 14
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/910009/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/910009/wide.png",
+          "trailer": {
+            "id": "DemoClip009",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Station",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Wave",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": {
+            "episode": 11,
+            "airingAt": 1798048800
+          },
+          "relations": {
+            "edges": [
+              {
+                "relationType": "PREQUEL",
+                "node": {
+                  "id": 940009
+                }
+              },
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950090
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

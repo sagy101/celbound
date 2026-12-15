@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Fictional episode art</title>
+    <style>
+      .still {
+        position: relative;
+        width: 310px;
+        height: 174px;
+        overflow: hidden;
+        background: var(--sky);
+      }
+      .still span {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+      }
+      .scene-0 {
+        --sky:
+          radial-gradient(
+            circle at 62% 62%,
+            #ffe7a8 0 13px,
+            rgba(255, 196, 110, 0.75) 14px,
+            rgba(255, 150, 90, 0) 70px
+          ),
+          linear-gradient(#2a2554 0%, #6b3f78 34%, #d9685a 66%, #f6b65e 100%);
+      }
+      .scene-0 .a {
+        height: 84px;
+        background: linear-gradient(#7c5a9a, #5a3f7c);
+        clip-path: polygon(
+          0 52%,
+          12% 30%,
+          24% 46%,
+          38% 8%,
+          50% 40%,
+          61% 26%,
+          74% 50%,
+          86% 18%,
+          100% 44%,
+          100% 100%,
+          0 100%
+        );
+      }
+      .scene-0 .b {
+        height: 56px;
+        background: linear-gradient(#3a2a55, #1c1528);
+        clip-path: polygon(
+          0 40%,
+          18% 62%,
+          33% 34%,
+          46% 56%,
+          54% 30%,
+          57% 30%,
+          57% 12%,
+          60% 2%,
+          63% 12%,
+          63% 30%,
+          80% 52%,
+          100% 28%,
+          100% 100%,
+          0 100%
+        );
+      }
+      .scene-1 {
+        --sky:
+          radial-gradient(
+            ellipse 60px 16px at 34% 34%,
+            #e8fff4 0 30%,
+            rgba(120, 255, 214, 0.55) 45%,
+            transparent 75%
+          ),
+          linear-gradient(#120c36, #3a1c66 55%, #b8447e);
+      }
+      .scene-1 .a {
+        height: 96px;
+        background: #0e0a22;
+        clip-path: polygon(
+          0 60%,
+          9% 60%,
+          9% 30%,
+          20% 30%,
+          20% 50%,
+          28% 50%,
+          28% 10%,
+          38% 10%,
+          38% 46%,
+          50% 46%,
+          50% 26%,
+          62% 26%,
+          62% 56%,
+          72% 56%,
+          72% 20%,
+          84% 20%,
+          84% 50%,
+          100% 50%,
+          100% 100%,
+          0 100%
+        );
+      }
+      .scene-2 {
+        --sky:
+          radial-gradient(circle at 78% 30%, #fff3c8 0 18px, transparent 60px),
+          linear-gradient(#f3dda2, #e2a55c 70%, #c77f45);
+      }
+      .scene-2 .a {
+        height: 110px;
+        background: #2f5d50;
+        clip-path: polygon(
+          4% 34%,
+          50% 6%,
+          96% 34%,
+          82% 38%,
+          82% 100%,
+          72% 100%,
+          72% 42%,
+          28% 42%,
+          28% 100%,
+          18% 100%,
+          18% 38%
+        );
+      }
+      .scene-3 {
+        --sky:
+          radial-gradient(ellipse 70px 50px at 50% 40%, #f4fbfb, transparent),
+          linear-gradient(90deg, #3f7880, #bfe0e2 34%, #e9f5f5 50%, #bfe0e2 66%, #3f7880);
+      }
+      .scene-3 .a {
+        height: 174px;
+        background: #2e5a61;
+        clip-path: polygon(0 100%, 38% 64%, 46% 64%, 46% 38%, 54% 38%, 54% 64%, 62% 64%, 100% 100%);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="still scene-0"><span class="a"></span><span class="b"></span></div>
+    <div class="still scene-1"><span class="a"></span><span class="b"></span></div>
+    <div class="still scene-2"><span class="a"></span><span class="b"></span></div>
+    <div class="still scene-3"><span class="a"></span><span class="b"></span></div>
+  </body>
+</html>

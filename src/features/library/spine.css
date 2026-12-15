@@ -1,0 +1,189 @@
+/* The episode tabs share a binding with the title. They remain distinct tap targets. */
+.library-grid [data-spine] {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max(82px, 5.6rem);
+  grid-template-rows: 1fr 1fr;
+  overflow: clip;
+  isolation: isolate;
+  border-radius: 4px 11px 11px 4px;
+}
+.library-grid [data-spine] > a {
+  grid-area: 1/1/3/2;
+  min-width: 0;
+  touch-action: pan-y pinch-zoom;
+  border-radius: 4px 0 0 4px;
+}
+.library-grid [data-spine] > :focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -5px;
+  box-shadow: inset 0 0 0 6px var(--paper);
+}
+.library-grid [data-spine] .library-caption {
+  padding: var(--space-2);
+  min-width: 0;
+}
+.library-grid [data-spine] .library-caption::after {
+  display: none;
+}
+.library-grid [data-spine] button {
+  scroll-margin-block: calc(124px + env(safe-area-inset-top))
+    calc(100px + env(safe-area-inset-bottom));
+  position: relative;
+  grid-column: 2;
+  min-width: 0;
+  min-height: 48px;
+  padding: 5px 2px;
+  display: grid;
+  place-content: center;
+  gap: 2px;
+  background: color-mix(in srgb, var(--stock) 59%, var(--paper));
+  color: var(--ink);
+  border: 0;
+  border-left: 1px dashed;
+  font: 900 var(--caption)/1.2 var(--ui);
+}
+.library-grid [data-spine] button:only-of-type {
+  grid-row: 1/3;
+}
+.library-grid [data-spine] button + button {
+  border-top: 1px solid;
+}
+.library-grid [data-spine] button span {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  justify-content: center;
+}
+.library-grid [data-spine] button svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2.5;
+}
+.library-grid [data-spine] button b {
+  font: 500 var(--caption)/1.2 var(--mono);
+}
+.library-grid [data-spine] button[data-watch] {
+  background: var(--stock);
+}
+.library-grid [data-spine] button:is(:hover, :focus-visible):enabled {
+  background: var(--paper);
+}
+.library-grid [data-spine] button:disabled {
+  background: var(--pulp);
+}
+/* Two lines of ink, with space for Unwatch and four-digit episode numbers. */
+.library-grid [data-pull] {
+  --spine-slip: max(96px, 5rem);
+}
+.library-grid [data-spine]::before {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: var(--spine-slip);
+  z-index: -1;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 8px;
+  font: 900 var(--body)/1.2 var(--ui);
+  background: var(--pulp);
+  color: var(--ink);
+}
+.library-grid [data-pull="watch"]::before {
+  content: attr(data-forward);
+}
+.library-grid [data-pull="unwatch"]::before {
+  content: attr(data-backward);
+  left: auto;
+  right: 0;
+}
+.library-grid [data-pull="watch"][data-armed]::before {
+  background: var(--cyan);
+}
+.library-grid [data-pull="unwatch"][data-armed]::before {
+  background: var(--pink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .library-grid[data-layout] [data-spine] > * {
+    transition: translate 145ms ease-out;
+  }
+  .library-grid[data-layout] [data-pull] > * {
+    --travel: calc(var(--spine-slip) + 14px);
+    translate: clamp(
+      calc(-1 * var(--travel)),
+      calc(var(--spine-pull) * var(--spine-slip)),
+      var(--travel)
+    );
+    transition: none;
+  }
+  .library-grid [data-spine] .library-progress circle {
+    transition: stroke-dasharray 240ms ease-out;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .library-grid [data-pull]::before {
+    z-index: 1;
+    pointer-events: none;
+  }
+}
+@media (max-width: 420px) {
+  .library-grid[data-layout] [data-spine] .show-print-poster {
+    flex-basis: clamp(38px, 14vw, 60px);
+    margin-left: 4px;
+  }
+  .library-grid[data-layout] [data-spine] .library-caption {
+    padding: 6px;
+  }
+  .library-grid[data-layout] [data-spine] .library-progress {
+    flex-wrap: wrap;
+  }
+}
+.library-grid[data-layout="Spines"] {
+  container: spines / inline-size;
+}
+.library-grid [data-spine] :is(.library-progress, .library-state) {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@container spines (width < 16rem) {
+  .library-grid [data-spine] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto;
+  }
+  .library-grid [data-spine] > a {
+    grid-area: 1/1/2/3;
+    border-radius: 0;
+  }
+  .library-grid [data-spine] button,
+  .library-grid [data-spine] button:only-of-type {
+    grid-area: 2/1/3/2;
+    border-top: 1px solid;
+    border-left: 0;
+    overflow-wrap: anywhere;
+  }
+  .library-grid [data-spine] button + button {
+    grid-column: 2;
+    border-left: 1px dashed;
+  }
+  .library-grid [data-spine] button:only-of-type {
+    grid-column: 1/3;
+  }
+  .library-grid [data-spine] button span {
+    flex-wrap: wrap;
+  }
+}
+/* A fresh manual mark can send a volume to the head of Recent activity. */
+.library-grid[data-layout="Spines"] {
+  overflow-anchor: none;
+}
+
+/* Side tabs always have two lines. Start at zero to discard the offscreen
+   height remembered at a different text size. Stretch to the finished row
+   with room for both lines, padding, gap, rule and fractional line rounding. */
+@container spines (width >= 16rem) {
+  .library-grid [data-spine] button {
+    content-visibility: auto;
+    height: 0;
+    min-height: max(100%, 48px, calc(2lh + 14px));
+  }
+}

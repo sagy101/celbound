@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/routes/**/*.{ts,tsx}",
+    "src/db/startup.ts",
+    "src/jobs/startup.ts",
+    "scripts/eval-discover.ts",
+    "scripts/import-history.ts"
+  ],
+  "project": ["src/**/*.{ts,tsx}", "*.ts"]
+}

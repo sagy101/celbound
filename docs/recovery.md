@@ -1,0 +1,92 @@
+# Back up and recover Celbound
+
+Use this procedure for a **local Docker Compose installation** with the named volume at `/data`. The app pauses for a backup. Recovery uses a new project so you can keep the original volume intact. No cloud account or provider key is needed. Run one writer per library. Never use `docker compose down -v` to upgrade or recover.
+
+Use Bash, Docker Compose 2.30 or newer and GNU coreutils including `sha256sum` and `ln -T`. In each new shell on the Docker host, enter the matching release directory and [select the Compose file](compose.md#select-the-compose-file) before any Compose command. Inherited settings can change the target volume or image name. Keep enough free memory for a working copy of the database and its journal. The helper uses a temporary memory-backed filesystem. Keep automatic restarts and other volume users stopped until the operation finishes.
+
+## Save a checkpoint
+
+1. Note a recent episode and its watched state. Export `CELBOUND_ENV` with the absolute path of the private file this installation uses, including any replacement login. If you chose a custom project name or port, export `COMPOSE_PROJECT_NAME` and `CELBOUND_PORT` with those same values. Check the file path and project before stopping the service. Keep these settings through any upgrade.
+
+```bash
+: "${CELBOUND_ENV:?Export the private file for this installation first}"
+docker compose ps -a
+```
+
+2. Use a private directory outside the release tree. The last command prints a SHA-256 digest. Save it separately with the checkpoint date, matching release, image ID and your known episode. Stop on any error.
+
+```bash
+umask 077
+checkpoint=$(mktemp -d "$HOME/celbound-backup.XXXXXXXX")
+echo "$checkpoint"
+docker compose stop celbound
+image=$(docker inspect -f '{{.Image}}' "$(docker compose ps -aq celbound)")
+echo "$image"
+bash scripts/recovery.sh backup "$checkpoint/library.sqlite"
+```
+
+3. Resume the same service with `docker compose start celbound` unless you are upgrading or replacing it. For offline recovery, keep the matching release files and app image too.
+
+```bash
+docker image save --output "$checkpoint/image.tar" "$image"
+```
+
+Store the checkpoint on encrypted media away from this host. Secure the passphrase and instance file separately. The database contains private history. The file permissions limit local access but do not encrypt it. Repeat this backup after important changes. Changes after the chosen checkpoint will be missing on recovery.
+
+The helper opens a read-only mount and copies the database and any SQLite write-ahead log or rollback journal to private temporary storage. It merges committed changes there, checks SQLite integrity, foreign keys and tracking tables, then compares the transferred bytes against the source digest before publishing one file. Copying only `tracktv.sqlite` from a volume can lose recent decisions even after the app stops.
+
+## Restore to an empty project
+
+Use the matching release directory and [select the Compose file](compose.md#select-the-compose-file). If you only lost access to an intact library, follow [Generate credentials only](compose.md#generate-credentials-only) for the existing project. Restoring an older checkpoint would leave out newer changes.
+
+Stop the original service first if it still exists. If its instance file is missing, identify the original container by project and volume in Docker and stop it there. If unsure, stop here. Keep the original volume intact and its writers stopped while testing.
+
+1. If you have a complete private instance file with only local sign-in settings and its matching passphrase, export `CELBOUND_ENV` with that file’s absolute path. Otherwise [generate credentials only](compose.md#generate-credentials-only) and wait for confirmation before continuing to step 2. Keep optional providers and replication disabled. Do not run first install or start the replacement.
+2. Set `checkpoint` to the absolute directory holding the two saved files. Set `image` to the recorded `sha256:…` image ID and `expected` to the 64-character database digest from your separate record. If the image is absent, run `docker image load --input "$checkpoint/image.tar"` on a compatible host. Confirm the image ID before continuing.
+3. Choose an unused project name. Check for existing containers, the data volume and the image tag before using it. Run each command separately. Stop on any error.
+
+```bash
+export COMPOSE_PROJECT_NAME="recover-$(date -u +%Y%m%d%H%M%S)"
+echo "$COMPOSE_PROJECT_NAME"
+docker ps -aq --filter "label=com.docker.compose.project=$COMPOSE_PROJECT_NAME"
+docker volume ls -q --filter "name=^${COMPOSE_PROJECT_NAME}_data$"
+docker image ls -q "${COMPOSE_PROJECT_NAME}-celbound:latest"
+```
+
+If any of the three checks prints a result, choose a different name and repeat the checks. Only with all three clear, create the container and volume without starting the app.
+
+```bash
+docker image tag "$image" "${COMPOSE_PROJECT_NAME}-celbound:latest"
+docker compose create --no-build --pull never celbound
+bash scripts/recovery.sh restore "$checkpoint/library.sqlite" "$expected"
+```
+
+4. **Only after the helper reports success**, start the replacement and check its health.
+
+```bash
+docker compose up -d --wait --no-build --pull never celbound
+docker compose ps
+```
+
+Sign in on the displayed loopback port. Check your known episode, a recent correction and the show's status. Restart with `docker compose restart celbound` and check them again. Record the new project name, instance file path and port. Export the same settings for future Compose commands. Keep the original stopped until you decide whether to retain the replacement. Never point a test restore at an existing replica.
+
+## Upgrade or troubleshoot
+
+* Before upgrading, take the checkpoint above and save the old image. With the original service stopped, use the new release directory, the same project name, port and instance file, then run `docker compose up -d --build --wait`. Check your progress. A build can require internet access. If the upgrade fails, stop it and recover the pre-upgrade checkpoint with the matching old image in a new project. Avoid opening a migrated database in an older release.
+* Use an untouched single-file backup in a private directory. If SQLite companion files such as `-wal`, `-shm` or `-journal` are present, stop and locate the original standalone checkpoint. Deleting companion files can discard committed progress. Integrity checks cannot recover transactions from a source log already damaged before backup.
+* For a digest mismatch, check the selected checkpoint against the separately saved digest. Recomputing a digest from a suspect file defeats this check. An older file paired with its own digest can still pass. Confirm the intended checkpoint and known progress.
+* If the target is occupied, choose a fresh project. For an integrity error, failed copy, or wrong progress, leave that target stopped and try a verified checkpoint in another fresh project. Do not delete the original or accept an empty library because the health check passed.
+
+## R2 recovery limits
+
+**This package has no verified read-only R2 recovery procedure.** Keep a separately tested Compose checkpoint or Railway snapshot. The local helper accepts a standalone SQLite checkpoint. It cannot retrieve an R2 replica. The bundled drills use a local file replica and a simulated storage endpoint.
+
+**Never start a second service against the original bucket.** When all four R2 settings are present, the default command starts replication even if it first recovers a missing database. A test installation could become a second writer to the same replica.
+
+A safe recovery drill would need all of these safeguards before you could rely on it.
+
+- Retrieve a copy with a dedicated read-only key scoped to the original bucket. Use an independent restore tool with a fresh empty volume. Stop on a missing replica, failed retrieval or failed integrity check.
+- Before opening the copy, remove storage access and omit all four R2 settings. Keep providers disabled and isolate the app and browser from external services. Use fresh local sign-in credentials.
+- Verify a known mark and a recent correction after a restart. Preserve the original volume and replica. If the recovered library becomes the active installation, use a fresh empty bucket for future replication.
+
+Until that workflow is independently verified, use the tested backup for your host.

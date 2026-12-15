@@ -1,0 +1,311 @@
+@import "./landscape.css";
+@import "./episode-frame.css";
+
+@media (max-width: 1023px) {
+  /* Without weekly contents, leave room for the tallest receipt while tabbing
+     to Undo or reading the next title across receipt expiry. */
+  .weekly-cover:has(.print-surface:only-child):has(
+      h3 a:focus-visible,
+      + .undo-toast [role="status"]
+    ) {
+    padding-block-end: 40svh;
+  }
+}
+
+/* Keep the next Tab stop with the completion heading. On narrow measures
+   the artwork follows the text so Undo can restore the check without a jump. */
+@media (orientation: portrait) and (max-width: 1023px) {
+  .weekly-cover .issue-empty p {
+    order: 1;
+  }
+  .weekly-cover .stock-card h3 a,
+  .weekly-cover .issue-empty a,
+  .weekly-cover .tick {
+    scroll-margin-block-end: calc(
+      108px + var(--watch-stack-height, 0px) + env(safe-area-inset-bottom)
+    );
+  }
+  /* Tab can reach Browse Library before the saving line is remeasured
+     as a wrapped confirmation. Leave room for the full receipt on that step. */
+  .weekly-cover:has(+ .undo-toast) .issue-empty a {
+    scroll-margin-block-end: calc(
+      108px + var(--watch-stack-limit, 40svh) + env(safe-area-inset-bottom)
+    );
+  }
+  @container issue-shell (width < 16rem) {
+    .weekly-cover .issue-empty::before {
+      order: 2;
+    }
+    .weekly-cover .issue-empty h2 {
+      font-size: 1.25rem;
+      margin-bottom: 0;
+    }
+  }
+}
+
+/* Press the episode into the paper without shifting the adjacent Watch target. */
+.weekly-cover .stock-card:has(h3 a:active) {
+  scale: none;
+}
+
+/* Invert the ink under the pointer. Keep the round target in place. */
+.weekly-cover .tick:is(:hover, :active) {
+  transform: none;
+}
+.weekly-cover .tick:enabled:active {
+  background: var(--ink);
+  color: var(--paper);
+}
+@media (forced-colors: none) {
+  .weekly-cover .stock-card h3 a:focus-visible {
+    outline-color: transparent;
+    background: var(--ink);
+    color: var(--paper);
+  }
+  .weekly-cover .stock-card h3 a:focus-visible::after {
+    outline-color: var(--ink);
+    box-shadow: inset 0 0 0 2px var(--paper);
+  }
+  .weekly-cover .stock-card:has(h3 a:is(:active, [data-pressed], :focus-visible)) {
+    --ink-stroke: "";
+    --number-ink: var(--paper);
+    --fold: 1;
+    --lift: 5px;
+  }
+  @media (hover: hover) {
+    .weekly-cover .tick:enabled:hover {
+      background: var(--ink);
+      color: var(--paper);
+    }
+    .weekly-cover .stock-card:has(h3 a:hover) {
+      --ink-stroke: "";
+      --number-ink: var(--paper);
+      --fold: 1;
+      --lift: 5px;
+    }
+  }
+
+  /* Only the printed layers cast shadows. Press them down without
+     scaling the artwork, lettering or nearby controls. */
+  .weekly-cover .stock-card:has(h3 a:is(:active, [data-pressed])) {
+    --lift: 2px;
+  }
+  .weekly-cover .stock-card {
+    --contact: color-mix(in srgb, var(--ink) 48%, transparent);
+  }
+  .weekly-cover .card-art,
+  .weekly-cover .fraction {
+    box-shadow: 0 var(--lift) calc(1.3 * var(--lift)) var(--contact);
+  }
+  .weekly-cover .stock-card .numeral {
+    filter: drop-shadow(1px var(--lift) var(--lift) var(--contact));
+  }
+
+  /* Turn the page corner underneath the count, never over it. */
+  .weekly-cover .card-art::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 1;
+    pointer-events: none;
+    width: 10%;
+    aspect-ratio: 1;
+    transform-origin: top right;
+    scale: var(--fold, 0);
+    background: linear-gradient(45deg, var(--stock), var(--paper) 46%, var(--ink) 48%);
+    box-shadow: -1px 2px 5px color-mix(in srgb, var(--ink) 55%, transparent);
+  }
+  .weekly-cover .stock-card .numeral {
+    color: var(--number-ink, inherit);
+    position: relative;
+    isolation: isolate;
+  }
+  .weekly-cover .stock-card .numeral::before,
+  .weekly-cover .stock-card .numeral::after {
+    content: var(--ink-stroke, none);
+    position: absolute;
+    pointer-events: none;
+    z-index: -1;
+  }
+
+  /* A ragged brush edge with streaks of the original stock showing through. */
+  .weekly-cover .stock-card .numeral::before {
+    inset: -3px -8px -6px -22px;
+    background: var(--ink);
+    clip-path: polygon(
+      0 12%,
+      40% 6%,
+      24% 3%,
+      65% 5%,
+      100% 0,
+      calc(100% - 3px) 70%,
+      100% 54%,
+      calc(100% - 4px) 93%,
+      59% 100%,
+      62% 96%,
+      0 100%
+    );
+  }
+  .weekly-cover .stock-card .numeral::after {
+    inset: 20% auto auto -22px;
+    width: calc(0.36em + 14px);
+    height: 41%;
+    background: var(--stock);
+    clip-path: polygon(
+      0 0,
+      95% 9%,
+      0 9%,
+      0 19%,
+      60% 18%,
+      0 24%,
+      0 43%,
+      75% 37%,
+      0 48%,
+      0 66%,
+      91% 56%,
+      0 77%,
+      0 84%,
+      65% 74%,
+      0 88%,
+      0 93%,
+      100% 78%,
+      0 100%
+    );
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .weekly-cover .card-art::before {
+      transition: scale 150ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .weekly-cover .stock-card .numeral::after {
+      transform-origin: left;
+      animation: ink-streaks 175ms cubic-bezier(0.16, 1, 0.3, 1);
+    }
+  }
+}
+@keyframes ink-streaks {
+  from {
+    transform: scaleX(0.18);
+  }
+}
+
+/* The lead cover lends its ink to the swallows from the Calendar print.
+   Only the space between the heading and pager is available to the sky. */
+@media (forced-colors: none) {
+  .weekly-cover .continue-section::before {
+    color: var(--stock);
+    background-image: radial-gradient(ellipse 51% 90% at 21% 80%, currentColor, transparent);
+    opacity: 0.22;
+  }
+  @media (min-width: 360px) {
+    .weekly-cover .section-heading:has(.pager) {
+      gap: 0;
+    }
+    .weekly-cover .pager {
+      order: 2;
+    }
+    .weekly-cover .section-heading:has(.pager)::after {
+      content: "";
+      order: 1;
+      flex: 1;
+      pointer-events: none;
+      margin: -6px 6px;
+      max-width: 520px;
+      height: 56px;
+      background: var(--stock) url("/issue-panels.webp") calc(64% + var(--sky-drift, 0px)) 87.8% /
+        max(100% + var(--space-8), 280px) auto no-repeat;
+      background-blend-mode: multiply;
+      mask-image: linear-gradient(110deg, transparent 4%, var(--ink) 31% 69%, transparent 96%);
+      clip-path: polygon(
+        0 18%,
+        21% 16%,
+        13% 13%,
+        76% 6%,
+        65% 11%,
+        100% 6%,
+        86% 16%,
+        100% 14%,
+        100% 71%,
+        72% 80%,
+        95% 79%,
+        57% 86%,
+        66% 88%,
+        0 96%,
+        12% 87%,
+        0 89%
+      );
+      opacity: 0.62;
+    }
+    @media (min-width: 640px) {
+      .weekly-cover .section-heading:has(.pager)::after {
+        height: 68px;
+        margin-block: -12px;
+        background-size: max(100% + var(--space-8), 340px) auto;
+        background-position-y: 86.6%;
+      }
+    }
+    /* Keep a clear edge above the focus ring when the arrows wrap. */
+    @container issue-shell (width < 18rem) {
+      .weekly-cover .section-heading:has(.pager)::after {
+        height: 34px;
+        margin-block: 5px;
+      }
+    }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .weekly-cover .pager button {
+      transition: opacity 140ms ease-out;
+    }
+    /* Shift the swallows within the print, keeping the pager and heading fixed.
+       Each stock has a resting crop, so reversing a turn retraces the flight. */
+    .weekly-cover .continue-section[data-stock="pink"] {
+      --sky-drift: 10px;
+    }
+    .weekly-cover .continue-section[data-stock="canary"] {
+      --sky-drift: -5px;
+    }
+    .weekly-cover .continue-section[data-stock="pulp"] {
+      --sky-drift: 5px;
+    }
+    .weekly-cover .section-heading::after {
+      transition:
+        background-color 190ms ease-out,
+        background-position-x 190ms ease-out;
+    }
+    .weekly-cover .continue-section::before {
+      transition: color 190ms ease-out;
+    }
+  }
+}
+
+/* Leave the position readable in the 4px gap next to a focused arrow. */
+.weekly-cover .pager button:focus-visible {
+  outline-offset: 0;
+}
+
+/* Leave the full title on its link. A stamped initial fits between the
+   watched count and check when neither still nor backdrop is available. */
+.weekly-cover .card-art .missing-art > span {
+  display: block;
+  font-size: 0;
+  line-height: 1;
+  rotate: -6deg;
+  padding: 1cqi 2cqi;
+  background: var(--stock);
+  color: var(--ink);
+  outline: 1px solid var(--stock);
+  outline-offset: 3px;
+}
+.weekly-cover .card-art .missing-art > span::first-letter {
+  font-size: var(--initial-size, 17cqi);
+}
+
+/* Reserve a second line for a four-digit progress count at large text. */
+@media (orientation: portrait) {
+  @container (width < 12rem) {
+    .weekly-cover .card-art .missing-art > span {
+      translate: 0 8cqi;
+      --initial-size: 13cqi;
+    }
+  }
+}

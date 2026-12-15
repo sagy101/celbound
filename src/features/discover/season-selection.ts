@@ -1,0 +1,102 @@
+import { choosePicks, type Candidate, type RankedPick } from "../../domain/recommend/rank";
+import type { Features } from "../../domain/taste/profile";
+import type { RankingInput } from "../../integrations/anthropic/client";
+import type { Ranking } from "./types";
+
+// A tie can cross the ballot cutoff. Rebuild the same request in every process locale.
+const traitNames = new Intl.Collator("en-US");
+
+export function traits(features: Features) {
+  return Object.entries(features)
+    .filter(
+      ([name, value]) =>
+        /^(Tag|Genre|Studio|Source|Length|Format): .{1,48}$/.test(name) && Math.abs(value) >= 0.01,
+    )
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]) || traitNames.compare(a[0], b[0]));
+}
+
+export function preference([name, weight]: [string, number]): [string, number] {
+  return [name, Math.sign(weight) * Math.ceil(10 * Math.log1p(Math.abs(weight)))];
+}
+
+// Keep title, recommendation source, account history and stable IDs out of the request.
+function ballot(candidates: Candidate[], weights: Features): RankingInput {
+  const preferences = traits(weights).slice(0, 16).map(preference);
+  return {
+    preferences,
+    candidates: candidates.map((c, i) => ({
+      slot: i + 1,
+      quality: c.quality,
+      recommended: c.recommendedBy !== null,
+      traits: traits(c.features)
+        .slice(0, 10)
+        .map(([name]) => name),
+    })),
+  };
+}
+// A model order needs at least two surviving picks to establish relative order.
+export function publishedRanking(
+  { ranking, retained }: Pick<Selection, "ranking" | "retained">,
+  shown: readonly number[],
+): Ranking {
+  const ranked = retained ? shown.filter((id) => retained.has(id)) : shown;
+  return ranking === "claude" && ranked.length < 2 ? "local" : ranking;
+}
+
+interface Selection {
+  ranking: Ranking;
+  picks: RankedPick[];
+  retained?: ReadonlySet<number> | undefined;
+}
+export async function selectSeason(
+  candidates: readonly Candidate[],
+  weights: Features,
+  orderFor?: (
+    input: RankingInput,
+    ids: readonly number[],
+  ) => Promise<number[] | { retained: number[] } | null | "local">,
+): Promise<Selection> {
+  // A longer ballot can retain a match on a later page. For a visible
+  // fallback use the same six-pick policy as an ordinary local request.
+  const local = { ranking: "local", picks: choosePicks(candidates, weights) } satisfies Selection;
+  if (!orderFor || local.picks.length < 2) return local;
+  const shortlist = choosePicks(candidates, weights, 30);
+  const byId = new Map(candidates.map((c) => [c.id, c]));
+  const pool = shortlist.flatMap((p) => byId.get(p.id) ?? []);
+  const input = ballot(pool, weights);
+  if (!input.preferences.length) return local;
+  const response = await orderFor(
+    input,
+    pool.map((c) => c.id),
+  );
+  if (response === "local") return local;
+  if (!response) return { ranking: "unavailable", picks: local.picks };
+
+  const retained = Array.isArray(response) ? undefined : new Set<number>();
+  const order = Array.isArray(response)
+    ? response
+    : [
+        ...response.retained,
+        ...input.candidates.map((c) => c.slot).filter((slot) => !response.retained.includes(slot)),
+      ];
+
+  // Rank relevance on a three-point scale. Keep the same similarity penalty, genre limits,
+  // wildcard reserve and local, evidence-backed explanations in both modes.
+  const priority = new Map<number, number>();
+  for (const [i, slot] of order.entries()) {
+    const c = pool[slot - 1];
+    if (!c) throw new Error("Ranking slot outside the shortlist");
+    if (!Array.isArray(response) && i < response.retained.length) retained?.add(c.id);
+    priority.set(c.id, (3 * (order.length - i)) / order.length);
+  }
+  const picks = choosePicks(pool, weights, 6, priority);
+  if (picks.length < local.picks.length) return { ...local, ranking: "shorter" };
+  if (!retained) return { ranking: "claude", picks };
+  const result = { ranking: "claude", picks, retained } satisfies Selection;
+  return publishedRanking(
+    result,
+    picks.map((p) => p.id),
+  ) === "claude"
+    ? result
+    : local;
+}

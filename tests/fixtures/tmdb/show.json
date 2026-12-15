@@ -1,0 +1,64 @@
+{
+  "id": 95162001,
+  "name": "The Clockwork Fen",
+  "original_name": "Le marais à ressort",
+  "overview": "The village clock loses a minute every time the marsh floods. A watchmaker and a heron follow the missing minutes down a sluice to a town where the tide waits for a bell.",
+  "poster_path": "/fen-poster.jpg",
+  "backdrop_path": "/fen-sluice.jpg",
+  "status": "Ended",
+  "first_air_date": "2013-09-07",
+  "genres": [
+    {
+      "name": "Animation"
+    },
+    {
+      "name": "Mystery"
+    },
+    {
+      "name": "Family"
+    }
+  ],
+  "networks": [
+    {
+      "name": "Dovetail Relay"
+    }
+  ],
+  "seasons": [
+    {
+      "season_number": 0,
+      "episode_count": 3
+    },
+    {
+      "season_number": 1,
+      "episode_count": 10
+    },
+    {
+      "season_number": 2,
+      "episode_count": 12
+    },
+    {
+      "season_number": 3,
+      "episode_count": 8
+    },
+    {
+      "season_number": 4,
+      "episode_count": 9
+    },
+    {
+      "season_number": 5,
+      "episode_count": 13
+    },
+    {
+      "season_number": 6,
+      "episode_count": 11
+    },
+    {
+      "season_number": 7,
+      "episode_count": 5
+    },
+    {
+      "season_number": 8,
+      "episode_count": 4
+    }
+  ]
+}

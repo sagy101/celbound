@@ -1,0 +1,237 @@
+[
+  {
+    "anilist_id": 910001,
+    "themoviedb_id": {
+      "tv": 840001
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 910002,
+    "themoviedb_id": {
+      "tv": 840002
+    },
+    "season": {
+      "tvdb": 3,
+      "tmdb": 1
+    },
+    "episode_offset": {
+      "tmdb": 48
+    }
+  },
+  {
+    "anilist_id": 910003,
+    "themoviedb_id": {
+      "tv": 840003
+    },
+    "season": {
+      "tvdb": 2,
+      "tmdb": 2
+    }
+  },
+  {
+    "anilist_id": 910004,
+    "themoviedb_id": {
+      "tv": 840004
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 910005,
+    "themoviedb_id": {
+      "tv": 840005
+    },
+    "season": {
+      "tvdb": 1
+    }
+  },
+  {
+    "anilist_id": 910006,
+    "themoviedb_id": {
+      "tv": 840006
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 910007,
+    "themoviedb_id": {
+      "tv": 840007
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 910008,
+    "themoviedb_id": {
+      "tv": 840008
+    },
+    "season": {
+      "tvdb": 2,
+      "tmdb": 2
+    }
+  },
+  {
+    "anilist_id": 910009,
+    "themoviedb_id": {
+      "tv": 840009
+    },
+    "season": {
+      "tvdb": 2,
+      "tmdb": 2
+    }
+  },
+  {
+    "anilist_id": 920001,
+    "themoviedb_id": {
+      "tv": 850001
+    },
+    "season": {
+      "tvdb": 3,
+      "tmdb": 3
+    }
+  },
+  {
+    "anilist_id": 920002,
+    "themoviedb_id": {
+      "tv": 850002
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 920003,
+    "themoviedb_id": {
+      "tv": 850003
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 920004,
+    "themoviedb_id": {
+      "tv": 850004
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 920005,
+    "themoviedb_id": {
+      "tv": 850005
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 920006,
+    "themoviedb_id": {
+      "tv": 850006
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 920007,
+    "themoviedb_id": {
+      "tv": 850007
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 920008,
+    "themoviedb_id": {
+      "tv": 850008
+    },
+    "season": {
+      "tvdb": 2,
+      "tmdb": 2
+    }
+  },
+  {
+    "anilist_id": 920009,
+    "themoviedb_id": {
+      "tv": 850009
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 930001,
+    "themoviedb_id": {
+      "tv": 860001
+    },
+    "season": {
+      "tvdb": 2,
+      "tmdb": 2
+    }
+  },
+  {
+    "anilist_id": 930002,
+    "themoviedb_id": {
+      "tv": 860002
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 930003,
+    "themoviedb_id": {
+      "tv": 860003
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 930004,
+    "themoviedb_id": {
+      "tv": 840003
+    },
+    "season": {
+      "tvdb": 1,
+      "tmdb": 1
+    }
+  },
+  {
+    "anilist_id": 930005,
+    "themoviedb_id": {
+      "tv": 840002
+    },
+    "season": {
+      "tvdb": 2,
+      "tmdb": 1
+    },
+    "episode_offset": {
+      "tmdb": 24
+    }
+  }
+]

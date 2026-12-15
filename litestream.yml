@@ -1,0 +1,11 @@
+dbs:
+  - path: "${DATA_DIR}/tracktv.sqlite"
+    replica:
+      type: s3
+      endpoint: "${R2_ENDPOINT}"
+      bucket: "${R2_BUCKET}"
+      path: tracktv
+      region: auto
+      force-path-style: true
+      access-key-id: "${R2_ACCESS_KEY_ID}"
+      secret-access-key: "${R2_SECRET_ACCESS_KEY}"

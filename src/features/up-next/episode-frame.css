@@ -1,0 +1,26 @@
+/* Keep a full-height portrait between the progress ticket and the Watch stamp.
+   The art panel itself never resizes when an image loads. */
+.weekly-cover .card-art:has(> img[data-upright]) {
+  --ticket: min(45cqi, calc(5.2 * var(--caption) + 14px));
+  --wash: color-mix(in srgb, var(--stock) 74%, transparent);
+  background: linear-gradient(var(--wash), var(--wash)), var(--dots), var(--stock);
+}
+.weekly-cover .card-art > img[data-upright] {
+  left: calc(var(--ticket) + 4px);
+  right: auto;
+  width: calc(100% - var(--ticket) - 82px);
+  height: calc(100% - 4px);
+  object-fit: contain;
+}
+.weekly-cover .card-art > img[data-upright] ~ .fraction {
+  left: 0;
+  width: var(--ticket);
+  padding: 5px 3px;
+  text-align: center;
+  text-wrap: balance;
+  border-radius: 0 3px 3px 0;
+  font: 900 var(--caption) / 1.09 var(--ui);
+}
+.weekly-cover .tone img {
+  object-fit: contain;
+}

@@ -1,0 +1,83 @@
+.reading-insert {
+  --slip: var(--canary);
+  min-width: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+  overflow-wrap: anywhere;
+}
+[data-stock="canary"] .reading-insert {
+  --slip: var(--cyan);
+}
+details.reading-insert > summary {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr) 36px;
+  align-items: center;
+  column-gap: var(--space-2);
+  min-height: 44px;
+  cursor: pointer;
+  list-style: none;
+  text-decoration: none;
+  font: 900 var(--body)/1.2 var(--ui);
+  background:
+    linear-gradient(-65deg, transparent 0 32px, var(--paper) 33px), var(--dots), var(--slip);
+}
+.reading-insert > summary::-webkit-details-marker {
+  display: none;
+}
+.reading-insert > summary svg {
+  width: 42px;
+  height: 100%;
+  padding: 8px 12px 8px 6px;
+  background: var(--ink);
+  color: var(--slip);
+  clip-path: polygon(0 0, 100% 0, 81% 100%, 0 100%);
+}
+.reading-insert > summary::after {
+  content: "";
+  justify-self: center;
+  width: 11px;
+  height: 11px;
+  border-right: 3px solid;
+  border-bottom: 3px solid;
+  background: var(--slip);
+  box-shadow: 0 0 0 5px var(--slip);
+  transform: translateY(-2px) rotate(45deg);
+}
+.reading-insert[open] > summary::after {
+  transform: translateY(2px) rotate(-135deg);
+}
+.reading-insert > summary:is(:focus-visible, :hover),
+.reading-insert[open] > summary {
+  background-color: var(--slip);
+  background-image: none;
+}
+.reading-insert > summary:focus-visible {
+  outline-color: var(--ink);
+}
+.insert-copy {
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px dashed;
+  text-wrap: pretty;
+}
+
+/* Native details still opens instantly where intrinsic size transitions are unavailable. */
+@media (prefers-reduced-motion: no-preference) {
+  .reading-insert > summary::after {
+    transition: transform 180ms cubic-bezier(0.2, 0.85, 0.25, 1);
+  }
+  @supports (interpolate-size: allow-keywords) {
+    .reading-insert::details-content {
+      interpolate-size: allow-keywords;
+      overflow: clip;
+      block-size: 0;
+      transition:
+        block-size 190ms cubic-bezier(0.2, 0.8, 0.3, 1),
+        content-visibility 190ms allow-discrete;
+    }
+    .reading-insert[open]::details-content {
+      block-size: auto;
+    }
+  }
+}

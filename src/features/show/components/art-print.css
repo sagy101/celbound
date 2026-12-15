@@ -1,0 +1,205 @@
+.art-open {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: transparent;
+  display: flex;
+  justify-content: flex-end;
+  align-items: end;
+  padding: 0;
+  cursor: zoom-in;
+}
+.art-open svg {
+  color: var(--paper);
+  background: var(--ink);
+}
+.art-open:is(:hover, :focus-visible) svg {
+  color: var(--ink);
+  background: var(--canary);
+}
+.art-open:focus-visible {
+  outline-offset: -4px;
+  box-shadow: inset 0 0 0 6px var(--ink);
+}
+body:has(.print-sheet[open]) {
+  overflow: hidden;
+}
+.print-sheet {
+  background: var(--paper);
+  color: var(--ink);
+  width: min(calc(100% - var(--space-6)), 36rem, 60dvh + 4rem);
+  max-width: none;
+  max-height: 96dvh;
+  border: 2px solid var(--ink);
+  padding: var(--space-3);
+  box-shadow: 5px 6px 0 var(--stock);
+  color-scheme: light;
+}
+.print-sheet::backdrop {
+  background: color-mix(in srgb, var(--ink) 90%, transparent);
+}
+.print-sheet header,
+.print-inks {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.print-sheet header {
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+  font: 900 var(--subhead)/1.1 var(--ui);
+}
+.print-sheet strong {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.print-sheet button,
+.print-inks label {
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  font: 700 var(--body)/1 var(--ui);
+}
+.print-sheet :focus-visible,
+.print-inks label:has(:focus-visible) {
+  outline: 3px solid var(--vermilion-text);
+  outline-offset: 1px;
+}
+.print-sheet figure {
+  margin: 0 auto;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  width: min(100%, calc((95dvh - 12rem) * 2 / 3));
+  aspect-ratio: 2/3;
+  overflow: clip;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+}
+.print-sheet figure img[hidden] {
+  display: none;
+}
+.print-sheet figure img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.print-sheet figure[data-print="Pulp"] {
+  background: var(--pulp);
+}
+.print-sheet [data-print="Pulp"] img {
+  filter: grayscale(1) contrast(1.25);
+  mix-blend-mode: multiply;
+}
+.print-sheet [data-print="Screen"] {
+  background: var(--stock);
+}
+.print-sheet [data-print="Screen"] img {
+  filter: grayscale(1) contrast(1.5);
+  mix-blend-mode: multiply;
+}
+.print-sheet [data-print="Screen"]:has(img:not([hidden]))::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--dots);
+  opacity: 0.47;
+}
+.print-sheet figure :is([role="alert"], [role="status"]) {
+  display: grid;
+  gap: var(--space-3);
+  text-align: center;
+  font-weight: 700;
+}
+.print-inks {
+  flex-wrap: wrap;
+  margin-top: var(--space-3);
+}
+.print-inks label {
+  flex: 1;
+  position: relative;
+  min-width: max-content;
+  padding: 0 2px;
+}
+.print-inks input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  margin: 0;
+}
+.print-inks label:has(:checked) {
+  background: var(--ink);
+  color: var(--paper);
+  box-shadow: inset 0 -4px var(--stock);
+}
+.print-sheet small {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font: 500 var(--caption)/1.2 var(--mono);
+  margin-top: var(--space-2);
+}
+.print-sheet small::before {
+  content: "";
+  width: 60px;
+  height: 8px;
+  background: linear-gradient(
+    to right,
+    var(--ink) 25%,
+    var(--cyan) 25% 50%,
+    var(--pink) 50% 75%,
+    var(--canary) 75%
+  );
+}
+@media (orientation: landscape) and (max-height: 32rem) {
+  .print-sheet[open] {
+    display: grid;
+    width: min(calc(100% - 2rem), 42rem);
+    grid-template-columns: minmax(0, 1fr) minmax(15rem, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: var(--space-2);
+  }
+  .print-sheet figure {
+    grid-column: 1;
+    grid-row: 1/4;
+    width: min(100%, 52dvh);
+  }
+  .print-sheet header,
+  .print-inks,
+  .print-sheet small {
+    grid-column: 2;
+  }
+  .print-inks {
+    flex-flow: column;
+    justify-content: center;
+    align-items: stretch;
+    margin: 0;
+  }
+  .print-inks label {
+    flex: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .print-sheet[open] {
+    animation: unfold-print 190ms ease-out;
+  }
+  @keyframes unfold-print {
+    from {
+      opacity: 0.5;
+      transform: translateY(10px) rotate(-1deg);
+    }
+  }
+}

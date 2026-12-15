@@ -1,0 +1,27 @@
+.discover-actions .discover-dismiss[data-hide="retry"] {
+  border-style: dashed;
+}
+.discover-actions .discover-dismiss[data-hide] {
+  opacity: 1;
+  background: var(--paper);
+}
+.lineup-cut {
+  pointer-events: none;
+  position: fixed;
+  z-index: 1;
+  border: 1px solid var(--ink);
+  height: 8px;
+  transform-origin: left;
+  background: var(--dots);
+  border-radius: var(--radius-sm);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .discover-dismiss[data-hide] svg {
+    animation: hide-mark 170ms ease-out;
+  }
+  @keyframes hide-mark {
+    from {
+      transform: rotate(-50deg) scale(0.75);
+    }
+  }
+}

@@ -1,0 +1,80 @@
+/* Keep the dragged page inside the issue without changing its scroll container. */
+.issue {
+  overflow-x: clip;
+}
+@media (max-width: 1023px) {
+  .mast nav a[data-approaching] {
+    border-top-color: var(--stock);
+  }
+  .mast nav a[data-approaching]::before {
+    opacity: 1;
+    background-color: var(--stock);
+  }
+}
+@media (max-width: 1023px) and (prefers-reduced-motion: no-preference) {
+  .mast nav a[data-leaf]::after {
+    content: "";
+    position: fixed;
+    top: max(2svh, var(--header-bottom));
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    width: min(var(--fold-width, 0px), 42vw);
+    right: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(
+        91deg,
+        var(--ink) 1%,
+        var(--paper) 2%,
+        var(--stock) 5%,
+        var(--stock) 13%,
+        color-mix(in srgb, var(--ink) 40%, var(--stock)) 21%,
+        var(--ink) 22%,
+        transparent 23%
+      ),
+      linear-gradient(90deg, color-mix(in srgb, var(--ink) 38%, transparent), transparent 62%),
+      linear-gradient(var(--stock), transparent 25%, transparent 63%, var(--stock)),
+      radial-gradient(color-mix(in srgb, var(--ink) 44%, transparent) 0.9px, transparent 1px) 0
+        0/4px 4px,
+      var(--stock);
+    clip-path: polygon(100% 0, 100% 100%, 21% 97%, 1% 89%, 0 10%, 32% 4%);
+    transition: width 130ms cubic-bezier(0.2, 0.75, 0.3, 1);
+  }
+  .mast nav a[data-approaching]::after {
+    transition: none;
+  }
+  .mast nav a[data-leaf="previous"]::after {
+    left: 0;
+    right: auto;
+    transform: scaleX(-1);
+  }
+  /* The incoming chapter is the same plate as its tab. Only the paper
+     edge is mirrored, so artwork reads correctly from either direction. */
+  .mast nav a[data-leaf] span::after {
+    content: "";
+    position: fixed;
+    /* Allow for the higher corner of the skewed illustration. */
+    top: max(29svh, calc(var(--header-bottom) + 2vw));
+    right: 0;
+    z-index: 1;
+    height: clamp(52px, 10svh, 88px);
+    width: min(calc(var(--fold-width, 0px) * 0.7), 29.4vw);
+    background: var(--stock) url("/issue-panels.webp") 83% var(--frame) / auto 400% no-repeat;
+    background-blend-mode: multiply;
+    border-block: 3px solid var(--ink);
+    transform: skewY(-6deg);
+    transition: width 130ms cubic-bezier(0.2, 0.75, 0.3, 1);
+    pointer-events: none;
+  }
+  .mast nav a[data-leaf="previous"] span::after {
+    left: 0;
+    right: auto;
+    transform: skewY(6deg);
+  }
+  .mast nav a[data-approaching] span::after {
+    transition: none;
+  }
+  .issue[data-pulling] .appbar > div,
+  .issue[data-pulling] #content > :not(.undo-toast, :has(.undo-toast, dialog[open], iframe)) {
+    translate: var(--page-offset);
+  }
+}

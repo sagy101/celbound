@@ -1,0 +1,93 @@
+.show-finish {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  padding: var(--space-3) clamp(16px, 3vw, 36px);
+  border-top: 2px dashed var(--ink);
+  background: color-mix(in srgb, var(--paper) 42%, var(--stock));
+}
+.show-finish-prompt {
+  flex: 1 1 9rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.show-finish-prompt strong {
+  display: block;
+  font: 900 var(--subhead)/1.2 var(--ui);
+}
+.show-finish-prompt span {
+  display: block;
+  font: 500 var(--caption)/1.5 var(--mono);
+}
+.vote-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+}
+.show-finish-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.show-finish button {
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: 900;
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.show-finish-actions button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  position: relative;
+  width: 48px;
+  border: 2px solid var(--ink);
+  border-radius: var(--radius-sm);
+}
+.show-finish:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -4px;
+}
+.show-finish button:focus-visible {
+  outline-color: var(--ink);
+}
+.show-finish-actions button[aria-pressed="false"]:hover {
+  background: var(--paper);
+}
+.vote-stamp {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: calc(var(--radius-sm) - 2px);
+  pointer-events: none;
+}
+.show-finish-actions [aria-pressed="true"] .vote-stamp {
+  color: var(--paper);
+  background: var(--ink);
+}
+.show-finish [aria-disabled="true"] {
+  cursor: default;
+}
+.show-finish .show-finish-link {
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+}
+.show-finish-link:enabled:not([aria-disabled="true"]):is(:hover, :focus-visible) {
+  background: var(--paper);
+}
+.show-finish button[aria-busy="true"] {
+  border-style: dashed;
+  opacity: 1;
+}
+@media (forced-colors: active) {
+  .show-finish-actions [aria-pressed="true"] {
+    border: 5px double ButtonText;
+  }
+}

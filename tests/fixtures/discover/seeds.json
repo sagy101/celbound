@@ -1,0 +1,920 @@
+{
+  "data": {
+    "Page": {
+      "media": [
+        {
+          "id": 930001,
+          "title": {
+            "english": "The Paper Observatory Season 2",
+            "romaji": "Kami no Tenmondai 2"
+          },
+          "genres": ["Adventure", "Comedy", "Mystery", "Sci-Fi"],
+          "tags": [
+            {
+              "name": "Telescope",
+              "rank": 91,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Maps",
+              "rank": 79,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Snow",
+              "rank": 67,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Winter",
+              "rank": 55,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Ferryhouse Ink"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": 11,
+          "averageScore": 77,
+          "popularity": 218000,
+          "status": "FINISHED",
+          "startDate": {
+            "year": 2020,
+            "month": 4,
+            "day": 2
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/930001/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/930001/wide.png",
+          "trailer": {
+            "id": "DemoClip021",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Wave",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Reel",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Studio",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Orchard",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Night",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Paper",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Cloud",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Lens",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": null,
+          "relations": {
+            "edges": [
+              {
+                "relationType": "PREQUEL",
+                "node": {
+                  "id": 940001
+                }
+              },
+              {
+                "relationType": "SEQUEL",
+                "node": {
+                  "id": 920001
+                }
+              },
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950210
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950211
+                }
+              },
+              {
+                "relationType": "OTHER",
+                "node": {
+                  "id": 950212
+                }
+              }
+            ]
+          },
+          "recommendations": {
+            "nodes": [
+              {
+                "rating": 61,
+                "mediaRecommendation": {
+                  "id": 960000
+                }
+              },
+              {
+                "rating": 54,
+                "mediaRecommendation": {
+                  "id": 960001
+                }
+              },
+              {
+                "rating": 47,
+                "mediaRecommendation": {
+                  "id": 960002
+                }
+              },
+              {
+                "rating": 40,
+                "mediaRecommendation": {
+                  "id": 960003
+                }
+              },
+              {
+                "rating": 33,
+                "mediaRecommendation": {
+                  "id": 960004
+                }
+              },
+              {
+                "rating": 26,
+                "mediaRecommendation": {
+                  "id": 960005
+                }
+              },
+              {
+                "rating": 19,
+                "mediaRecommendation": {
+                  "id": 960006
+                }
+              },
+              {
+                "rating": 12,
+                "mediaRecommendation": {
+                  "id": 960007
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 930002,
+          "title": {
+            "english": "Ink in the Lantern City",
+            "romaji": "Akari no Machi"
+          },
+          "genres": ["Supernatural", "Drama", "Action"],
+          "tags": [
+            {
+              "name": "Night Shift",
+              "rank": 90,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "City Lights",
+              "rank": 78,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Ink",
+              "rank": 66,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Underground",
+              "rank": 54,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Foghorn Papers"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": 22,
+          "averageScore": 82,
+          "popularity": 189000,
+          "status": "FINISHED",
+          "startDate": {
+            "year": 2021,
+            "month": 4,
+            "day": 4
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/930002/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/930002/wide.png",
+          "trailer": {
+            "id": "DemoClip022",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Reel",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Studio",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Orchard",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Night",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Paper",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Cloud",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": null,
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950220
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950221
+                }
+              },
+              {
+                "relationType": "OTHER",
+                "node": {
+                  "id": 950222
+                }
+              },
+              {
+                "relationType": "ALTERNATIVE",
+                "node": {
+                  "id": 950223
+                }
+              },
+              {
+                "relationType": "CHARACTER",
+                "node": {
+                  "id": 950224
+                }
+              }
+            ]
+          },
+          "recommendations": {
+            "nodes": [
+              {
+                "rating": 60,
+                "mediaRecommendation": {
+                  "id": 960010
+                }
+              },
+              {
+                "rating": 53,
+                "mediaRecommendation": {
+                  "id": 960011
+                }
+              },
+              {
+                "rating": 46,
+                "mediaRecommendation": {
+                  "id": 960012
+                }
+              },
+              {
+                "rating": 39,
+                "mediaRecommendation": {
+                  "id": 960013
+                }
+              },
+              {
+                "rating": 32,
+                "mediaRecommendation": {
+                  "id": 960014
+                }
+              },
+              {
+                "rating": 25,
+                "mediaRecommendation": {
+                  "id": 960015
+                }
+              },
+              {
+                "rating": 18,
+                "mediaRecommendation": {
+                  "id": 960016
+                }
+              },
+              {
+                "rating": 11,
+                "mediaRecommendation": {
+                  "id": 960017
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 930003,
+          "title": {
+            "english": "A Parcel for the Wind",
+            "romaji": "Kaze no Kozutsumi"
+          },
+          "genres": ["Adventure", "Fantasy", "Romance"],
+          "tags": [
+            {
+              "name": "Delivery",
+              "rank": 89,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Island",
+              "rank": 77,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Ferry",
+              "rank": 65,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Letters",
+              "rank": 53,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Seven Kites Ink"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": 33,
+          "averageScore": 88,
+          "popularity": 160000,
+          "status": "FINISHED",
+          "startDate": {
+            "year": 2022,
+            "month": 4,
+            "day": 6
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/930003/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/930003/wide.png",
+          "trailer": {
+            "id": "DemoClip023",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Studio",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Orchard",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Night",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Paper",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Cloud",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": null,
+          "relations": {
+            "edges": [
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950230
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950231
+                }
+              },
+              {
+                "relationType": "OTHER",
+                "node": {
+                  "id": 950232
+                }
+              },
+              {
+                "relationType": "ALTERNATIVE",
+                "node": {
+                  "id": 950233
+                }
+              },
+              {
+                "relationType": "CHARACTER",
+                "node": {
+                  "id": 950234
+                }
+              }
+            ]
+          },
+          "recommendations": {
+            "nodes": [
+              {
+                "rating": 59,
+                "mediaRecommendation": {
+                  "id": 960020
+                }
+              },
+              {
+                "rating": 52,
+                "mediaRecommendation": {
+                  "id": 960021
+                }
+              },
+              {
+                "rating": 45,
+                "mediaRecommendation": {
+                  "id": 960022
+                }
+              },
+              {
+                "rating": 38,
+                "mediaRecommendation": {
+                  "id": 960023
+                }
+              },
+              {
+                "rating": 31,
+                "mediaRecommendation": {
+                  "id": 960024
+                }
+              },
+              {
+                "rating": 24,
+                "mediaRecommendation": {
+                  "id": 960025
+                }
+              },
+              {
+                "rating": 17,
+                "mediaRecommendation": {
+                  "id": 960026
+                }
+              },
+              {
+                "rating": 10,
+                "mediaRecommendation": {
+                  "id": 960027
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 930004,
+          "title": {
+            "english": "The Bellmaker of East Ferry",
+            "romaji": "Higashi no Kane"
+          },
+          "genres": ["Adventure", "Comedy", "Fantasy", "Drama"],
+          "tags": [
+            {
+              "name": "Ferry",
+              "rank": 96,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Island",
+              "rank": 84,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Bell Casting",
+              "rank": 72,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Sea Wind",
+              "rank": 60,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Fable Workshop"
+              }
+            ]
+          },
+          "source": "MANGA",
+          "format": "TV",
+          "episodes": 51,
+          "averageScore": 78,
+          "popularity": 131000,
+          "status": "FINISHED",
+          "startDate": {
+            "year": 2023,
+            "month": 4,
+            "day": 8
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/930004/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/930004/wide.png",
+          "trailer": {
+            "id": "DemoClip024",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Orchard",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Night",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Paper",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Cloud",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Cast",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Station",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": null,
+          "relations": {
+            "edges": [
+              {
+                "relationType": "SEQUEL",
+                "node": {
+                  "id": 910003
+                }
+              },
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950240
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950241
+                }
+              },
+              {
+                "relationType": "OTHER",
+                "node": {
+                  "id": 950242
+                }
+              },
+              {
+                "relationType": "ALTERNATIVE",
+                "node": {
+                  "id": 950243
+                }
+              },
+              {
+                "relationType": "CHARACTER",
+                "node": {
+                  "id": 950244
+                }
+              }
+            ]
+          },
+          "recommendations": {
+            "nodes": [
+              {
+                "rating": 58,
+                "mediaRecommendation": {
+                  "id": 960030
+                }
+              },
+              {
+                "rating": 51,
+                "mediaRecommendation": {
+                  "id": 960031
+                }
+              },
+              {
+                "rating": 44,
+                "mediaRecommendation": {
+                  "id": 960032
+                }
+              },
+              {
+                "rating": 37,
+                "mediaRecommendation": {
+                  "id": 960033
+                }
+              },
+              {
+                "rating": 30,
+                "mediaRecommendation": {
+                  "id": 960034
+                }
+              },
+              {
+                "rating": 23,
+                "mediaRecommendation": {
+                  "id": 960035
+                }
+              },
+              {
+                "rating": 16,
+                "mediaRecommendation": {
+                  "id": 960036
+                }
+              },
+              {
+                "rating": 9,
+                "mediaRecommendation": {
+                  "id": 960037
+                }
+              }
+            ]
+          }
+        },
+        {
+          "id": 930005,
+          "title": {
+            "english": "House of Lost Sounds Season 2",
+            "romaji": "Oto no Wasureno 2"
+          },
+          "genres": ["Mystery", "Drama"],
+          "tags": [
+            {
+              "name": "Record Repair",
+              "rank": 95,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Sound Archives",
+              "rank": 83,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Rain",
+              "rank": 71,
+              "isMediaSpoiler": false
+            },
+            {
+              "name": "Music",
+              "rank": 59,
+              "isMediaSpoiler": false
+            }
+          ],
+          "studios": {
+            "nodes": [
+              {
+                "name": "Tin Kettle Pictures"
+              },
+              {
+                "name": "Fable Workshop"
+              }
+            ]
+          },
+          "source": "LIGHT_NOVEL",
+          "format": "TV",
+          "episodes": 24,
+          "averageScore": 86,
+          "popularity": 102000,
+          "status": "FINISHED",
+          "startDate": {
+            "year": 2024,
+            "month": 4,
+            "day": 10
+          },
+          "coverImage": {
+            "extraLarge": "https://art.example.invalid/fiction/930005/cover.png"
+          },
+          "bannerImage": "https://art.example.invalid/fiction/930005/wide.png",
+          "trailer": {
+            "id": "DemoClip025",
+            "site": "youtube"
+          },
+          "externalLinks": [
+            {
+              "site": "Fable Night",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Paper",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Cloud",
+              "type": "STREAMING"
+            },
+            {
+              "site": "Fable Newsletter",
+              "type": "INFO"
+            },
+            {
+              "site": "Fable Chat",
+              "type": "SOCIAL"
+            },
+            {
+              "site": "Fable Wire",
+              "type": "SOCIAL"
+            }
+          ],
+          "nextAiringEpisode": null,
+          "relations": {
+            "edges": [
+              {
+                "relationType": "PREQUEL",
+                "node": {
+                  "id": 930006
+                }
+              },
+              {
+                "relationType": "SEQUEL",
+                "node": {
+                  "id": 910002
+                }
+              },
+              {
+                "relationType": "ADAPTATION",
+                "node": {
+                  "id": 950250
+                }
+              },
+              {
+                "relationType": "SIDE_STORY",
+                "node": {
+                  "id": 950251
+                }
+              },
+              {
+                "relationType": "OTHER",
+                "node": {
+                  "id": 950252
+                }
+              },
+              {
+                "relationType": "ALTERNATIVE",
+                "node": {
+                  "id": 950253
+                }
+              }
+            ]
+          },
+          "recommendations": {
+            "nodes": [
+              {
+                "rating": 57,
+                "mediaRecommendation": {
+                  "id": 960040
+                }
+              },
+              {
+                "rating": 50,
+                "mediaRecommendation": {
+                  "id": 960041
+                }
+              },
+              {
+                "rating": 43,
+                "mediaRecommendation": {
+                  "id": 960042
+                }
+              },
+              {
+                "rating": 36,
+                "mediaRecommendation": {
+                  "id": 960043
+                }
+              },
+              {
+                "rating": 29,
+                "mediaRecommendation": {
+                  "id": 960044
+                }
+              },
+              {
+                "rating": 22,
+                "mediaRecommendation": {
+                  "id": 960045
+                }
+              },
+              {
+                "rating": 15,
+                "mediaRecommendation": {
+                  "id": 960046
+                }
+              },
+              {
+                "rating": 8,
+                "mediaRecommendation": {
+                  "id": 960047
+                }
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

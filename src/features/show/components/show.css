@@ -1,0 +1,442 @@
+.show-page {
+  margin: var(--space-4) var(--gutter) 0;
+}
+.show-hero {
+  background: var(--stock);
+  color: var(--ink);
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.show-backdrop {
+  height: clamp(104px, 21vw, 215px);
+  background: var(--dots), var(--stock);
+}
+.show-backdrop img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+  object-position: 50% 15%;
+}
+.show-cover {
+  display: grid;
+  grid-template-columns: clamp(72px, 15vw, 140px) minmax(0, 1fr);
+  gap: var(--space-4);
+  padding: clamp(16px, 3vw, 36px);
+  align-items: center;
+}
+.show-cover .show-print-poster {
+  border: 2px solid var(--ink);
+  border-radius: 2px;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+.show-backdrop + .show-cover .show-print-poster {
+  margin-top: -32px;
+  box-shadow:
+    3px 3px 0 var(--ink),
+    0 0 0 4px var(--stock);
+}
+.show-kicker {
+  display: inline-block;
+  padding-bottom: 2px;
+  font: 700 var(--caption)/1.55 var(--mono);
+}
+.show-title h2 {
+  font: 900 clamp(1.85rem, 4.4vw, 4.6rem)/0.99 var(--ui);
+  letter-spacing: -0.04em;
+  overflow-wrap: anywhere;
+  margin: 0.12em 0;
+}
+.show-metadata,
+.show-readout,
+.show-next small,
+.show-ep-meta,
+.show-season-rail small {
+  font: 500 var(--caption)/1.4 var(--mono);
+}
+.show-info,
+.show-readout {
+  grid-column: 1/-1;
+}
+.show-title h2:focus-visible {
+  outline-color: var(--ink);
+}
+.show-overview p + p {
+  margin-top: var(--space-2);
+}
+.show-info {
+  container: show-info / inline-size;
+  display: grid;
+  --about-width: 40%;
+  grid-template-columns: var(--about-width) 1fr;
+  gap: var(--space-2);
+  max-width: 35rem;
+  min-width: 0;
+}
+.show-info > .show-overview,
+.show-info > .watch-directory {
+  grid-column: 1 / -1;
+  overflow-wrap: anywhere;
+}
+.show-info > .watch-directory {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) 14px;
+  column-gap: var(--space-1);
+  min-height: 46px;
+  padding: 0;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid;
+  border-radius: 0;
+  box-shadow: 2px 2px var(--ink);
+  text-align: left;
+}
+.show-info .watch-directory svg {
+  background: var(--ink);
+  color: var(--stock);
+  width: 100%;
+  height: 100%;
+  padding: 6px 10px 6px 5px;
+  clip-path: polygon(0 0, 100% 0, 81% 100%, 0 100%);
+}
+.show-info .watch-directory::after {
+  margin: 0;
+}
+.show-info .watch-directory:is(:hover, :focus-visible) {
+  background: var(--stock);
+}
+.show-overview {
+  line-height: 1.55;
+}
+/* Keep the controls stationary while the synopsis unfolds beneath them.
+   At larger type, Tab may arrive on the second row mid-turn. */
+.show-info > .show-overview:has(+ .watch-directory) {
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.show-overview:has(+ .watch-directory) > summary {
+  border: 1px solid;
+  box-shadow: 2px 2px var(--ink);
+}
+.show-overview:has(+ .watch-directory) .insert-copy {
+  background: var(--paper);
+  border: 1px solid;
+}
+@supports selector(details::details-content) {
+  @container show-info (width < 18rem) {
+    .show-info > .show-overview:has(+ .watch-directory) {
+      display: grid;
+      grid-row: 1 / 4;
+      grid-template-rows: subgrid;
+    }
+    .show-overview:has(+ .watch-directory)::details-content {
+      grid-row: 3;
+    }
+    .show-overview + .watch-directory {
+      grid-row: 2;
+    }
+  }
+}
+@container show-info (min-width: 18rem) {
+  .show-overview:has(+ .watch-directory) {
+    grid-row: 1;
+  }
+  .show-info .show-overview:has(+ .watch-directory) > summary {
+    width: var(--about-width);
+    grid-template-columns: 36px minmax(0, 1fr) 25px;
+    column-gap: var(--space-1);
+    min-height: 46px;
+    font-size: 0.875rem;
+  }
+  .show-info .show-overview:has(+ .watch-directory) > summary svg {
+    width: 36px;
+    padding: 6px 10px 6px 5px;
+  }
+  .show-info .show-overview + .watch-directory {
+    grid-area: 1 / 2;
+    align-self: start;
+    font-size: 0.875rem;
+  }
+  .show-overview:has(+ .watch-directory) .insert-copy {
+    margin-top: var(--space-2);
+  }
+}
+.show-readout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.show-readout progress {
+  display: block;
+  appearance: none;
+  border: 0;
+  width: 100%;
+  height: 5px;
+  color: var(--ink);
+  background: var(--ink);
+}
+.show-readout progress::-webkit-progress-bar {
+  background: transparent;
+}
+.show-readout progress::-webkit-progress-value {
+  background: var(--ink);
+}
+.show-readout progress::-moz-progress-bar {
+  background: var(--ink);
+}
+.show-next {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: var(--space-3);
+  width: 100%;
+  border: 0;
+  border-top: 1px solid var(--ink);
+  padding: var(--space-3) clamp(16px, 3vw, 36px);
+  background: color-mix(in srgb, var(--paper) 42%, var(--stock));
+  color: var(--ink);
+}
+.show-next:hover {
+  background: var(--paper);
+}
+.show-next:focus-visible,
+.show-season-rail button[aria-expanded="true"]:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -5px;
+}
+.show-next-tick,
+.show-episode-tick {
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 50%;
+}
+.show-next-tick {
+  background: var(--stock);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.show-next-tick svg {
+  stroke-width: 3;
+}
+.show-next strong,
+.show-next small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.show-next strong {
+  font-size: var(--subhead);
+  line-height: 1.18;
+}
+.show-guide,
+.show-settings {
+  margin-top: var(--space-8);
+}
+.show-guide h2,
+.show-settings h2 {
+  font: 900 clamp(1.4rem, 2.8vw, 2.1rem)/1.1 var(--ui);
+  letter-spacing: -0.025em;
+}
+.show-settings h2 {
+  margin-bottom: var(--space-4);
+}
+/* At large type sizes the chapter tabs occupy two rows. */
+@container issue-shell (width < 16rem) {
+  .show-page {
+    --show-dock-height: 104px;
+  }
+}
+/* A wrapped Undo receipt sits above the chapter tabs. Keep focused commands clear. */
+.show-hero :is(button, summary):not(dialog *):focus-visible,
+.show-guide button,
+.show-settings > div button {
+  scroll-margin-block: var(--space-3)
+    calc(
+      var(--show-dock-height, 88px) + env(safe-area-inset-bottom) + var(--watch-stack-height, 0px)
+    );
+}
+.show-maintenance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.show-settings button {
+  min-height: 44px;
+  background: transparent;
+  color: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 6px var(--space-3);
+}
+.show-settings button:hover {
+  border-color: var(--paper);
+}
+.show-page button:disabled {
+  opacity: 0.68;
+}
+.show-settings {
+  border-top: 2px solid var(--line);
+  padding-block: var(--space-6) var(--watch-stack-height, 0px);
+}
+.show-setting-buttons {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.show-setting-buttons [aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+}
+/* The moving ribbon keeps the ink readable throughout selection. */
+.show-season-rail button,
+.show-setting-buttons button {
+  position: relative;
+}
+.show-season-rail button::after,
+.show-setting-buttons button::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  right: 4px;
+  width: 8px;
+  height: 11px;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%);
+  transform-origin: top;
+  transform: scaleY(0);
+  pointer-events: none;
+}
+.show-season-rail [aria-expanded="true"]::after,
+.show-setting-buttons [aria-pressed="true"]::after {
+  transform: scaleY(1);
+}
+.show-maintenance {
+  border-top: 1px solid var(--line);
+  margin-top: var(--space-4);
+  padding: var(--space-4) 0;
+}
+.show-maintenance button {
+  padding-inline: var(--space-2);
+}
+.show-settings .show-remove {
+  border-color: var(--muted);
+  border-style: dashed;
+}
+.show-remove::before {
+  content: "";
+  display: inline-block;
+  width: 12px;
+  height: 2px;
+  margin-inline-end: var(--space-2);
+  background: currentColor;
+  vertical-align: middle;
+}
+.show-settings .show-remove:is(:hover, :focus-visible) {
+  border-style: solid;
+  background: var(--paper);
+  color: var(--ink);
+}
+.show-settings dialog {
+  position: fixed;
+  color: var(--ink);
+  background: var(--pulp);
+  border: 0;
+  border-radius: var(--radius);
+  padding: var(--space-6);
+  max-width: min(28rem, calc(100vw - 32px));
+}
+.show-settings dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 80%, transparent);
+}
+.show-settings dialog h3 {
+  margin: 0 0 var(--space-2);
+  font-size: 1.5rem;
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+.show-settings dialog div {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-4);
+}
+.show-settings dialog button {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.show-settings dialog button:first-child {
+  background: var(--ink);
+  color: var(--paper);
+}
+.show-settings dialog button:focus-visible {
+  outline-color: var(--ink);
+}
+@media (min-width: 760px) {
+  .show-page {
+    margin-top: var(--space-6);
+  }
+  .show-cover {
+    grid-template-columns: clamp(110px, 12vw, 158px) minmax(0, 1fr);
+    column-gap: var(--space-8);
+    row-gap: var(--space-3);
+    align-items: start;
+  }
+  .show-cover .show-print-poster {
+    grid-row: 1 / span 3;
+  }
+  .show-backdrop + .show-cover .show-print-poster {
+    margin-top: -60px;
+  }
+  .show-info,
+  .show-readout {
+    grid-column: 2;
+  }
+  .show-readout {
+    max-width: 35rem;
+  }
+}
+.show-working {
+  background: var(--stock);
+  font-weight: 700;
+}
+.show-working i {
+  width: 20px;
+  height: 20px;
+  flex: none;
+  background: var(--dots);
+  border-radius: 50%;
+  border: 1px solid var(--ink);
+  animation: show-printing 700ms steps(3) infinite;
+}
+@keyframes show-printing {
+  to {
+    background-position: 4px 4px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .show-working i {
+    animation: none;
+  }
+}
+
+.show-next-label {
+  margin-left: auto;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--ink);
+  color: var(--paper);
+  font: 700 0.875rem/1.2 var(--ui);
+  text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .show-season-rail button::after,
+  .show-setting-buttons button::after {
+    transition: transform 190ms cubic-bezier(0.17, 0.78, 0.24, 1);
+  }
+}

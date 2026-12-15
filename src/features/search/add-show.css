@@ -1,0 +1,146 @@
+.search-add {
+  position: relative;
+  isolation: isolate;
+  background: var(--cyan);
+  color: var(--ink);
+  color-scheme: light;
+  border-radius: var(--radius);
+  padding: clamp(16px, 3vw, 40px);
+  max-width: 44rem;
+}
+.search-leaf {
+  scroll-margin-top: var(--space-3);
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  border-radius: inherit;
+  transform-origin: left center;
+  background: var(--pulp);
+}
+.search-leaf::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: clamp(24px, 4vw, 40px);
+  aspect-ratio: 1;
+  background: linear-gradient(45deg, var(--cyan) 48%, var(--ink) 50%);
+}
+.search-add :focus-visible {
+  outline-color: var(--ink);
+}
+.search-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  background: transparent;
+  border: 1.5px solid;
+  padding: 4px var(--space-3);
+  border-radius: var(--radius-sm);
+  font-weight: 900;
+}
+.search-add h2 {
+  font: 400 clamp(1.75rem, 3vw, 3rem)/1.2 var(--display);
+  letter-spacing: -0.03em;
+  margin: var(--space-3) 0 var(--space-6);
+  overflow-wrap: anywhere;
+}
+.search-add fieldset {
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+.search-add legend {
+  font-weight: 900;
+  margin-bottom: var(--space-2);
+}
+.search-choice {
+  scroll-margin-top: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 48px;
+  border-top: 1px solid var(--muted);
+  cursor: pointer;
+}
+.search-choice input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ink);
+}
+.search-positions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.search-positions label {
+  display: grid;
+  gap: var(--space-1);
+  font-weight: 700;
+}
+.search-positions select {
+  min-height: 44px;
+  min-width: 6rem;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+}
+.search-season {
+  margin-top: var(--space-3);
+}
+/* Reserve the actual error line at the reader's text size so retry stays put. */
+.search-outcome {
+  display: grid;
+  align-items: start;
+  font: 700 var(--caption)/1.4 var(--ui);
+  padding-block: var(--space-2) var(--space-3);
+}
+.search-outcome::before {
+  content: attr(data-reserve);
+  visibility: hidden;
+}
+.search-outcome::before,
+.search-outcome p {
+  grid-area: 1 / 1;
+}
+.search-outcome [role="alert"] {
+  color: var(--vermilion-text);
+}
+/* The button already shows the shelf and Adding… while this live region announces it. */
+.search-outcome [role="status"] {
+  clip-path: inset(50%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .search-positions select[name="episode"] {
+    animation: search-register 280ms ease-out;
+  }
+  @keyframes search-register {
+    from {
+      background: var(--canary);
+    }
+  }
+}
+.search-confirm {
+  border: 0;
+  border-radius: var(--radius-sm);
+  min-height: 48px;
+  padding: 0 var(--space-6);
+  min-width: min(100%, 11rem);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 900;
+}
+.search-confirm:disabled {
+  background: var(--line);
+  color: var(--paper);
+}
+@media (max-width: 639px) {
+  .search-confirm {
+    width: 100%;
+  }
+}

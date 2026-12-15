@@ -1,0 +1,189 @@
+import { clearReceipt } from "../../../ui/focus-visible";
+import { previousServer } from "../previous-server";
+import type { EpisodeReceipt } from "../tracking";
+import { useWatchFeedback } from "./watch-feedback";
+import { useLayoutEffect, useRef } from "react";
+import { undoNotice, type UndoOutcome } from "../undo-message";
+import { episodeCode } from "./show-print";
+import type { LibraryShow } from "../types";
+
+type WatchAction =
+  | { kind: "episode"; episodeId: number; watched: boolean }
+  | { kind: "season"; seasonNumber: number; watched: boolean }
+  | { kind: "upTo"; seasonNumber: number; episodeNumber: number };
+export type ShowAction =
+  | WatchAction
+  | { kind: "restore"; token: string }
+  | { kind: "status"; status: LibraryShow["manualStatus"] }
+  | { kind: "refresh" }
+  | { kind: "remove" };
+export type ShowChangeResult = (Partial<EpisodeReceipt> & { undo?: UndoOutcome }) | undefined;
+const messages = {
+  season: "Season updated",
+  upTo: "Episodes marked watched",
+  refresh: "Metadata refreshed",
+  status: "Tracking status updated",
+  remove: "Show removed",
+  restore: "Watch history restored",
+};
+interface Submitter {
+  showId: number;
+  button: HTMLButtonElement;
+  hero: Element | null;
+}
+
+export function useShowActions(
+  show: LibraryShow,
+  onChange: (action: ShowAction) => Promise<ShowChangeResult>,
+) {
+  const target = "/show/" + String(show.tmdbId);
+  const { begin, finish, feedback, pending: pendingFor } = useWatchFeedback();
+  const pending = pendingFor(target);
+  // Native disabling blurs the submitting button while a request is in flight.
+  const submitter = useRef<
+    (Submitter & { top: number; scrollY: number; awaitingRefresh?: LibraryShow }) | null
+  >(null);
+  const latestShow = useRef(show);
+  useLayoutEffect(() => {
+    latestShow.current = show;
+    if (pending) return;
+    const origin = submitter.current;
+    // Navigation can resolve before the refreshed show is rendered. Avoid moving
+    // focus to a stale Next button that will disappear on the next render.
+    if (origin?.awaitingRefresh === show) return;
+    submitter.current = null;
+    if (
+      origin?.showId !== show.tmdbId ||
+      document.activeElement !== document.body ||
+      document.visibilityState !== "visible"
+    )
+      return;
+    // The optimistic final tick removes its button. Stay within its original hero
+    // and focus the optional group on success or the reinstated button on failure.
+    const destination = origin.button.isConnected
+      ? origin.button
+      : origin.hero?.querySelector<HTMLElement>(".show-next, .show-finish, .show-current");
+    if (!destination?.isConnected) return;
+    const guide = destination.closest(".show-guide");
+    // A differently sized cover can change the document offset while the
+    // browser keeps this exact episode anchored under the reader.
+    if (
+      guide &&
+      origin.scrollY !== window.scrollY &&
+      Math.abs(destination.getBoundingClientRect().top - origin.top) > 2
+    )
+      return;
+    destination.focus({ preventScroll: true });
+    if (guide && destination.matches(":focus-visible")) clearReceipt(destination);
+  }, [pending, show]);
+  async function apply(action: ShowAction, source: Submitter | null = null) {
+    const isUndo = action.kind === "restore";
+    if (
+      !begin(
+        target,
+        isUndo ? "Undoing watch change…" : workingLabel(action, show),
+        action.kind === "episode" ? action : { kind: "other" },
+        show.name,
+      )
+    )
+      return;
+    const button = document.activeElement;
+    const before = latestShow.current;
+    const origin = isUndo
+      ? source
+      : button instanceof HTMLButtonElement
+        ? {
+            showId: show.tmdbId,
+            button,
+            hero: button.matches(".show-next") ? button.closest(".show-hero") : null,
+          }
+        : null;
+    submitter.current = origin && {
+      ...origin,
+      top: origin.button.getBoundingClientRect().top,
+      scrollY: window.scrollY,
+    };
+    try {
+      const result = await onChange(action);
+      if (submitter.current?.hero && (action.kind === "episode" || result?.undo?.restored))
+        submitter.current.awaitingRefresh = before;
+      const message =
+        action.kind === "episode"
+          ? action.watched
+            ? "Episode marked watched"
+            : "Episode marked unwatched"
+          : messages[action.kind];
+      const token = result?.undoToken;
+      finish(target, {
+        kind: "saved",
+        ...(result?.undo
+          ? undoNotice(result.undo)
+          : { message: token === null ? "Watch status unchanged." : message }),
+        ...(token
+          ? {
+              milestone:
+                action.kind === "episode" && action.watched ? (result.milestone ?? null) : null,
+              markedWatched:
+                action.kind === "upTo" ||
+                ((action.kind === "episode" || action.kind === "season") && action.watched),
+              undo: (keyboard) => {
+                void apply({ kind: "restore", token }, keyboard ? origin : null);
+              },
+            }
+          : {}),
+      });
+    } catch (error) {
+      if (error instanceof Error && previousServer(error, "action")) {
+        finish(target, {
+          kind: "error",
+          message: "Show not changed. Reload and try again.",
+          reload: true,
+        });
+        return;
+      }
+      finish(target, {
+        kind: "error",
+        message: error instanceof Error ? error.message : "Could not save this change.",
+        ...(isUndo
+          ? {
+              retry: () => {
+                void apply(action, origin);
+              },
+              undo: true,
+            }
+          : {}),
+      });
+    }
+  }
+  return {
+    pending,
+    feedback,
+    run: (action: ShowAction) => {
+      void apply(action);
+    },
+  };
+}
+function workingLabel(action: ShowAction, show: LibraryShow) {
+  switch (action.kind) {
+    case "episode": {
+      const target = show.episodes.find((e) => e.tmdbId === action.episodeId);
+      return target
+        ? `Saving ${episodeCode(target.seasonNumber, target.episodeNumber)}…`
+        : "Saving episode…";
+    }
+    case "upTo":
+      return `Marking through ${episodeCode(action.seasonNumber, action.episodeNumber)}…`;
+    case "season":
+      return action.seasonNumber === 0
+        ? "Updating specials…"
+        : `Updating season ${String(action.seasonNumber)}…`;
+    case "status":
+      return action.status ? `Setting status to ${action.status}…` : "Restoring automatic status…";
+    case "refresh":
+      return "Refreshing metadata…";
+    case "remove":
+      return "Removing show…";
+    case "restore":
+      return "Restoring watch history…";
+  }
+}

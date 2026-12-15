@@ -1,0 +1,28 @@
+export interface DiscoverCard {
+  id: number;
+  tmdbId: number;
+  title: string;
+  poster: string | null;
+  banner: string | null;
+  trailer: string | null;
+  genres: string[];
+  services: string[];
+  premiere: string | null;
+  score: number | null;
+  ratingKey?: string;
+  archiveIssue?: string;
+  why: string;
+  source?: { tmdbId: number; title: string; ambiguous?: true };
+  wildcard: boolean;
+  contrast?: { familiar: string; different: string };
+  inLibrary: boolean;
+}
+export type Ranking = "local" | "shorter" | "unavailable" | "claude";
+export interface DiscoverData {
+  ranking?: Ranking;
+  season: string;
+  nextSeason: string;
+  sequels: DiscoverCard[];
+  picks: DiscoverCard[];
+  upcoming: DiscoverCard[];
+}

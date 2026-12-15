@@ -1,0 +1,13 @@
+{
+  "name": "Celbound",
+  "short_name": "Celbound",
+  "id": "/",
+  "start_url": "/",
+  "display": "standalone",
+  "theme_color": "#17140f",
+  "background_color": "#17140f",
+  "icons": [
+    { "src": "/celbound-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/celbound-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
