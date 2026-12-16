@@ -1,6 +1,10 @@
 import { useLayoutEffect, useRef, type MouseEvent } from "react";
 import { useEntryText } from "../../ui/entry-memory";
-import { cancelOnInput, exposed } from "../../ui/focus-visible";
+import {
+  cancelOnInput,
+  cancelOnScrollAfterRestore,
+  restoreReadingPosition,
+} from "../../ui/focus-visible";
 import { isNavigationClick } from "../../ui/navigation-click";
 
 function section(link: HTMLAnchorElement) {
@@ -22,16 +26,7 @@ export function useCreditReturn(loadingArchive: boolean) {
     window.addEventListener("popstate", consume);
     const [group, credit, top] = arrival.current.split(":");
     const waiting = group === "discover-archive" && loadingArchive;
-    let start: number;
-    function moved() {
-      if (window.scrollY !== start) consume();
-    }
-    // The router restores its offset before the first frame. Respect any
-    // later scroll while the original archive is still loading.
-    function watchScroll() {
-      start = window.scrollY;
-      document.addEventListener("scroll", moved);
-    }
+    const stopScroll = waiting ? cancelOnScrollAfterRestore(consume) : undefined;
     const frame =
       credit && !waiting
         ? requestAnimationFrame(() => {
@@ -46,21 +41,14 @@ export function useCreditReturn(loadingArchive: boolean) {
               'a[data-credit="' + credit + '"]',
             );
             if (!link || section(link) !== group) return;
-            link.focus({ preventScroll: true });
-            window.scrollBy({
-              top: link.getBoundingClientRect().top - Number(top),
-              behavior: "instant",
-            });
-            if (!exposed(link)) link.scrollIntoView({ block: "center", behavior: "instant" });
+            restoreReadingPosition(link, Number(top));
           })
-        : waiting
-          ? requestAnimationFrame(watchScroll)
-          : 0;
+        : 0;
     return () => {
       stop();
       window.removeEventListener("popstate", consume);
-      document.removeEventListener("scroll", moved);
-      cancelAnimationFrame(frame);
+      if (stopScroll) stopScroll();
+      else cancelAnimationFrame(frame);
     };
   }, [loadingArchive, saved, save]);
 

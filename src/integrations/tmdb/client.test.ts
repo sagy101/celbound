@@ -1,13 +1,46 @@
 import { afterEach, expect, it, vi } from "vitest";
 import show from "../../../tests/fixtures/tmdb/show.json";
 import season from "../../../tests/fixtures/tmdb/season.json";
-import { downloadShow, getTVDetails, searchTV, seriesTrailer } from "./client";
+import {
+  downloadShow,
+  getTVDetails,
+  searchTV,
+  seriesTrailer,
+  tmdbAvailability,
+  tmdbConfigured,
+} from "./client";
 import { showSchema } from "./schemas";
 
 afterEach(() => {
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
+it.each([undefined, "", " \t"])(
+  "keeps catalog access off for a missing or blank token (%j)",
+  async (token) => {
+    vi.stubEnv("TMDB_API_TOKEN", token);
+    const transport = vi.fn<typeof fetch>();
+    vi.stubGlobal("fetch", transport);
+    expect(tmdbConfigured()).toBe(false);
+    expect(tmdbAvailability()).toBe("tmdb-missing");
+    await expect(searchTV("Announced")).rejects.toThrow(/TMDB_API_TOKEN/);
+    expect(transport).not.toHaveBeenCalled();
+  },
+);
+
+it("recognizes a padded token and sends only its trimmed value to TMDB", async () => {
+  vi.stubEnv("TMDB_API_TOKEN", "  fixture-token \t");
+  const transport = vi.fn<typeof fetch>().mockResolvedValue(Response.json({ results: [] }));
+  vi.stubGlobal("fetch", transport);
+  expect(tmdbConfigured()).toBe(true);
+  expect(tmdbAvailability()).toBe("tmdb-configured");
+  await searchTV("Announced");
+  expect(transport).toHaveBeenCalledOnce();
+  expect(transport.mock.calls[0]?.[1]?.headers).toMatchObject({
+    Authorization: "Bearer fixture-token",
+  });
+});
+
 it("reads all ten episodes in a complete first season and normalizes their metadata", async () => {
   vi.stubEnv("TMDB_API_TOKEN", "fixture-token");
   const transport = vi

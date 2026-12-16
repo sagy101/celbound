@@ -1,7 +1,11 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { canAnimate, observeMotion } from "../../ui/effects/motion-policy";
 import { useEntryText } from "../../ui/entry-memory";
-import { cancelOnInput, exposed } from "../../ui/focus-visible";
+import {
+  cancelOnInput,
+  cancelOnScrollAfterRestore,
+  restoreReadingPosition,
+} from "../../ui/focus-visible";
 import type { SearchHit } from "../show/types";
 
 export const rowId = (id: number) => "search-result-" + String(id);
@@ -134,23 +138,14 @@ export function useSearchInsert(
     const target = document
       .getElementById(id)
       ?.querySelector<HTMLAnchorElement>('a[href^="/show/"]');
-    const stop = cancelOnInput(() => {
+    const discard = () => {
       consume();
-    });
+    };
+    const stop = cancelOnInput(discard);
     if (!target && !ready) {
-      // The router resets the guide offset after layout. Respect input
-      // immediately, but measure scroll from the first frame of Search.
-      let start: number;
-      function moved() {
-        if (window.scrollY !== start) consume();
-      }
-      const frame = requestAnimationFrame(() => {
-        start = window.scrollY;
-        document.addEventListener("scroll", moved);
-      });
+      const stopScroll = cancelOnScrollAfterRestore(discard);
       return () => {
-        cancelAnimationFrame(frame);
-        document.removeEventListener("scroll", moved);
+        stopScroll();
         stop();
       };
     }
@@ -164,12 +159,7 @@ export function useSearchInsert(
         input.current?.focus();
         return;
       }
-      target.focus({ preventScroll: true });
-      window.scrollBy({
-        top: target.getBoundingClientRect().top - Number(top),
-        behavior: "instant",
-      });
-      if (!exposed(target)) target.scrollIntoView({ block: "center", behavior: "instant" });
+      restoreReadingPosition(target, Number(top));
     });
     return () => {
       stop();

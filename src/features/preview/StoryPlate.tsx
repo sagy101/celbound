@@ -1,3 +1,4 @@
+import { atBrowserEdge, commitsPageTurn } from "../../ui/swipe-geometry";
 import { viewportZoomed } from "../../ui/viewport-zoom";
 import { useLayoutEffect, useRef, type Touch, type TouchEvent } from "react";
 import { CatalogImage } from "../../ui/catalog-image";
@@ -112,8 +113,7 @@ export function StoryPlate({
       !guide ||
       event.touches.length !== 1 ||
       !start ||
-      start.clientX < 32 ||
-      start.clientX > innerWidth - 32 ||
+      atBrowserEdge(start.clientX, innerWidth) ||
       viewportZoomed()
     )
       return;
@@ -170,8 +170,8 @@ export function StoryPlate({
     const side = action.direction > 0 ? "next" : "previous";
     if (guide[side]?.id !== action.guide[side]?.id) return;
     const travel = (action.start.clientX - finger.clientX) * action.direction;
-    const threshold = Math.min(110, Math.max(60, event.currentTarget.clientWidth * 0.19));
-    if (travel >= threshold && travel > 1.5 * Math.abs(action.start.clientY - finger.clientY)) {
+    const dy = action.start.clientY - finger.clientY;
+    if (commitsPageTurn(travel, dy, event.currentTarget.clientWidth)) {
       // The spread is replaced on a turn. Hand its last fold to the persistent dialog.
       const book = event.currentTarget.closest("dialog");
       if (book) book.dataset.lift = String(travel) + "px";

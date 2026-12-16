@@ -1,22 +1,13 @@
-import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it } from "vitest";
 import { getDatabase } from "../../db/client";
 import { watchStates } from "../../db/schema";
-import { hashPassphrase } from "../../lib/passphrase";
+import { setupSuiteDatabase } from "../../tests/suite-database";
 import { changeEpisode } from "../show/tracking";
 import { undoWatchChange } from "../show/watch-undo";
 import { readHomeFeed } from "./read-feed";
 import { watchFromHome } from "./watch-from-home";
 
-const dir = mkdtempSync(join(tmpdir(), "celbound-queue-"));
-beforeAll(async () => {
-  vi.stubEnv("DATA_DIR", dir);
-  vi.stubEnv("SESSION_SECRET", randomBytes(32).toString("hex"));
-  vi.stubEnv("APP_PASSPHRASE_HASH", await hashPassphrase(randomBytes(24).toString("hex")));
-});
+setupSuiteDatabase("celbound-queue-");
 beforeEach(() => {
   getDatabase().$client.exec(`
     DELETE FROM show;
@@ -29,11 +20,6 @@ beforeEach(() => {
            (21,2,1,1,'First','2020-01-01'), (22,2,1,2,'Next','2020-01-02');
     INSERT INTO watch_state VALUES (11,1,'2020-01-01','import'),(21,1,'2020-01-01','import');
   `);
-});
-afterAll(() => {
-  getDatabase().$client.close();
-  vi.unstubAllEnvs();
-  rmSync(dir, { recursive: true, force: true });
 });
 
 function card(episodeId: number) {

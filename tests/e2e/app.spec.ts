@@ -1,28 +1,22 @@
 import { deferred } from "../../src/tests/deferred";
 import { test, expect, type Page, type Route } from "@playwright/test";
-import Database from "better-sqlite3";
 import { countryRows, detectCountry } from "./device-country";
-import { join, basename } from "node:path";
 import { drainPageRoutes, enableCatalogFixture } from "./library-fixture";
 import { markThroughSecondEpisode } from "./mark-through";
+import { testDatabase, testPassphrase, unlockHome } from "./app-fixture";
 
 test.afterEach(drainPageRoutes);
 
 test("manual watch and undo persist through reload and navigation", async ({ page }) => {
-  const dir = process.env.DATA_DIR;
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-") || !pass)
-    throw Error("Requires isolated browser test database");
-  const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
+  const pass = testPassphrase();
+  const db = testDatabase();
   try {
     db.pragma("foreign_keys=ON");
     db.exec(`INSERT INTO show VALUES(7,'Night train','Night train','A train on its final journey.',NULL,NULL,'Returning Series','2020-01-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
  INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
  (1,7,1,1,'Arrival','2020-01-01'),(2,7,1,2,'Departure','2020-01-02'),(3,7,1,3,'Last stop','2020-01-03'),(4,7,1,4,'Reunion','2020-01-04');
  INSERT INTO watch_state VALUES(1,1,'2020-01-01','import')`);
-    await page.goto("/");
-    await page.getByLabel("Passphrase").fill(pass);
-    await page.getByRole("button", { name: "Unlock" }).click();
+    await unlockHome(page, pass);
     const mark = page.getByRole("button", { name: /Mark Night train season 1 episode 2 watched/ });
     await mark.click({ timeout: 5000 });
     await expect(page.getByText("Last stop")).toBeVisible();
@@ -105,11 +99,7 @@ test("manual watch and undo persist through reload and navigation", async ({ pag
 test("Calendar hydrates without browser errors and changes views", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Missing browser test credentials");
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page);
   await page.getByRole("link", { name: "Calendar", exact: true }).click();
   await page.getByRole("button", { name: "Month", exact: true }).click();
   await expect(page.getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
@@ -120,20 +110,15 @@ test("Calendar hydrates without browser errors and changes views", async ({ page
 });
 
 test("switching chapters keeps a pending Home watch and Undo alive", async ({ page }) => {
-  const dir = process.env.DATA_DIR;
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-") || !pass)
-    throw Error("Requires isolated browser test database");
-  const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
+  const pass = testPassphrase();
+  const db = testDatabase();
   try {
     db.pragma("foreign_keys=ON");
     db.exec(`INSERT INTO show VALUES(79,'Maple','Maple','A city.',NULL,NULL,'Returning Series','2020-01-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
  INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
  (711,79,1,1,'Welcome','2020-01-01'),(712,79,1,2,'Leaves','2020-01-02');
  INSERT INTO watch_state VALUES(711,1,'2020-01-01','import')`);
-    await page.goto("/");
-    await page.getByLabel("Passphrase").fill(pass);
-    await page.getByRole("button", { name: "Unlock" }).click();
+    await unlockHome(page, pass);
     await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
     let release!: () => void;
     const blocked = new Promise<void>((resolve) => {
@@ -196,11 +181,7 @@ for (const short of [false, true]) {
     "internal links and shortcuts retain the document and Search on Back" +
       (short ? " in landscape" : ""),
     async ({ page }) => {
-      const pass = process.env.E2E_OWNER_PASSPHRASE;
-      if (!pass) throw Error("Requires isolated browser test");
-      await page.goto("/");
-      await page.getByLabel("Passphrase").fill(pass);
-      await page.getByRole("button", { name: "Unlock" }).click();
+      await unlockHome(page);
       await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
       const reloads: string[] = [];
       page.on("request", (request) => {
@@ -247,11 +228,7 @@ for (const short of [false, true]) {
 }
 
 test("a signed-out server response clears the signed-in document", async ({ page }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page);
   await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
   await enableCatalogFixture(page);
   await detectCountry(page);
@@ -282,12 +259,9 @@ for (const delayed of ["401", "401 from HEAD"]) {
     page,
     context,
   }) => {
-    const pass = process.env.E2E_OWNER_PASSPHRASE;
-    if (!pass) throw Error("Requires isolated browser test");
+    const pass = testPassphrase();
     const unlock = async (tab: Page) => {
-      await tab.goto("/");
-      await tab.getByLabel("Passphrase").fill(pass);
-      await tab.getByRole("button", { name: "Unlock" }).click();
+      await unlockHome(tab, pass);
       await expect(tab.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
     };
     // A clock tick cannot prove the renewal happened after the request.
@@ -337,13 +311,6 @@ for (const delayed of ["401", "401 from HEAD"]) {
   });
 }
 
-function testDatabase() {
-  const dir = process.env.DATA_DIR;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-"))
-    throw Error("Requires isolated browser test database");
-  return new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
-}
-
 function seedShow(id: number, title: string) {
   const db = testDatabase();
   try {
@@ -359,14 +326,6 @@ function seedShow(id: number, title: string) {
   } finally {
     db.close();
   }
-}
-
-async function unlockHome(page: Page) {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
 }
 
 async function blockChanges(page: Page, count: number) {
@@ -768,12 +727,9 @@ test.describe("Changes in flight", () => {
 test("unavailable show offers a reachable return to Library at both text sizes", async ({
   page,
 }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
+  const pass = testPassphrase();
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page, pass);
   await expect(page.locator(".key-guide:enabled")).toBeAttached();
   await page.goto("/show/99999999");
   const back = page.getByRole("link", { name: "Return to Library" });

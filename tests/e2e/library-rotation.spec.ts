@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { collection } from "./library-fixture";
+import { unlockHome } from "./app-fixture";
 
 const portrait = { width: 360, height: 800 };
 const landscape = { width: 800, height: 360 };
@@ -26,11 +27,7 @@ test.beforeEach(async ({ page }) => {
   } finally {
     db.close();
   }
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page);
   await expect(page.locator("button").filter({ hasText: "Shortcuts" })).toBeEnabled();
   await page.getByRole("link", { name: "Library", exact: true }).tap();
   await page.getByLabel("Filter by title").fill("Radio 78");

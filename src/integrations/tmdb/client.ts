@@ -12,12 +12,20 @@ import {
   tvProvidersSchema,
 } from "./schemas";
 
+function readToken() {
+  return process.env.TMDB_API_TOKEN?.trim();
+}
+
+export function tmdbConfigured() {
+  return Boolean(readToken());
+}
+
 export function tmdbAvailability(): "tmdb-configured" | "tmdb-missing" {
-  return process.env.TMDB_API_TOKEN?.trim() ? "tmdb-configured" : "tmdb-missing";
+  return tmdbConfigured() ? "tmdb-configured" : "tmdb-missing";
 }
 
 async function request<T>(path: string, schema: z.ZodType<T>, query?: string) {
-  const token = process.env.TMDB_API_TOKEN?.trim();
+  const token = readToken();
   if (!token)
     throw new ConfigurationError(
       "Set TMDB_API_TOKEN to a TMDB API read access token to search or download TV metadata.",

@@ -385,6 +385,23 @@ function gesture(type: string, x: number, y = 115, fingers = 1) {
   expect(target.dispatchEvent(event)).toBe(true);
 }
 
+it("reserves browser edges and measures a story turn against the art on a wide screen", async () => {
+  await page.viewport(800, 844);
+  mount();
+  await page.getByRole("link", { name: "Volume 2", exact: true }).click();
+  await expect.element(next).toBeVisible();
+  function pull(from: number, dx: number, dy = 0) {
+    gesture("touchstart", from);
+    gesture("touchmove", from + dx);
+    gesture("touchend", from + dx, 115 + dy);
+  }
+  pull(31, 120);
+  pull(32, 120, -80);
+  expect(location.hash).toBe("#anime-2");
+  pull(32, 80);
+  expect(location.hash).toBe("#anime-1");
+});
+
 it("accepts a horizontal turn after a small diagonal start but respects a vertical start", async () => {
   await page.viewport(390, 844);
   mount();

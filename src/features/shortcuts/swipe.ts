@@ -1,3 +1,4 @@
+import { atBrowserEdge, commitsPageTurn } from "../../ui/swipe-geometry";
 import { viewportZoomed } from "../../ui/viewport-zoom";
 import { destinations } from "../../ui/destinations";
 import { chapterIndex, pullPage, releasePage } from "./chapter-motion";
@@ -104,7 +105,7 @@ export function enableSwipes(go: (path: string) => void) {
     )
       return;
     const from = visibleChapter();
-    if (from < 0 || first.clientX < 32 || first.clientX > innerWidth - 32) return;
+    if (from < 0 || atBrowserEdge(first.clientX, innerWidth)) return;
     drag = {
       origin: event.target,
       x: first.clientX,
@@ -167,10 +168,8 @@ export function enableSwipes(go: (path: string) => void) {
     )
       return;
     const travel = (action.x - finger.clientX) * action.direction;
-    const threshold = Math.min(110, Math.max(60, innerWidth * 0.19));
     const target = destinations[action.from + action.direction];
-    if (target && travel >= threshold && travel > 1.5 * Math.abs(finger.clientY - action.y))
-      go(target.href);
+    if (target && commitsPageTurn(travel, finger.clientY - action.y, innerWidth)) go(target.href);
   }
   const controller = new AbortController();
   const options = { signal: controller.signal, passive: true };

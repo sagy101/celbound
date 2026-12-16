@@ -1,5 +1,6 @@
 import { expectZoomPan } from "./zoom-pan";
 import { expect, test } from "@playwright/test";
+import { unlockHome } from "./app-fixture";
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -195,11 +196,7 @@ test.describe("desktop Discover covers", () => {
     test(
       "opens " + (tracked ? "Show" : "a story") + " in a new tab without leaving the issue",
       async ({ page, context }) => {
-        const pass = process.env.E2E_OWNER_PASSPHRASE;
-        if (!pass) throw Error("Requires isolated browser test");
-        await page.goto("/");
-        await page.getByLabel("Passphrase").fill(pass);
-        await page.getByRole("button", { name: "Unlock" }).click();
+        await unlockHome(page);
         await page.locator(".key-guide:enabled").waitFor({ state: "attached" });
         const picks = issue.picks.map((card) => ({
           ...card,

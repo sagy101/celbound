@@ -5,6 +5,7 @@ import {
   mkdtempSync,
   readFileSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs";
@@ -59,6 +60,51 @@ esac
 function expectOffline(dir: string) {
   expect(readFileSync(join(dir, "gates"), "utf8")).toBe("check\ntest:coverage\n");
 }
+
+it.each(["absent", "file", "symlink"])(
+  "keeps a failed CI log private when the worktree's sibling log is %s",
+  (sibling) => {
+    const config = fixture();
+    const work = join(config.cwd, "work");
+    const previous = work + ".log";
+    const sentinel = join(config.cwd, "sentinel");
+    writeFileSync(sentinel, "untouched");
+    if (sibling === "file") copyFileSync(sentinel, previous);
+    if (sibling === "symlink") symlinkSync(sentinel, previous);
+    writeFileSync(
+      join(config.cwd, ".local/bin/mise"),
+      "#!/bin/sh\necho fixture-output\numask\nexit 1\n",
+    );
+    const child = spawnSync(
+      "bash",
+      [
+        "-c",
+        `
+        umask 0000
+        git() {
+          case "$2" in --verify) echo 0000abc ;; --show-toplevel) pwd ;; esac
+        }
+        mktemp() {
+          if [[ "$1" == -d ]]; then
+            mkdir -m 700 "$TMPDIR/work" && echo "$TMPDIR/work"
+          else
+            command mktemp "$@"
+          fi
+        }
+        source scripts/local-ci.sh
+        `,
+      ],
+      config,
+    );
+    expect(child.status).toBe(1);
+    expect(child.stderr).toContain("FAILED at 'mise trust'");
+    const log = /\(log: (.+)\)/.exec(child.stdout)?.[1];
+    if (!log) throw Error("Retained CI log path missing");
+    expect.soft(statSync(log).mode & 0o777).toBe(0o600);
+    expect(readFileSync(log, "utf8")).toContain("fixture-output\n0000\n");
+    if (sibling !== "absent") expect(readFileSync(previous, "utf8")).toBe("untouched");
+  },
+);
 
 it("keeps inherited live opt-ins out of both pre-push test runs", () => {
   const config = fixture();

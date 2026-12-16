@@ -77,6 +77,30 @@ it("only commits horizontal intent on release and never wraps", () => {
   dispatch("touchend", 95);
   expect(go).toHaveBeenCalledTimes(2);
 });
+it.each([
+  [300, 60],
+  [400, 76],
+  [700, 110],
+])(
+  "reserves browser edges and turns at the chapter distance on a %ipx screen",
+  async (width, distance) => {
+    await page.viewport(width, 844);
+    function pull(from: number, dx: number, dy = 0) {
+      dispatch("touchstart", from);
+      dispatch("touchmove", from + dx);
+      dispatch("touchend", from + dx, 150 + dy);
+    }
+    pull(31, distance);
+    pull(width - 31, -distance);
+    pull(32, distance - 1);
+    pull(width - 32, -120, 80);
+    expect(go).not.toHaveBeenCalled();
+    pull(32, distance);
+    pull(width - 32, -distance);
+    expect(go.mock.calls).toEqual([["/"], ["/discover"]]);
+  },
+);
+
 it("leaves nested controls, book, rail, modal and custom media surfaces alone", () => {
   for (const selector of [
     "main button",

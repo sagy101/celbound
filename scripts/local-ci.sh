@@ -15,7 +15,6 @@ short="${sha:0:7}"
 repo_root="$(git rev-parse --show-toplevel)"
 mise_bin="${MISE_BIN:-$HOME/.local/bin/mise}"
 work="$(mktemp -d "${TMPDIR:-/tmp}/tracktv-local-ci-${short}-XXXX")"
-log="$work.log"
 server_pid=""
 
 cleanup() {
@@ -36,6 +35,8 @@ if [[ "$post" == true ]] && ! gh api --silent "repos/{owner}/{repo}/commits/$sha
   exit 2
 fi
 
+# Reserve the retained log privately without changing the worktree's umask.
+log="$(mktemp "$work-XXXXXX.log")"
 echo "local-ci: verifying $short in $work (log: $log)"
 post_status pending "running local checks"
 

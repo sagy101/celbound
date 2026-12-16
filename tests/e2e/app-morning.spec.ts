@@ -1,12 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
 import { collection } from "./library-fixture";
+import { unlockHome } from "./app-fixture";
 
 async function signIn(page: Page) {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires the test server");
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page);
   await expect(page.locator("button").filter({ hasText: "Shortcuts" })).toBeEnabled();
 }
 

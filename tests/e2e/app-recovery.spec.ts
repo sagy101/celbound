@@ -1,14 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { testPassphrase, unlockHome } from "./app-fixture";
 
 test("a failed chapter read keeps navigation and can be retried after reconnecting", async ({
   page,
 }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
+  const pass = testPassphrase();
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page, pass);
   await expect(page.locator(".key-guide:enabled")).toBeAttached();
   const library = page.getByRole("link", { name: "Library", exact: true });
   const discover = page.getByRole("link", { name: "Discover", exact: true });
@@ -99,12 +97,9 @@ for (const extension of ["css", "js"]) {
   test(
     "a missing chapter " + extension + " offers a full reload only on request",
     async ({ page }) => {
-      const pass = process.env.E2E_OWNER_PASSPHRASE;
-      if (!pass) throw Error("Requires isolated browser test");
+      const pass = testPassphrase();
       await page.setViewportSize({ width: 360, height: 800 });
-      await page.goto("/");
-      await page.getByLabel("Passphrase").fill(pass);
-      await page.getByRole("button", { name: "Unlock" }).click();
+      await unlockHome(page, pass);
       await expect(page.locator(".key-guide:enabled")).toBeAttached();
       const documents: string[] = [];
       page.on("request", (request) => {

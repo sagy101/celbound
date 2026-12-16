@@ -1,3 +1,4 @@
+import { atBrowserEdge } from "../../ui/swipe-geometry";
 import { viewportZoomed } from "../../ui/viewport-zoom";
 
 type Action = "watch" | "unwatch";
@@ -85,8 +86,7 @@ export function enableSpineSwipes(grid: HTMLUListElement) {
       !start ||
       event.touches.length !== 1 ||
       event.defaultPrevented ||
-      start.clientX < 32 ||
-      start.clientX > innerWidth - 32 ||
+      atBrowserEdge(start.clientX, innerWidth) ||
       blocked()
     )
       return;

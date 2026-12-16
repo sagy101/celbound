@@ -1,22 +1,13 @@
 import { readHomeFeed } from "../up-next/read-feed";
 import { watchFromHome } from "../up-next/watch-from-home";
-import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getDatabase } from "../../db/client";
 import { episodes, kv, shows, watchStates } from "../../db/schema";
-import { hashPassphrase } from "../../lib/passphrase";
+import { setupSuiteDatabase } from "../../tests/suite-database";
 import { changeEpisode, setEpisodeWatched, setSeasonWatched, markUpTo } from "./tracking";
 import { undoWatchChange } from "./watch-undo";
 
-const dir = mkdtempSync(join(tmpdir(), "tracktv-watch-undo-"));
-beforeAll(async () => {
-  vi.stubEnv("DATA_DIR", dir);
-  vi.stubEnv("SESSION_SECRET", randomBytes(32).toString("hex"));
-  vi.stubEnv("APP_PASSPHRASE_HASH", await hashPassphrase(randomBytes(24).toString("hex")));
-});
+setupSuiteDatabase("tracktv-watch-undo-");
 beforeEach(() => {
   const db = getDatabase();
   db.insert(shows)
@@ -48,11 +39,6 @@ afterEach(() => {
   vi.useRealTimers();
   getDatabase().delete(shows).run();
   getDatabase().delete(kv).run();
-});
-afterAll(() => {
-  getDatabase().$client.close();
-  vi.unstubAllEnvs();
-  rmSync(dir, { recursive: true, force: true });
 });
 const rows = () => getDatabase().select().from(watchStates).orderBy(watchStates.episodeId).all();
 function token(receipt: string | null) {

@@ -1,13 +1,9 @@
 import { expect, test } from "@playwright/test";
-import Database from "better-sqlite3";
-import { basename, join } from "node:path";
+import { testDatabase, testPassphrase, unlockHome } from "./app-fixture";
 
 test("Back restores the weekly airing link after keyboard entry only", async ({ page }) => {
-  const dir = process.env.DATA_DIR;
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-") || !pass)
-    throw Error("Requires isolated browser test database");
-  const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
+  const pass = testPassphrase();
+  const db = testDatabase();
   try {
     db.exec(`INSERT INTO show VALUES(917,'Clockwork','Clockwork','A clock.',NULL,NULL,'Returning Series','2020-01-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
       INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date)
@@ -16,9 +12,7 @@ test("Back restores the weekly airing link after keyboard entry only", async ({ 
         (9172,917,1,3,'Second chime',date('now','+3 days')),
         (9173,917,1,4,'Nightfall',date('now','+4 days'))`);
     await page.setViewportSize({ width: 800, height: 380 });
-    await page.goto("/");
-    await page.getByLabel("Passphrase").fill(pass);
-    await page.getByRole("button", { name: "Unlock" }).click();
+    await unlockHome(page, pass);
     await page.locator(".key-guide:enabled").waitFor({ state: "attached" });
     await page.evaluate(() => (document.documentElement.style.fontSize = "200%"));
     const link = page.getByRole("link", { name: "Airing next 7 days" });

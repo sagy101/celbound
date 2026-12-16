@@ -11,11 +11,11 @@ import { createInterface } from "node:readline";
 import { test, type TestContext } from "node:test";
 import Database from "better-sqlite3";
 
+const localServer = { NITRO_HOST: "127.0.0.1", NITRO_PORT: "0" };
+
 void test("production server exits before listening if DATA_DIR is missing", () => {
-  const env = { ...process.env, PORT: "0" };
-  Reflect.deleteProperty(env, "DATA_DIR");
   const result = spawnSync(process.execPath, [".output/server/index.mjs"], {
-    env,
+    env: localServer,
     encoding: "utf8",
     timeout: 5000,
   });
@@ -44,12 +44,17 @@ async function checkStandalone(t: TestContext, configured: boolean) {
     }
   }
 
+  // A developer's deployment settings must not reach the disposable server.
+  const previous = process.env.APP_VERSION;
+  process.env.APP_VERSION = "sentinel-deployment";
+  t.after(() => {
+    if (previous === undefined) Reflect.deleteProperty(process.env, "APP_VERSION");
+    else process.env.APP_VERSION = previous;
+  });
   const server = spawn(process.execPath, ["./server/index.mjs"], {
     cwd: output,
     env: {
-      ...process.env,
-      NITRO_HOST: "127.0.0.1",
-      NITRO_PORT: "0",
+      ...localServer,
       DATA_DIR: dataDir,
       TMDB_API_TOKEN: configured ? "fixture-token" : "",
       SESSION_SECRET: randomBytes(32).toString("hex"),
@@ -80,7 +85,9 @@ async function checkStandalone(t: TestContext, configured: boolean) {
       signal: AbortSignal.timeout(5000),
     });
     assert.equal(response.status, 200);
-    assert.match(await response.text(), /"status":"ok"/);
+    const health = await response.text();
+    assert.match(health, /"status":"ok"/);
+    assert.doesNotMatch(health, /sentinel-deployment/);
     const db = new Database(join(dataDir, "tracktv.sqlite"), {
       readonly: true,
       fileMustExist: true,
@@ -101,12 +108,13 @@ void test("standalone preview migrates a fresh database before serving health", 
 void test("standalone server claims and releases an abandoned metadata lease on boot", (t) =>
   checkStandalone(t, true));
 
-void test("production server refuses missing authentication configuration before listening", () => {
-  const env = { ...process.env, PORT: "0", DATA_DIR: "/tmp" };
-  Reflect.deleteProperty(env, "SESSION_SECRET");
-  Reflect.deleteProperty(env, "APP_PASSPHRASE_HASH");
+void test("production server refuses missing authentication configuration before listening", (t) => {
+  const dataDir = mkdtempSync(join(tmpdir(), "tracktv-no-auth-"));
+  t.after(() => {
+    rmSync(dataDir, { recursive: true, force: true });
+  });
   const result = spawnSync(process.execPath, [".output/server/index.mjs"], {
-    env,
+    env: { ...localServer, DATA_DIR: dataDir },
     encoding: "utf8",
     timeout: 5000,
   });

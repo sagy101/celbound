@@ -8,6 +8,30 @@ export function exposed(target: HTMLElement) {
   );
 }
 
+// Preserve the row's position across a reflow, even if the router already scrolled.
+export function restoreReadingPosition(target: HTMLElement, top: number, recenter = true) {
+  target.focus({ preventScroll: true });
+  window.scrollBy({ top: target.getBoundingClientRect().top - top, behavior: "instant" });
+  if (recenter && !exposed(target)) target.scrollIntoView({ block: "center", behavior: "instant" });
+}
+
+// The router restores the offset before the first frame. While content is
+// pending, only a later change in scroll position cancels the return.
+export function cancelOnScrollAfterRestore(cancel: () => void) {
+  let start: number;
+  function moved() {
+    if (window.scrollY !== start) cancel();
+  }
+  const frame = requestAnimationFrame(() => {
+    start = window.scrollY;
+    document.addEventListener("scroll", moved);
+  });
+  return () => {
+    cancelAnimationFrame(frame);
+    document.removeEventListener("scroll", moved);
+  };
+}
+
 // A disappearing control can leave focus on the document even after the
 // reader has moved on. Only listen while a keyboard return is outstanding.
 export function cancelOnInput(cancel: () => void, rail?: Element | null) {

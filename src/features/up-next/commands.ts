@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { tmdbConfigured } from "../../integrations/tmdb/client";
 import { undoTab } from "../show/undo-tab";
 import { undoWatchChange } from "../show/watch-undo";
 import { watchFromHome } from "./watch-from-home";
@@ -11,7 +12,7 @@ export const homeFeed = createServerFn({ method: "GET" }).handler(() => {
   const today = new Date().toISOString().slice(0, 10);
   const { previous, needsVisit } = visitSummary(today);
   const feed = readHomeFeed(today, previous);
-  const catalogConfigured = Boolean(process.env.TMDB_API_TOKEN?.trim());
+  const catalogConfigured = tmdbConfigured();
   if (catalogConfigured && !feed.empty) warmCatalog();
   return { ...feed, needsVisit, catalogConfigured };
 });

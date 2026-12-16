@@ -1,8 +1,9 @@
 import { definePlugin } from "nitro";
+import { tmdbConfigured } from "../integrations/tmdb/client";
 import { startMetadataRefresh } from "./scheduler";
 
 export default definePlugin(({ hooks }) => {
-  if (!process.env.TMDB_API_TOKEN?.trim()) return;
+  if (!tmdbConfigured()) return;
   const stop = startMetadataRefresh();
   hooks.hook("shutdown", (context) => {
     context.waitUntil(stop());

@@ -1,12 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { deferred } from "../../src/tests/deferred";
+import { unlockHome } from "./app-fixture";
 
 test.beforeEach(async ({ page }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page);
   await page.locator(".key-guide:enabled").waitFor({ state: "attached" });
   await page.getByRole("link", { name: "Search", exact: true }).focus();
 });

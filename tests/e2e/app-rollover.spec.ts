@@ -1,14 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { collection } from "./library-fixture";
+import { testPassphrase, unlockHome } from "./app-fixture";
 
 test.beforeEach(async ({ page }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test database");
+  const pass = testPassphrase();
   // A Sunday at year end changes all three labels at once.
   await page.clock.install({ time: new Date("2028-12-30T23:58:00Z") });
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page, pass);
   await page.locator(".key-guide:enabled").waitFor({ state: "attached" });
 });
 

@@ -1,14 +1,10 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator } from "@playwright/test";
-import Database from "better-sqlite3";
-import { basename, join } from "node:path";
 import { editionSnapshot } from "../../src/features/discover/revision";
+import { testDatabase, testPassphrase, unlockHome } from "./app-fixture";
 
 function fixtures(airDate = "2020-01-01") {
-  const dir = process.env.DATA_DIR;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-"))
-    throw Error("Requires isolated browser test database");
-  const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
+  const db = testDatabase();
   db.pragma("foreign_keys = ON");
   for (const [id, title] of [
     [1501, "Moonlight"],
@@ -70,14 +66,11 @@ for (const width of [320, 360, 390, 1440]) {
   test(
     "watch actions, Discover and navigation feedback remain reachable at " + String(width),
     async ({ page }) => {
-      const pass = process.env.E2E_OWNER_PASSPHRASE;
-      if (!pass) throw Error("Requires isolated browser test");
+      const pass = testPassphrase();
       const cleanup = fixtures();
       try {
         await page.setViewportSize({ width, height: 844 });
-        await page.goto("/");
-        await page.getByLabel("Passphrase").fill(pass);
-        await page.getByRole("button", { name: "Unlock" }).click();
+        await unlockHome(page, pass);
         await expect(page.locator(".key-guide:enabled")).toBeAttached();
         await page.route("**/_serverFn/**", (route) => route.abort(), { times: 1 });
         await page
@@ -217,11 +210,7 @@ test("visible actions across the issue can be called by their printed names", as
 test("story turns skip revision reads but returning from Library checks for changes", async ({
   page,
 }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page);
   await expect(page.locator(".key-guide:enabled")).toBeAttached();
   const data = {
     ...edition,
@@ -382,12 +371,9 @@ test.describe("reference phone", () => {
 test("an open Discover issue reconciles library changes without ranking again", async ({
   page,
 }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
+  const pass = testPassphrase();
   await page.clock.install({ time: new Date("2028-12-30T23:58:00Z") });
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page, pass);
   await expect(page.locator(".key-guide:enabled")).toBeAttached();
   let loader = "";
   let rankings = 0;
@@ -430,12 +416,9 @@ test("an open Discover issue reconciles library changes without ranking again", 
 });
 
 test("browses the archive independently and returns to the same past release", async ({ page }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
+  const pass = testPassphrase();
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page, pass);
   await expect(page.locator(".key-guide:enabled")).toBeAttached();
   const archiveIssue = "2026-12-14/" + "a".repeat(64);
   const reports: string[] = [];

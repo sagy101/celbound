@@ -1,6 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import Database from "better-sqlite3";
-import { basename, join } from "node:path";
+import { testDatabase, testPassphrase, unlockHome } from "./app-fixture";
 
 // Playwright keeps every Chromium tab foregrounded. Drive the lifecycle boundary
 // explicitly while the two signed-in clients read and write through the real server.
@@ -15,33 +14,34 @@ test("two separate sign-ins agree on the next episode and preserve imported hist
   page: desktop,
   baseURL,
 }) => {
-  const dir = process.env.DATA_DIR;
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-") || !pass || !baseURL)
-    throw Error("Requires isolated browser test database");
-  const mobile = await browser.newContext({
+  const pass = testPassphrase();
+  if (!baseURL) throw Error("Requires isolated browser test database");
+  await using mobile = await browser.newContext({
     baseURL,
     hasTouch: true,
     isMobile: true,
     viewport: { width: 390, height: 844 },
   });
-  const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
-  db.pragma("foreign_keys=ON");
+  const db = testDatabase();
+  let seeded = false;
   try {
-    db.exec(`INSERT INTO show VALUES(681,'Sea Lantern','Sea Lantern','Two readers.',NULL,NULL,'Returning Series','2020-01-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
-    INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
-    (6811,681,1,1,'Harbor','2020-01-01'),(6812,681,1,2,'Tide','2020-01-02'),
-    (6813,681,1,3,'Sails','2020-01-03'),(6814,681,1,4,'Landfall','2020-01-04');
-    INSERT INTO watch_state VALUES(6811,1,'2020-01-01','import')`);
+    db.pragma("foreign_keys=ON");
+    const seed = db.transaction(() => {
+      db.exec(`INSERT INTO show VALUES(681,'Sea Lantern','Sea Lantern','Two readers.',NULL,NULL,'Returning Series','2020-01-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
+      INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
+      (6811,681,1,1,'Harbor','2020-01-01'),(6812,681,1,2,'Tide','2020-01-02'),
+      (6813,681,1,3,'Sails','2020-01-03'),(6814,681,1,4,'Landfall','2020-01-04');
+      INSERT INTO watch_state VALUES(6811,1,'2020-01-01','import')`);
+    });
+    seed();
+    seeded = true;
     const phone = await mobile.newPage();
     const next = (p: Page, n: number) =>
       p.getByRole("button", {
         name: "Mark Sea Lantern season 1 episode " + String(n) + " watched",
       });
     for (const client of [desktop, phone]) {
-      await client.goto("/");
-      await client.getByLabel("Passphrase").fill(pass);
-      await client.getByRole("button", { name: "Unlock" }).click();
+      await unlockHome(client, pass);
       await expect(next(client, 2)).toBeEnabled();
     }
     const documents: string[] = [];
@@ -105,8 +105,10 @@ test("two separate sign-ins agree on the next episode and preserve imported hist
       { episode_id: 6813, source: "manual" },
     ]);
   } finally {
-    db.prepare("DELETE FROM show WHERE tmdb_id=681").run();
-    db.close();
-    await mobile.close();
+    try {
+      if (seeded) db.prepare("DELETE FROM show WHERE tmdb_id=681").run();
+    } finally {
+      db.close();
+    }
   }
 });
