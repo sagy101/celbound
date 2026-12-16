@@ -38,6 +38,11 @@ function japaneseNumber(value: string) {
 }
 
 const brackets = new Set(["()", "[]", "【】", "〔〕"]);
+// Require whole labels in order. Repeated codes like [S1 S2] are ambiguous.
+const editionNumber = String.raw` ?\d+(?:\.\d+)?(?: |$)`;
+const labelGroup = new RegExp(
+  String.raw`^(?:season${editionNumber})?(?:part${editionNumber})?(?:cour${editionNumber})?$`,
+);
 
 function numberLabel(text: string, kind: string, value: string) {
   const number = roman.indexOf(value) + 1 || cardinals.indexOf(value) + 1;
@@ -48,10 +53,13 @@ function unwrapLabel(text: string, open: string, label: string, close: string) {
   if (!brackets.has(open + close)) return text;
   // The brackets delimit the whole label, even in "Title[S2]12 episodes".
   const full = label
-    .replace(/^s(?=\d)/, "season ")
-    .replace(/^(?:pt\.?|パート) ?/, "part ")
+    .replace(/(?<=\S) ?[,、/•·・:] ?(?=\S)/gu, " ")
+    .replace(/^s(?=\d{1,2}(?: |$))/, "season ")
+    // A bare [PtII] is delimited. Inside a group keep model codes like [S1 PTX].
+    .replace(/^pt(?=[ivx]+$)/, "part ")
+    .replace(/(?:\bpt\.?|パート) ?(?=\d{1,2}(?: |$))|\bpt(?:\. ?| )(?=[ivx]+(?: |$))/g, "part ")
     .replace(numberedSuffix, numberLabel);
-  return " " + full + " ";
+  return labelGroup.test(full) ? " " + full + " " : text;
 }
 
 // In mixed labels like "S1 Second Part First Cour", each resolved suffix
@@ -62,10 +70,7 @@ function expandLabels(labels: string) {
       .replace(/\b(part|cour) ?[:\p{Pd}] ?(?=\d+\b)/gu, "$1 ")
       // Unwrap complete labels before splitting separators so a dangling bracket
       // cannot hide a remake year. Leave model codes and prose inside brackets.
-      .replace(
-        /(?<=\S) ?(\p{Ps}) ?(s\d{1,2}|pt\.? ?(?:\d{1,2}|[ivx]+)|パート ?\d{1,2}|(?:season|part|cour) ?\d+(?:\.\d+)?) ?(\p{Pe})/gu,
-        unwrapLabel,
-      )
+      .replace(/(?<=\S) ?(\p{Ps}) ?([^\p{Ps}\p{Pe}]+?) ?(\p{Pe})/gu, unwrapLabel)
       .replace(/ {2,}/g, " ")
       .trimEnd()
       // A separator before another numbered label can hide a season or part
