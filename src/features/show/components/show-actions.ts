@@ -36,10 +36,12 @@ interface Submitter {
 
 // A differently sized cover can change the document offset while the
 // browser keeps this exact episode anchored under the reader.
-function moved(origin: Submitter & { top: number; scrollY: number }) {
+function moved(origin: Submitter & { top: number; scrollY: number; undoEnd: number | null }) {
   return (
     origin.scrollY !== window.scrollY &&
-    Math.abs(origin.button.getBoundingClientRect().top - origin.top) > 2
+    Math.abs(origin.button.getBoundingClientRect().top - origin.top) > 2 &&
+    // Undo can resize the cover while the browser keeps the document end in place.
+    origin.undoEnd !== document.documentElement.scrollHeight - window.scrollY
   );
 }
 
@@ -56,6 +58,7 @@ export function useShowActions(
         top: number;
         scrollY: number;
         rangeUndo: boolean;
+        undoEnd: number | null;
         guideSave: boolean;
         awaitingRefresh?: LibraryShow;
       })
@@ -70,7 +73,7 @@ export function useShowActions(
       const stop = cancelOnInput(() => {
         submitter.current = null;
       });
-      if (!origin.guideSave) return stop;
+      if (!origin.guideSave && origin.undoEnd === null) return stop;
       // Rotation can reflow the list and re-anchor the page while Watch is disabled.
       const resize = () => {
         origin.top = origin.button.getBoundingClientRect().top;
@@ -81,7 +84,7 @@ export function useShowActions(
         if (moved(origin)) submitter.current = null;
       };
       window.addEventListener("scroll", scroll);
-      window.addEventListener("resize", resize);
+      if (origin.guideSave) window.addEventListener("resize", resize);
       return () => {
         window.removeEventListener("scroll", scroll);
         window.removeEventListener("resize", resize);
@@ -145,6 +148,10 @@ export function useShowActions(
     submitter.current = origin && {
       ...origin,
       rangeUndo,
+      undoEnd:
+        isUndo && origin.button.matches(".show-episode-tick")
+          ? document.documentElement.scrollHeight - window.scrollY
+          : null,
       guideSave:
         action.kind === "episode" && origin.button.matches(".show-episode-tick:focus-visible"),
       top: origin.button.getBoundingClientRect().top,
