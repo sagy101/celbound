@@ -2,6 +2,7 @@ import { tmdbImageUrl } from "../../integrations/tmdb/image";
 import { inStoryOrder, isReadyEpisode } from "../../domain/episode-order";
 import type { EpisodePrint, ReadyEpisode, Stock } from "../../ui/episodes";
 import type { LibraryShow, LibraryEpisode } from "../show/types";
+import type { EpisodeRevision } from "../show/episode-revision";
 
 type Episode = Pick<
   LibraryEpisode,
@@ -23,14 +24,7 @@ interface Airing {
   date: string;
 }
 export interface QueueEntry {
-  expected: {
-    showId: number;
-    season: number;
-    episode: number;
-    addedAt: string;
-    changedAt: string | null;
-    undoRevision?: string | undefined;
-  };
+  expected: EpisodeRevision & { showId: number };
   current: ReadyEpisode;
   next: ReadyEpisode | null;
 }

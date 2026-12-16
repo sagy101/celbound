@@ -378,6 +378,7 @@ it("offers confirmed subscription series pages alongside the guide without carry
   const service = page.getByRole("link", { name: "Open series on Netflix" });
   await expect.element(service).toHaveAttribute("href", url);
   expect(page.getByRole("link").all()).toHaveLength(2);
+  await expect.element(service).toHaveAttribute("target", "_blank");
   await expect.element(service).toHaveAttribute("rel", "noreferrer");
   service.element().focus();
   update({ ...preferences, country: "JP" });
@@ -457,6 +458,7 @@ it("offers a scoped episode search alongside a verified series link and separate
     name: /Search Google for Paper Moon, season 2 episode 7 on Netflix/i,
   });
   await expect.element(search).toBeVisible();
+  await expect.element(search).toHaveAttribute("target", "_blank");
   await expect.element(search).toHaveAttribute("rel", "noreferrer");
   const href = new URL(search.element().getAttribute("href") ?? "");
   expect(href.origin).toBe("https://www.google.com");
@@ -518,6 +520,7 @@ it("offers only an unconfirmed Crunchyroll search for the next aired gap when Is
   await expect
     .element(dialog.getByText(/availability (?:is )?(?:unconfirmed|not confirmed)/i))
     .toBeVisible();
+  await expect.element(search).toHaveAttribute("target", "_blank");
   await expect.element(search).toHaveAttribute("rel", "noreferrer");
   const href = new URL(search.element().getAttribute("href") ?? "");
   expect(href.origin + href.pathname).toBe("https://www.google.com/search");
@@ -533,7 +536,9 @@ it("offers only an unconfirmed Crunchyroll search for the next aired gap when Is
   await expect.element(dialog.getByText("Series listings by JustWatch")).toBeVisible();
   expect(dialog.getByRole("link", { name: /on Crunchyroll/ }).all()).toHaveLength(1);
   await expect.element(search).toHaveAttribute("href", href.href);
+  search.element().focus();
   update({ ...current, services: [] });
+  expect(document.activeElement).toBe(closeButton.element());
   await expect.element(search).toBeVisible();
 });
 
