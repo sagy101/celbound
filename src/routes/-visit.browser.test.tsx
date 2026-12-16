@@ -15,6 +15,7 @@ const { visit, router } = vi.hoisted(() => ({
 vi.mock(import("@tanstack/react-router"), async (original) => ({
   ...(await original()),
   useRouter: router,
+  useRouterState: vi.fn().mockReturnValue("up-next-visit"),
 }));
 vi.mock("../features/up-next/commands", () => ({ recordVisit: visit }));
 vi.mock("../features/show/undo-tab", () => ({ undoHeaders: vi.fn() }));

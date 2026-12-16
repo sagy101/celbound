@@ -103,7 +103,7 @@ it("presses the saved episode in its own slot, fills progress and unwinds on Und
   await tick(2).click();
   await expect.element(undo).toBeVisible();
   expect(effects(tick(3).element())).not.toHaveLength(0);
-  expect(effects(page.getByLabelText("Episode 3").element())).not.toHaveLength(0);
+  expect(effects(page.getByText("EP03", { exact: true }).element())).not.toHaveLength(0);
   expect(effects(progress.element())).not.toHaveLength(0);
   expect(effects(page.getByRole("article").nth(1).element())).toHaveLength(0);
   await undo.click();
@@ -159,7 +159,7 @@ it("keeps the episode number clear of the date and the check visible throughout 
   await document.fonts.ready;
   await tick(2).click();
   await expect.element(undo).toBeVisible();
-  const number = page.getByLabelText("Episode 3").element();
+  const number = page.getByText("EP03", { exact: true }).element();
   for (const animation of effects(number)) {
     animation.pause();
     animation.currentTime = 0;

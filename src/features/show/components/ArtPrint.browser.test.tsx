@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { serveCatalogMedia } from "../../../tests/catalog-media";
 import { mount, series } from "./catalog-fixture";
 import { ArtPrint } from "./ArtPrint";
@@ -93,6 +93,40 @@ it("presents the whole illustration and keeps it while changing inks", async () 
   await dialog.getByRole("radio", { name: "Colour" }).click();
   expect(getComputedStyle(original).filter).toBe("none");
 });
+it("distinguishes the selected ink in forced colors after focus leaves the radios", async () => {
+  const browser = cdp();
+  cleanup = mount(<ArtPrint title={title} src="/issue-cat.webp" />);
+  try {
+    await browser.send("Emulation.setEmulatedMedia", {
+      features: [
+        { name: "forced-colors", value: "active" },
+        { name: "prefers-reduced-motion", value: "reduce" },
+      ],
+    });
+    await open.click();
+    const close = dialog.getByRole("button", { name: "Close" });
+    const colour = dialog.getByRole("radio", { name: "Colour" });
+    const pulp = dialog.getByRole("radio", { name: "Pulp" });
+    function border(radio: typeof colour) {
+      const label = radio.element().closest("label");
+      if (!label) throw Error("Missing ink name");
+      return getComputedStyle(label).borderTopStyle;
+    }
+    await expect.element(close).toHaveFocus();
+    await expect.element(colour).toBeChecked();
+    const selected = border(colour);
+    const plain = border(pulp);
+    await userEvent.keyboard("{Tab}{ArrowRight}{Shift>}{Tab}{/Shift}");
+    await expect.element(close).toHaveFocus();
+    await expect.element(pulp).toBeChecked();
+    expect(border(pulp)).not.toBe(border(colour));
+    expect(border(pulp)).toBe(selected);
+    expect(border(colour)).toBe(plain);
+  } finally {
+    await browser.send("Emulation.setEmulatedMedia", { features: [] });
+  }
+});
+
 it("offers a fresh attempt when the image is unavailable", async () => {
   cleanup = mount(<ArtPrint title={title} src="data:image/png;base64,AA==" />);
   await open.click();

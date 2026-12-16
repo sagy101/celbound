@@ -1,5 +1,5 @@
 import { expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { Shell } from "../../ui/shell";
 import { episode, mount, series } from "../show/components/catalog-fixture";
 import { makeFeed } from "./feed";
@@ -298,3 +298,114 @@ it("carries consecutive pager taps through a turn and lets the reader reverse ea
     cleanup();
   }
 });
+
+it.each([
+  ["reduce", "Next"],
+  ["no-preference", "Next"],
+  ["reduce", "Next then Tab"],
+])(
+  "keeps the destination visible after swipe release with %s motion and %s",
+  async (motion, action) => {
+    await page.viewport(360, 800);
+    const cleanup = variedQueue(2);
+    const browser = cdp();
+    try {
+      await browser.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-reduced-motion", value: motion }],
+      });
+      await browser.send("Emulation.setTouchEmulationEnabled", { enabled: true });
+      await document.fonts.ready;
+      const track = document.querySelector(".episode-rail");
+      const second = track?.children[1];
+      const third = track?.children[2];
+      if (!track || !(second instanceof HTMLElement && third instanceof HTMLElement))
+        throw Error("Missing queue");
+      const next = page.getByRole("button", { name: "Next show" }).element();
+      const card = track.firstElementChild?.getBoundingClientRect();
+      if (!card || !(next instanceof HTMLButtonElement)) throw Error("Missing first show or arrow");
+      const frame = window.frameElement?.getBoundingClientRect();
+      const touch = (type: "touchStart" | "touchMove" | "touchEnd", left = 0, top = 0) => {
+        const x = (frame?.x ?? 0) + left * (frame ? frame.width / innerWidth : 1);
+        const y = (frame?.y ?? 0) + top * (frame ? frame.height / innerHeight : 1);
+        return browser.send("Input.dispatchTouchEvent", {
+          type,
+          touchPoints: type === "touchEnd" ? [] : [{ id: 1, x, y }],
+        });
+      };
+      const y = card.top + card.height / 2;
+      await touch("touchStart", card.right - 21, y);
+      for (let dx = 20; dx <= 220; dx += 20) {
+        await touch("touchMove", card.right - 21 - dx, y);
+        await new Promise(requestAnimationFrame);
+      }
+      await expect.element(page.getByText("2 / 12", { exact: true })).toBeVisible();
+      await touch("touchEnd");
+      expect(track.scrollLeft).toBeLessThan(second.offsetLeft);
+      const expectVisibleTick = () => {
+        const tick = page.getByRole("button", { name: /Mark Station 1 season/ }).element();
+        expect(document.activeElement).toBe(tick);
+        const box = tick.getBoundingClientRect();
+        const center = document.elementFromPoint(
+          box.left + box.width / 2,
+          box.top + box.height / 2,
+        );
+        expect(tick.contains(center)).toBe(true);
+      };
+      if (action === "Next") next.click();
+      else {
+        next.focus();
+        await userEvent.keyboard("{Enter}{Tab}");
+        expectVisibleTick();
+      }
+      // The instant jump can fire its own scrollend before the swipe snaps back.
+      await new Promise((resolve) => setTimeout(resolve, 720));
+      if (action === "Next") {
+        expect(track.scrollLeft).toBeCloseTo(third.offsetLeft, 0);
+        await expect.element(page.getByText("3 / 12", { exact: true })).toBeVisible();
+      } else expectVisibleTick();
+    } finally {
+      cleanup();
+      await browser.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+      await browser.send("Emulation.setEmulatedMedia", { features: [] });
+    }
+  },
+);
+
+it.each(["Enter", "Space", "held Space"])(
+  "requires a fresh %s press to mark a show after scrolling its focused tick away",
+  async (input) => {
+    await page.viewport(360, 800);
+    const save = vi.fn(() => Promise.resolve({ undoToken: null, milestone: null }));
+    const cleanup = mount(
+      <Shell path="/" date="2026-01-01">
+        <Home feed={makeFeed(shows, "2026-01-01", null)} save={save} restore={vi.fn()} />
+      </Shell>,
+    );
+    try {
+      await document.fonts.ready;
+      const tick = page.getByRole("button", { name: /Mark Night Shift/ }).element();
+      const track = document.querySelector(".episode-rail");
+      if (!track) throw Error("Missing queue");
+      tick.focus();
+      if (input === "held Space") await userEvent.keyboard("{Space>}");
+      track.scrollTo({ left: track.scrollWidth, behavior: "instant" });
+      await expect.element(page.getByText("2 / 2")).toBeVisible();
+      expect(document.activeElement).toBe(tick);
+      expect(tick.getBoundingClientRect().right).toBeLessThan(track.getBoundingClientRect().left);
+      if (input === "held Space") {
+        await userEvent.keyboard("{/Space}");
+        expect(save).not.toHaveBeenCalled();
+        expect(tick.getBoundingClientRect().right).toBeLessThan(track.getBoundingClientRect().left);
+      }
+      const key = input === "Enter" ? "{Enter}" : "{Space}";
+      await userEvent.keyboard(key);
+      expect(save).not.toHaveBeenCalled();
+      await expect.element(page.getByText("1 / 2")).toBeVisible();
+      expect(document.activeElement).toBe(tick);
+      await userEvent.keyboard(key);
+      expect(save.mock.calls).toEqual([[8]]);
+    } finally {
+      cleanup();
+    }
+  },
+);

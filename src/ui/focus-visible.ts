@@ -38,14 +38,22 @@ export function cancelOnScrollAfterRestore(cancel: () => void) {
 
 // A disappearing control can leave focus on the document even after the
 // reader has moved on. Only listen while a keyboard return is outstanding.
-export function cancelOnInput(cancel: () => void, rail?: Element | null) {
+export function cancelOnInput(
+  cancel: () => void,
+  rail?: Element | null,
+  keepKey?: (event: KeyboardEvent) => boolean,
+) {
   const controller = new AbortController();
   function stop() {
     controller.abort();
   }
   function interrupt(event: Event) {
     // Holding the activating key is still the original press.
-    if (event instanceof KeyboardEvent && event.key === "Enter" && event.repeat) return;
+    if (
+      event instanceof KeyboardEvent &&
+      ((event.key === "Enter" && event.repeat) || keepKey?.(event))
+    )
+      return;
     cancel();
     stop();
   }

@@ -164,3 +164,69 @@ it.each([
     }
   },
 );
+
+it("keeps enlarged Library lettering clear of chapter art and keyboard focus ink", async () => {
+  await page.viewport(360, 800);
+  const size = document.documentElement.style.fontSize;
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    document.documentElement.style.fontSize = "200%";
+    flushSync(() => {
+      root.render(
+        <Shell path="/library" date="2026-12-16" openSettings={() => undefined}>
+          Library
+        </Shell>,
+      );
+    });
+    await document.fonts.ready;
+    const link = page.getByRole("link", { name: "Library", exact: true }).element();
+    const label = link.querySelector("span");
+    const title = host.querySelector("h1");
+    if (!label || !title) throw Error("Missing Library text");
+    page.getByRole("link", { name: "Up Next", exact: true }).element().focus();
+    await userEvent.tab();
+    expect(link.matches(":focus-visible")).toBe(true);
+    await Promise.all(host.getAnimations({ subtree: true }).map((motion) => motion.finished));
+
+    // Find solid glyph pixels independently of the artwork, including the tail below the line box.
+    async function paint(ink: string) {
+      for (const text of [label, title]) text?.style.setProperty("-webkit-text-fill-color", ink);
+      const image = new Image();
+      image.src = "data:image/png;base64," + (await page.screenshot({ save: false }));
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) throw Error("Missing test canvas");
+      ctx.drawImage(image, 0, 0);
+      return ctx.getImageData(0, 0, image.width, image.height).data;
+    }
+    const original = await paint("");
+    const dark = await paint("black");
+    const light = await paint("white");
+    const backing = await paint("transparent");
+    const luminance = (pixels: Uint8ClampedArray, i: number) => {
+      const [r = 0, g = 0, b = 0] = Array.from(pixels.subarray(i, i + 3), (channel) => {
+        const v = channel / 255;
+        return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const ratios: number[] = [];
+    for (let i = 0; i < light.length; i += 4) {
+      if ((light[i] ?? 0) - (dark[i] ?? 0) < 249) continue;
+      const a = luminance(original, i);
+      const b = luminance(backing, i);
+      ratios.push((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05));
+    }
+    expect(ratios.length).toBeGreaterThan(0);
+    expect(Math.min(...ratios)).toBeGreaterThanOrEqual(3);
+  } finally {
+    root.unmount();
+    host.remove();
+    document.documentElement.style.fontSize = size;
+  }
+});

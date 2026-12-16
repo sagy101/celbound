@@ -235,6 +235,12 @@
   width: fit-content;
   padding-right: var(--space-2);
 }
+@container issue-shell (width < 16rem) {
+  /* The tail of Library’s y reaches the illustration below the title. */
+  .chapter-print[data-stock="pink"] + div h1 {
+    text-shadow: 0 1px var(--ink);
+  }
+}
 .chapter-print ~ .search-link {
   flex-shrink: 0;
   background: var(--ink);

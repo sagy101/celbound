@@ -3,15 +3,17 @@ import { expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { Shell } from "../../ui/shell";
 import { episode, mount, series } from "../show/components/catalog-fixture";
+import type { LibraryShow } from "../show/types";
 import { makeFeed } from "./feed";
 import { WatchFeedback } from "../show/components/watch-feedback";
 import { Home } from "./Home";
 import "../../ui/tokens.css";
 
-function edition(month = "12", episodes = [episode(1), episode(2)]) {
+function edition(month = "12", episodes = [episode(1), episode(2)], neighbors: LibraryShow[] = []) {
   return makeFeed(
     [
       series("Summer Train", { episodes }),
+      ...neighbors,
       ...["Skyline", "Night Reel", "First Light", "After Hours"].map((name, index) =>
         series(name, {
           tmdbId: 10 + index,
@@ -139,6 +141,41 @@ it("keeps the full New list when there is no competing week and removes a pendin
   }
 });
 
+it("returns the date below its still while the only new arrival is being marked", async () => {
+  await page.viewport(360, 800);
+  const feed = edition(
+    "09",
+    [episode(1), episode(2)],
+    [series("Maple Express", { tmdbId: 8, episodes: [episode(8)] })],
+  );
+  const current = feed.queue[0]?.current;
+  const airing = feed.upcoming[0];
+  if (!current || !airing) throw Error("Missing episodes");
+  feed.arrivals = [current];
+  airing.stillUrl =
+    'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="160" height="90"/>';
+  const cleanup = mount(
+    <Shell path="/" date="2026-09-14">
+      <Home feed={feed} save={() => new Promise(() => undefined)} restore={vi.fn()} />
+    </Shell>,
+  );
+  try {
+    await document.fonts.ready;
+    const date = page.getByText("Tue 15 Sept").element();
+    const still = page.getByAltText("").element();
+    expect(date.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      still.getBoundingClientRect().top,
+    );
+    await tick.click();
+    await expect.element(heading).not.toBeInTheDocument();
+    expect(date.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      still.getBoundingClientRect().bottom,
+    );
+  } finally {
+    cleanup();
+  }
+});
+
 it.each([320, 1100])(
   "keeps episode numbers apart from dates at double text size and %i px",
   async (width) => {
@@ -157,7 +194,7 @@ it.each([320, 1100])(
     );
     try {
       await document.fonts.ready;
-      const number = page.getByLabelText("Episode 1234").element().getBoundingClientRect();
+      const number = page.getByText("EP1234", { exact: true }).element().getBoundingClientRect();
       const date = page.getByText("Tue 15 Dec").element().getBoundingClientRect();
       expect(
         number.right <= date.left ||
@@ -442,13 +479,17 @@ it("keeps both edges of a panoramic still visible in the weekly print", async ()
   }
 });
 
-function AdvancingIssue() {
+function AdvancingIssue({ neighbors }: { neighbors?: LibraryShow[] }) {
   const [watched, setWatched] = useState(false);
   return (
     <Shell path="/" date="2026-12-14" openSettings={vi.fn()}>
       <WatchFeedback>
         <Home
-          feed={edition("12", [episode(1, { watched }), episode(2, { name: "The Midnight Hour" })])}
+          feed={edition(
+            "12",
+            [episode(1, { watched }), episode(2, { name: "The Midnight Hour" })],
+            neighbors,
+          )}
           save={() => {
             setWatched(true);
             return Promise.resolve({ undoToken: "saved", milestone: null });
@@ -462,6 +503,42 @@ function AdvancingIssue() {
     </Shell>
   );
 }
+
+it("shows the first weekly date beside a tall queue and rolls the episode title on Watch", async () => {
+  await page.viewport(360, 800);
+  const neighbors = [
+    series("Maple Express", {
+      tmdbId: 8,
+      episodes: [episode(8, { name: "When the Last Train Crosses the Northern Hills" })],
+    }),
+    series("The Night Port", { tmdbId: 9, episodes: [episode(9)] }),
+  ];
+  const cleanup = mount(<AdvancingIssue neighbors={neighbors} />);
+  try {
+    await document.fonts.ready;
+    const dock = page.getByRole("complementary").element().getBoundingClientRect().top;
+    for (const label of [
+      page.getByText("Tue 15 Dec"),
+      page.getByRole("link", { name: "Return to Umi" }),
+    ]) {
+      expect.soft(label.element().getBoundingClientRect().bottom).toBeLessThan(dock);
+    }
+
+    await tick.click();
+    await expect.element(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+    const title = page.getByText("The Midnight Hour").element();
+    const rolls = document.getAnimations().filter((animation) => animation.id === "watch-roll");
+    for (const roll of rolls) {
+      roll.pause();
+      roll.currentTime = 0;
+    }
+    const start = title.getBoundingClientRect().top;
+    for (const roll of rolls) roll.finish();
+    expect(title.getBoundingClientRect().top).toBeLessThan(start);
+  } finally {
+    cleanup();
+  }
+});
 
 it.each([
   [500, 310, 100],

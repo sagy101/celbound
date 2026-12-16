@@ -24,7 +24,7 @@ it.each([320, 390, 1440])(
     try {
       const watch = page.getByRole("button", { name: /Mark .* episode 152 watched/ });
       const link = page.getByRole("link", { name: "The Last Train" });
-      const number = page.getByLabelText("Episode 152").element();
+      const number = page.getByText("EP152", { exact: true }).element();
       await document.fonts.ready;
       await page.getByRole("heading", { name: "Continue watching" }).hover();
       const ink = getComputedStyle(number).color;
@@ -98,7 +98,7 @@ it("clears a touch impression on release or a rail swipe without activating Watc
   );
   try {
     const link = page.getByRole("link", { name: "Signal Lost" }).element();
-    const number = page.getByLabelText("Episode 2").element();
+    const number = page.getByText("EP02", { exact: true }).element();
     const ink = getComputedStyle(number).color;
     const frame = page.getByRole("button", { name: /Mark Signal Lost/ }).element().parentElement;
     if (!frame) throw Error("Missing episode artwork");
