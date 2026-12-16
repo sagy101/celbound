@@ -6,7 +6,8 @@ export function viewportZoomed() {
 }
 
 // The browser chooses touch-action at contact, before a drag handler can intervene.
-export function trackViewportZoom(shell: HTMLElement) {
+export function trackViewportZoom(shell: HTMLElement | null) {
+  if (!shell) return;
   const viewport = window.visualViewport;
   const sync = () => {
     shell.toggleAttribute("data-unzoomed", !viewportZoomed());
