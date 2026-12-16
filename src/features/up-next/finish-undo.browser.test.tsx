@@ -12,6 +12,9 @@ it.each([
   [568, 320, 1, false],
   [640, 320, 2, true],
   [640, 360, 2, false],
+  [568, 481, 2, false],
+  [568, 481, 1, false],
+  [800, 600, 2, false],
   [320, 568, 1, false],
   [320, 568, 2, false],
   [320, 568, 2, true],
@@ -186,8 +189,19 @@ it("keeps Watch tappable when a very long next title cannot fit above Undo", asy
   }
 });
 
-it("keeps Browse Library above Undo when focus advances on the first frame of a delayed save", async () => {
-  await page.viewport(320, 568);
+it.each([
+  [320, 568],
+  [480, 320],
+  [512, 320],
+  [640, 320],
+  [568, 481],
+] as const)(
+  "keeps Browse Library above Undo on the first frame of a delayed save at %i × %i",
+  checkLibraryFocus,
+);
+
+async function checkLibraryFocus(width: number, height: number) {
+  await page.viewport(width, height);
   const original = document.documentElement.style.fontSize;
   document.documentElement.style.fontSize = "200%";
   let confirm!: () => void;
@@ -227,12 +241,15 @@ it("keeps Browse Library above Undo when focus advances on the first frame of a 
     library.focus();
     const receipt = page.getByRole("button", { name: "Undo" }).element().closest(".undo-toast");
     if (!receipt) throw Error("Missing receipt");
-    expect(library.getBoundingClientRect().bottom).toBeLessThan(
-      receipt.getBoundingClientRect().top,
-    );
+    expect(document.activeElement).toBe(library);
+    const bounds = library.getBoundingClientRect();
+    const style = getComputedStyle(library);
+    const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    expect(bounds.top - ring).toBeGreaterThanOrEqual(0);
+    expect(bounds.bottom + ring).toBeLessThan(receipt.getBoundingClientRect().top);
   } finally {
     events.abort();
     document.documentElement.style.fontSize = original;
     cleanup();
   }
-});
+}

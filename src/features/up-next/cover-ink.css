@@ -16,6 +16,31 @@
     ) {
     padding-block-end: 40svh;
   }
+  /* Tab can reach Browse Library before the saving line is remeasured
+     as a wrapped confirmation. Leave room for the full receipt on that step. */
+  .weekly-cover:has(+ .undo-toast) .issue-empty a {
+    scroll-margin-block-end: calc(
+      108px + var(--watch-stack-limit, 40svh) + env(safe-area-inset-bottom)
+    );
+  }
+  @media (orientation: landscape) and (height > 480px) {
+    /* At enlarged text sizes the wrapped heading can land under Undo.
+       Use the narrow portrait layout, including after the receipt expires. */
+    @container issue-shell (width < 20rem) {
+      .weekly-cover .issue-empty:only-child::before {
+        order: 2;
+      }
+      .weekly-cover .issue-empty:only-child h2 {
+        font-size: 1.25rem;
+      }
+    }
+    /* Leave room to scroll the last link above Undo. Anchoring to the
+       empty panel shifts the page on restore and cancels keyboard return. */
+    .weekly-cover:has(.issue-empty:only-child):has(a:focus-visible, + .undo-toast) {
+      overflow-anchor: none;
+      padding-block-end: var(--watch-stack-limit, 40svh);
+    }
+  }
 }
 
 /* Keep the next Tab stop with the completion heading. On narrow measures
@@ -29,13 +54,6 @@
   .weekly-cover .tick {
     scroll-margin-block-end: calc(
       108px + var(--watch-stack-height, 0px) + env(safe-area-inset-bottom)
-    );
-  }
-  /* Tab can reach Browse Library before the saving line is remeasured
-     as a wrapped confirmation. Leave room for the full receipt on that step. */
-  .weekly-cover:has(+ .undo-toast) .issue-empty a {
-    scroll-margin-block-end: calc(
-      108px + var(--watch-stack-limit, 40svh) + env(safe-area-inset-bottom)
     );
   }
   @container issue-shell (width < 16rem) {
