@@ -3,8 +3,10 @@ import { test, expect, type Page, type Route } from "@playwright/test";
 import Database from "better-sqlite3";
 import { countryRows, detectCountry } from "./device-country";
 import { join, basename } from "node:path";
-import { enableCatalogFixture } from "./library-fixture";
+import { drainPageRoutes, enableCatalogFixture } from "./library-fixture";
 import { markThroughSecondEpisode } from "./mark-through";
+
+test.afterEach(drainPageRoutes);
 
 test("manual watch and undo persist through reload and navigation", async ({ page }) => {
   const dir = process.env.DATA_DIR;
@@ -384,8 +386,7 @@ async function blockChanges(page: Page, count: number) {
 }
 
 test.describe("Changes in flight", () => {
-  test.afterEach(async ({ page }) => {
-    await page.unrouteAll({ behavior: "wait" });
+  test.afterEach(() => {
     const db = testDatabase();
     try {
       db.pragma("foreign_keys = ON");

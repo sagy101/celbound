@@ -121,8 +121,8 @@ export function Home({ feed, save, restore }: Props) {
         ...(change.kind === "restore"
           ? { undo: true, message: "Couldn’t restore " + change.show + "." }
           : { message: "Couldn’t save " + change.show + ".", onKeyboardReturn }),
-        retry: () => {
-          void apply(change);
+        retry: (keyboard) => {
+          void apply(change.kind === "restore" ? { ...change, keyboard } : change);
         },
       });
     }

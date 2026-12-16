@@ -17,6 +17,11 @@ import { canAnimate } from "../../../ui/effects/motion-policy";
 import { Icon } from "../../../ui/primitives/icon";
 import { Button, CloseButton, ReloadButton } from "../../../ui/primitives/button";
 
+export interface UndoFocus {
+  id: string;
+  restored: boolean;
+}
+
 type Pending = { kind: "episode"; episodeId: number; watched: boolean } | { kind: "other" };
 type Result = { onKeyboardReturn?: () => void } & (
   | {
@@ -209,7 +214,7 @@ const restoreSummary = "undo-summary";
 function useFeedback(chapter?: string) {
   // A receipt can outlive its source page. Only the currently mounted queue
   // may resolve its keyboard destination, even after navigating away and back.
-  const queueReturn = useRef<((target: string) => void) | null>(null);
+  const queueReturn = useRef<((target: string, undo?: UndoFocus) => void) | null>(null);
   const [notices, setNotices] = useState(new Map<string, Notice>());
   // Keep the stale controls inactive independently of the receipt and Undo retries.
   const [refreshing, setRefreshing] = useState<ReadonlyMap<string, Promise<void> | "failed">>(

@@ -85,7 +85,11 @@ export function PickNote({
   return (
     <p className="discover-why">
       {source && prefix ? (
-        <a ref={returnToTitle} href={"/show/" + String(source.tmdbId)}>
+        <a
+          ref={returnToTitle}
+          data-credit={[card.id, card.tmdbId, source.tmdbId].join("-")}
+          href={"/show/" + String(source.tmdbId)}
+        >
           <span className="pick-source" data-stock={sourceStock} aria-hidden="true">
             <Icon name="library" />
           </span>

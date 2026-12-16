@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { episode, mount, series } from "../show/components/catalog-fixture";
 import { WatchFeedback } from "../show/components/watch-feedback";
 import { deferred } from "../../tests/deferred";
@@ -156,6 +156,88 @@ it("replaces a failed mark refresh even when Undo skips a newer edit", async () 
     reload.resolve(undefined);
     await expect.element(watch, { timeout: 700 }).toBeEnabled();
     await expect.element(retry).not.toBeInTheDocument();
+  } finally {
+    cleanup();
+  }
+});
+
+it.each([
+  "keyboard",
+  "after Back",
+  "pointer",
+  "interrupted",
+  "pointer retry",
+  "keyboard retry",
+  "skipped",
+])("respects focus intent through an Undo refresh with %s", async (mode) => {
+  const reload = deferred<undefined>();
+  const retry = mode === "pointer retry" || mode === "keyboard retry";
+  const pointer = mode === "pointer" || mode === "pointer retry";
+  const skipped = mode === "skipped";
+  const result = { restored: skipped ? 0 : 1, skipped: skipped ? 1 : 0, refresh: reload.promise };
+  const restore = vi.fn<(token: string) => Promise<typeof result>>().mockResolvedValue(result);
+  if (retry) restore.mockRejectedValueOnce(new Error("offline"));
+  let visit!: (home: boolean) => void;
+  function Reader() {
+    const [home, setHome] = useState(true);
+    const [seen, setSeen] = useState(false);
+    visit = setHome;
+    const shows = [series("Moon", { episodes: [episode(2, { watched: seen }), episode(3)] })];
+    return home ? (
+      <Home
+        feed={makeFeed(shows, "2026-01-01", null)}
+        save={() => {
+          setSeen(true);
+          return Promise.resolve({ undoToken: "receipt", milestone: null });
+        }}
+        restore={async (token) => {
+          const outcome = await restore(token);
+          setSeen(false);
+          return outcome;
+        }}
+      />
+    ) : (
+      <button>Library</button>
+    );
+  }
+  const cleanup = mount(
+    <WatchFeedback>
+      <Reader />
+    </WatchFeedback>,
+  );
+  try {
+    const moon = page.getByRole("button", { name: /Mark Moon season 1 episode 2 watched/ });
+    await moon.click();
+    async function activate(name: string, click: boolean) {
+      const button = page.getByRole("button", { name, exact: true });
+      await expect.element(button).toBeEnabled();
+      if (click) await button.click();
+      else {
+        button.element().focus();
+        await userEvent.keyboard("{Enter}");
+      }
+    }
+    if (retry) {
+      await activate("Undo", !pointer);
+      await expect.element(page.getByRole("button", { name: "Retry undo" })).toBeEnabled();
+    }
+    if (mode === "after Back" || retry) {
+      visit(false);
+      await expect.element(page.getByRole("button", { name: "Library" })).toBeVisible();
+      visit(true);
+      await expect
+        .element(page.getByRole("button", { name: /Mark Moon season 1 episode 3/ }))
+        .toBeEnabled();
+    }
+    await activate(retry ? "Retry undo" : "Undo", pointer);
+    await expect.element(moon).toBeDisabled();
+    if (mode === "interrupted") await userEvent.keyboard("{ArrowDown}");
+    reload.resolve(undefined);
+    await expect.element(moon).toBeEnabled();
+    if (pointer || skipped || mode === "interrupted")
+      expect(document.activeElement).not.toBe(moon.element());
+    else await expect.element(moon, { timeout: 500 }).toHaveFocus();
+    expect(restore.mock.calls).toEqual(retry ? [["receipt"], ["receipt"]] : [["receipt"]]);
   } finally {
     cleanup();
   }

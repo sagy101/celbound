@@ -1,11 +1,9 @@
-import { enableCatalogFixture } from "./library-fixture";
+import { drainPageRoutes, enableCatalogFixture } from "./library-fixture";
 import { test, expect, type Page } from "@playwright/test";
 import { countryRows, detectCountry } from "./device-country";
 import { deferred } from "../../src/tests/deferred";
 
-test.afterEach(async ({ page }) => {
-  await page.unrouteAll({ behavior: "wait" });
-});
+test.afterEach(drainPageRoutes);
 
 async function unlock(page: Page) {
   const pass = process.env.E2E_OWNER_PASSPHRASE;

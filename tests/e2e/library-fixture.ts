@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
 import Database from "better-sqlite3";
 import { basename, join } from "node:path";
 
@@ -76,4 +76,10 @@ export async function enableCatalogFixture(page: Page) {
     const body = (await response.text()).replace('"tmdb-missing"', '"tmdb-configured"');
     await route.fulfill({ response, body });
   });
+}
+
+// A settings reload can leave a catalog response in flight on a second tab.
+// Let each page finish reading its own responses before context teardown.
+export async function drainPageRoutes({ context }: { context: BrowserContext }) {
+  await Promise.all(context.pages().map((page) => page.unrouteAll({ behavior: "wait" })));
 }
