@@ -1,3 +1,4 @@
+import { cancelOnInput } from "../../ui/focus-visible";
 import { previousServer } from "../show/previous-server";
 import { holdSlot, revealShelfFocus, type FollowTab } from "./shelf-focus";
 import { markSpine } from "./shelf-motion";
@@ -40,17 +41,15 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
     if (!slot) return;
     tab.current = null;
     followTab.current = undefined;
-    const action = pending(slot.target);
-    if (action) {
-      // A reader can leave Undo for another control and blur it before the response.
-      function cancelReturn() {
+    if (pending(slot.target)) {
+      // A click on a receipt may leave focus on the body while the save is pending.
+      const stop = cancelOnInput(() => {
         if (focus.current === slot) focus.current = null;
-      }
-      if (action.kind === "other") document.addEventListener("focusin", cancelReturn);
+      });
       slot.clamp();
       window.addEventListener("scroll", slot.clamp);
       return () => {
-        document.removeEventListener("focusin", cancelReturn);
+        stop();
         window.removeEventListener("scroll", slot.clamp);
       };
     } else {
