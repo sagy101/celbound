@@ -181,6 +181,55 @@ test("G then Z reaches Undo from mid-shelf without changing progress or losing t
   await expect(page.getByRole("dialog")).toContainText("G Z");
 });
 
+test("Escape from Undo returns to a tall spine's readable Watch action", async ({ page }) => {
+  await page.setViewportSize({ width: 800, height: 360 });
+  await openSpines(page, "uneven");
+  const volumes = page.locator("[data-volume]");
+  await page
+    .locator('[data-volume="75119"]')
+    .getByRole("button", { name: /^Watch / })
+    .press("Enter");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await expect(undo).toBeVisible();
+  const book = page.locator('[data-volume="75118"]');
+  await book.getByRole("link").press("Tab");
+  const watch = book.getByRole("button", { name: /^Watch / });
+  await expect(watch).toBeFocused();
+  for (const beside of [false, true]) {
+    await focusUndo(page);
+    await expect(undo).toBeFocused();
+    const place = await watch.evaluate((button, move) => {
+      const range = document.createRange();
+      range.selectNodeContents(button);
+      const stack = document.querySelector(".undo-toast")?.getBoundingClientRect();
+      if (!stack) throw Error("Missing receipt");
+      // The episode can sit below the receipt's top while remaining clear to its right.
+      if (move)
+        window.scrollBy({
+          top: range.getBoundingClientRect().bottom - stack.top - 7,
+          behavior: "instant",
+        });
+      const text = range.getBoundingClientRect();
+      const box = button.getBoundingClientRect();
+      const hit = (y: number) =>
+        button.contains(document.elementFromPoint(box.left + box.width / 2, y));
+      return {
+        readable: hit(text.top + 1) && hit(text.bottom - 1),
+        clipped: !hit(box.top + 1) || !hit(box.bottom - 1),
+        beside: text.left > stack.right && text.bottom > stack.top,
+        top: window.scrollY,
+      };
+    }, beside);
+    expect(place.readable).toBe(true);
+    expect(beside ? place.beside : place.clipped).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(watch).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(place.top);
+  }
+  await page.keyboard.press("Enter");
+  await expect(volumes.first()).toHaveAttribute("data-volume", "75118");
+});
+
 async function saveThreeSpines(page: Page) {
   await openSpines(page);
   await page.evaluate(() => {

@@ -1,12 +1,5 @@
-// Tall spines stretch a button around its two lines. Reveal the verb and
-// episode together when the entire hit area no longer fits.
-function readingArea(control: HTMLElement) {
-  if (!(control instanceof HTMLButtonElement))
-    return (control.querySelector("h3") ?? control).getBoundingClientRect();
-  const contents = document.createRange();
-  contents.selectNodeContents(control);
-  return contents.getBoundingClientRect();
-}
+import { exposedArea } from "../../ui/focus-visible";
+import { shelfReadingArea } from "../../ui/shelf-reading-area";
 
 // Native Tab scrolling sees the viewport, but the toolbar and tabs can both
 // wrap over the focused row. On keyboard return keep any readable crop.
@@ -27,8 +20,12 @@ export function revealShelfFocus(
   const room = bottom - top;
   if (room <= 0) return;
   const box = control.getBoundingClientRect();
-  const target = reason === "return" || box.height + 12 > room ? readingArea(control) : box;
-  if (reason === "return" && target.top >= top && target.bottom <= bottom) return;
+  const target = reason === "return" || box.height + 12 > room ? shelfReadingArea(control) : box;
+  if (reason === "return") {
+    if (target.top >= top && target.bottom <= bottom) return;
+    // A spine action can be readable beside the receipt even below its top edge.
+    if (control instanceof HTMLButtonElement && exposedArea(control, target)) return;
+  }
   const pad = Math.max(0, Math.min(7, (room - target.height) / 2));
   const y = Math.max(top + pad, Math.min(target.top, bottom - pad - target.height));
   const delta = Math.round(target.top - y);
@@ -127,7 +124,7 @@ export function holdSlot(button: HTMLButtonElement) {
       top = window.scrollY;
       // On a tall book the first button can now be behind the sticky toolbar.
       tabbedSlot ??= Array.from(shelf.querySelectorAll("[data-volume]")).indexOf(slot);
-      box = readingArea(control);
+      box = shelfReadingArea(control);
       center = top + box.top + box.height / 2;
     };
   }

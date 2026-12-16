@@ -1,7 +1,11 @@
 // History restores the document offset. Place focus only on an exposed target
 // so a short screen or the bottom tabs cannot hide the keyboard indicator.
 export function exposed(target: HTMLElement) {
-  const { left, width, top, bottom } = target.getBoundingClientRect();
+  return exposedArea(target, target.getBoundingClientRect());
+}
+
+export function exposedArea(target: HTMLElement, bounds: DOMRect) {
+  const { left, width, top, bottom } = bounds;
   if (top < 0 || bottom > innerHeight) return false;
   return [top + 1, bottom - 1].every((y) =>
     target.contains(document.elementFromPoint(left + width / 2, y)),

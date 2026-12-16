@@ -1,4 +1,5 @@
-import { exposed } from "../../ui/focus-visible";
+import { exposed, exposedArea } from "../../ui/focus-visible";
+import { shelfReadingArea } from "../../ui/shelf-reading-area";
 
 // Go to the printed Undo buttons in reading order. Only the button itself
 // can change history, even if another save finishes while choosing a receipt.
@@ -9,11 +10,14 @@ export function receiptShortcut() {
     if (!active?.matches(".watch-undo")) origin = null;
     if (event.repeat || event.shiftKey || !(active instanceof HTMLElement)) return false;
     if (event.key === "Escape" && origin) {
-      // On a tall Library spine the title can be clear while the toolbar clips the jacket.
+      // A tall spine can leave the title or action readable while its padding is clipped.
       const target = origin.matches("[data-volume] > a")
         ? (origin.querySelector("h3") ?? origin)
         : origin;
-      if (origin.isConnected && exposed(target)) origin.focus({ preventScroll: true });
+      const visible = target.matches("[data-volume] > button")
+        ? exposedArea(target, shelfReadingArea(target))
+        : exposed(target);
+      if (origin.isConnected && visible) origin.focus({ preventScroll: true });
       // A background click, removal or a deliberate scroll can leave no visible return target.
       if (document.activeElement === active) active.blur();
       origin = null;
