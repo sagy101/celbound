@@ -52,7 +52,7 @@ flowchart LR
 
 You can sign in without any provider accounts. **Adding shows requires TMDB and the anime ID map.** With TMDB connected, Celbound checks for updates on startup and hourly. Ongoing shows are due for a refresh after a day. Ended or canceled shows are due after a week.
 
-Dotted lines show optional services. You can use Discover with local ranking, leave Claude off and [back up locally](./docs/recovery.md) without R2. See [Privacy](#privacy) for other connections, including artwork fetched directly by your browser.
+The dotted lines show optional connections. Discover uses AniList for recommendations and airtimes. Celbound ranks picks locally unless you enable paid ranking with Claude. For offsite backups, Litestream copies SQLite changes to a private R2 bucket. You can also [back up locally](./docs/recovery.md). See [Privacy](#privacy) for browser connections.
 
 ## Quick start
 
@@ -179,7 +179,7 @@ With [Discover enabled](#privacy), you can browse seasonal picks. Once TMDB is c
 Your library and watch history live in SQLite on your server. Keep backups private and use a trusted browser. Sessions can last 90 days. To sign out on a shared device, clear this site’s data.
 
 - **Catalogs.** With TMDB connected, Search can send text to TMDB as you type, even when you’re looking for a saved show. TMDB also receives show IDs during metadata updates. The server downloads the anime ID map from GitHub.
-- **Artwork.** Even without a TMDB token, your browser can request posters, backdrops and episode stills for saved shows from `image.tmdb.org`. External image requests can reveal the show or episode.
+- **Artwork.** Even without a TMDB token, your browser can request posters, backdrops and episode stills for saved shows from `image.tmdb.org`. When Discover is enabled, your browser can also load covers and banners directly from image hosts specified by AniList. External image requests can reveal the show or episode.
 - **Discover.** Discover is off by default. Check that AniList permits your use of a tracker before setting `ANILIST_ENABLED=1` for seasonal picks, archive suggestions and new airtime lookups. AniList can receive IDs of shows you’ve watched and their sequels. Calendar still shows regular air dates with Discover off. Optional `MAL_CLIENT_ID` enables MyAnimeList score lookups for matching releases.
 - **Measurement.** The read-only **Settings → Discover privacy** panel shows whether Celbound measures seasonal or archive picks. Both are off by default. When enabled, Celbound records show IDs, view times, positions and follow-up actions such as adding a show. Each time it records a list of picks, it removes view and follow-up records from SQLite for lists published before the last 90 days (UTC). Turning measurement off leaves existing records and backups intact. Votes and dismissals still shape picks.
 - **Location.** With TMDB connected, choose **Settings → Viewing country** and **Save changes** to skip location access. If you choose **Use my location**, Celbound estimates your country on this device and discards the coordinates. It reuses the country code for up to 24 hours. After that, the code and timestamp can remain in browser storage until the next check. TMDB receives the country code for service lists.

@@ -314,6 +314,11 @@
   .show-page {
     --show-dock-height: 104px;
   }
+  /* Keep the single marked receipt within the space used by Undo in progress.
+     At the page end, shrinking that space moves the controls under the reader. */
+  .show-page ~ .undo-toast > :only-child:has(.watch-undo) [role="status"]:has(> svg) {
+    font: 700 var(--caption) / 1.15 var(--ui);
+  }
 }
 /* A wrapped Undo receipt sits above the chapter tabs. Keep focused commands clear. */
 .show-hero :is(button, summary):not(dialog *):focus-visible,

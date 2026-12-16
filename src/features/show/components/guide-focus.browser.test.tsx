@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { deferred } from "../../../tests/deferred";
 import { Shell } from "../../../ui/shell";
 import { episode, mount, series } from "./catalog-fixture";
 import { ShowPage } from "./ShowPage";
@@ -160,6 +161,58 @@ it("retains guide focus when advancing the cover changes the scroll offset", asy
   }
 });
 
+it.each([320, 360])(
+  "holds the last Show controls through a pending pointer Undo at %i",
+  async (width) => {
+    await page.viewport(width, width === 320 ? 568 : 800);
+    const style = document.documentElement.style;
+    const original = style.fontSize;
+    style.fontSize = "200%";
+    const held = deferred<void>();
+    const cleanup = mount(
+      <Shell path="/show/7" date="2026-12-14">
+        <WatchFeedback>
+          <ShowPage
+            show={show}
+            onChange={async (action) => {
+              if (action.kind !== "restore") return { undoToken: "range" };
+              await held.promise;
+              return { undo: { restored: 3, skipped: 0 } };
+            }}
+          />
+        </WatchFeedback>
+      </Shell>,
+    );
+    try {
+      await document.fonts.ready;
+      await page.getByRole("button", { name: "Mark through… · Season 1" }).click();
+      await userEvent.keyboard("{End}{Tab}{Tab}{Enter}");
+      const undo = page.getByRole("button", { name: "Undo", exact: true });
+      await expect.element(undo).toBeEnabled();
+      const stack = undo.element().closest<HTMLElement>(".undo-toast");
+      const settings = document.querySelector(".show-settings");
+      if (!stack || !settings) throw Error("Missing Show controls");
+      const padding = () => parseFloat(getComputedStyle(settings).paddingBottom);
+      await expect.poll(padding).toBe(stack.offsetHeight);
+      window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
+      const top = settings.getBoundingClientRect().top;
+      await undo.click();
+      await expect.element(page.getByText("Undoing watch change…")).toBeVisible();
+      await expect.poll(padding).toBe(stack.offsetHeight);
+      expect.soft(Math.abs(settings.getBoundingClientRect().top - top)).toBeLessThanOrEqual(2);
+      held.resolve();
+      await expect.element(page.getByText("Watch history restored")).toBeVisible();
+      await expect.poll(padding).toBe(stack.offsetHeight);
+      expect(Math.abs(settings.getBoundingClientRect().top - top)).toBeLessThanOrEqual(2);
+      await page.getByRole("button", { name: "Dismiss" }).click();
+      await expect.poll(padding).toBe(0);
+    } finally {
+      cleanup();
+      style.fontSize = original;
+    }
+  },
+);
+
 it.each([
   ["keyboard", []],
   ["scroll", []],
@@ -275,6 +328,10 @@ it("keeps an offscreen episode unfocused after pointer Undo and keyboard Retry u
   const style = document.documentElement.style;
   const original = style.fontSize;
   style.fontSize = "200%";
+  const failures = [
+    "Could not restore.",
+    "Could not restore the watched episodes for this season. Please check your connection and try again.",
+  ];
   let restores = 0;
   const cleanup = mount(
     <Shell path="/show/7" date="2026-12-14">
@@ -283,7 +340,8 @@ it("keeps an offscreen episode unfocused after pointer Undo and keyboard Retry u
           show={show}
           onChange={(action) => {
             if (action.kind !== "restore") return Promise.resolve({ undoToken: "episode" });
-            if (++restores === 1) return Promise.reject(new Error("Could not restore."));
+            const failure = failures[restores++];
+            if (failure) return Promise.reject(new Error(failure));
             return Promise.resolve({ undo: { restored: 1, skipped: 0 } });
           }}
         />
@@ -301,8 +359,26 @@ it("keeps an offscreen episode unfocused after pointer Undo and keyboard Retry u
     expect(tick.getBoundingClientRect().bottom).toBeLessThan(0);
     const place = window.scrollY;
     await undo.click();
-    await expect.element(page.getByRole("button", { name: "Retry undo" })).toHaveFocus();
-    await userEvent.keyboard("{Enter}");
+    const retry = page.getByRole("button", { name: "Retry undo" });
+    const alert = page.getByRole("alert");
+    for (const failure of failures) {
+      await expect.element(alert).toHaveTextContent(failure);
+      await expect.element(retry).toHaveFocus();
+      const message = alert.element().getBoundingClientRect();
+      const stack = alert.element().closest(".undo-toast");
+      if (!stack) throw Error("Missing watch receipt");
+      expect(stack.scrollWidth).toBe(stack.clientWidth);
+      const bounds = stack.getBoundingClientRect();
+      expect(message.width).toBeGreaterThan(bounds.width / 2);
+      for (const control of [retry, page.getByRole("button", { name: "Dismiss" })]) {
+        const box = control.element().getBoundingClientRect();
+        expect(box.left).toBeGreaterThanOrEqual(bounds.left);
+        expect(box.right).toBeLessThanOrEqual(bounds.right);
+        expect(box.top).toBeGreaterThanOrEqual(message.bottom);
+        expect(box.bottom).toBeLessThanOrEqual(bounds.bottom);
+      }
+      await userEvent.keyboard("{Enter}");
+    }
     await expect.element(page.getByText(/Watch history restored/)).toBeVisible();
     expect(tick).not.toHaveFocus();
     expect(window.scrollY).toBe(place);
