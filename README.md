@@ -22,13 +22,13 @@ An off-site copy in a private Cloudflare R2 bucket is optional for both Compose 
 
 [![Up Next offers checkmarks for Rooftop Post episode 7, The Wind Letter, and Beacon Blue episode 3, A Second Light. Three episodes air in the next seven days.](./docs/media/queue.png)](./docs/media/queue.png)
 
-**When does the next one air?** Episode 8 lands on Thursday. Pick a date in **Calendar** to see what else is airing. Switch from **Week** to **Month** to plan ahead, or choose **Today** to return.
+**When does the next one air?** Episode 8 lands on Thursday. In **Calendar**, open **Week** and choose a date with an episode count to see what’s airing. Days without episodes show a dash and Tab skips them. Switch to **Month** to plan ahead or choose **Today** to return.
 
 [![Calendar for December 14–20 highlights Wednesday. Kite Club episode 5 airs Wednesday, Rooftop Post episode 8 Thursday and Beacon Blue episode 4 Saturday.](./docs/media/weekly.png)](./docs/media/weekly.png)
 
 ## How it works
 
-Your computer and Android browser open the same web app. Each device needs a connection to your server. One Celbound instance writes to a SQLite database on a persistent volume. Replace the container and your watch history stays on the volume.
+You can open the same library in a desktop browser, an Android browser or the web app installed on Android. Each needs a connection to your Celbound server. One Celbound instance writes to a SQLite database on a persistent volume. Replace the container and your watch history stays on the volume.
 
 ```mermaid
 flowchart LR
@@ -167,10 +167,13 @@ If the catalog is unavailable, check your connection and the settings for [Compo
 
 ## From your first pick to the next episode
 
-1. **Find a show.** In **Search**, type at least two characters. Choose a series with two or more aired regular episodes and check its year.
-2. **Add it.** In the preview, choose **Add to library**, select **Nothing watched** and confirm **Add to library** to save it in **Plan to watch**. Already started? Select **Through an episode**, choose your last watched episode, confirm and skip to **Up Next**.
-3. **Mark your first watch.** After watching episode one on your usual service, go to **Library → All anime → Spines**. Choose **Watch S01E01** beside the title or **Mark watched** on the show page. Both record progress without playing video. Use **Undo** to correct a mistake.
-4. **Check Up Next.** You should see the next aired episode. Check it off after watching. Specials stay in the show’s episode guide.
+1. **Find a show.** In **Search**, type at least two characters. Check the year and choose a series with at least two aired regular episodes. If you’ve already started a series, choose one with an aired episode left to watch.
+2. **Add it.** In the preview, choose **Add to library**. Under **Watched up to**, choose your starting point, then confirm **Add to library**.
+   - **Starting fresh?** Choose **Nothing watched** to save the show in **Plan to watch**.
+   - **Watched without gaps?** Choose **Through an episode** and select the **Season** and **Episode**. This marks every regular episode through that point, including earlier seasons. You can’t undo those initial marks as a group. Skip to step 4.
+   - **Skipped episodes?** Choose **Nothing watched**. After adding the show, open its **Episode guide** and mark only the episodes you’ve seen. Skip to step 4.
+3. **Mark your first watch.** After watching episode one on your usual service, open **Library**. Set **Show status** to **All anime**. In **Library layout**, choose **Spines** (the icon with two stacked rows beside the grid). Select **Watch S01E01** beside the title or **Mark watched** on the show page. Both record progress without playing video. Use **Undo** to reverse that single mark.
+4. **Check Up Next.** For a series marked **Watching**, the queue shows the next unwatched regular episode that has aired. Check it off after watching. If you’re caught up, there’s no episode ready for that show. Specials stay in the show’s episode guide.
 
 With [Discover enabled](#privacy), you can browse seasonal picks. Once TMDB is connected, open a cover and choose **Plan series** to save it.
 
@@ -208,7 +211,7 @@ Each report should show `"apiCalls": 0` and `"costUsd": 0`. You can run these ex
 
 **Compose only.** Keep one writer per library and preserve the SQLite volume. Before upgrading, [prepare your shell](#prepare-your-shell), stop the Compose service and save a backup outside the project. Keep its checksum, credentials and matching image separately.
 
-[Practice recovery](./docs/recovery.md) on an empty volume with providers and replication off. For an isolated restore, block external traffic from both the browser and server while keeping the local app reachable. Check a known watch mark after restoring.
+[Practice recovery](./docs/recovery.md) on an empty volume with providers and replication off. For an isolated restore, block external traffic from both the browser and server while keeping the local app reachable. Compare the restored library with your notes from backup, including any known watch mark. If you started with an empty library, repeat the drill after recording progress.
 
 Lost your passphrase? If the library is intact, use **Generate credentials only** in the [Compose guide](./docs/compose.md). Restoring an older backup could lose recent progress.
 

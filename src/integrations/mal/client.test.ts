@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { ratingFor } from "./client";
+import { matchRating, ratingFor } from "./client";
 
 const request = vi.fn<typeof fetch>();
 const release = {
@@ -13,7 +13,7 @@ const record = {
   id: 50,
   title: "Ame Part 2",
   start_date: "2026-10-02",
-  media_type: "tv",
+  media_type: release.mediaType,
   mean: 8.03,
   num_scoring_users: 1,
   num_list_users: 94000,
@@ -63,6 +63,32 @@ it.each([
   expect(await rating(wrong)).toBeNull();
   expect(await rating(right)).toMatchObject({ id: release.id });
 });
+
+it.each(["・", "･", "·", "•", "/", ",", "、"])(
+  "checks both sides of a shared alias with tight %s part labels",
+  (separator) => {
+    function match(originalTitle: string, title: string) {
+      return matchRating(
+        { ...release, title: "Rainfall", originalTitle },
+        { ...record, title, alternative_titles: { en: "Rainfall" } },
+      );
+    }
+    const edition = "Cloud Season 2 Part 2";
+    for (const [full, short] of [
+      [edition, `Cloud S1${separator}Pt. I`],
+      [edition, `Cloud S1${separator}Pt. II`],
+      [edition, `Cloud S2${separator}Pt. 1`],
+      [edition, `Cloud Season 2${separator}Pt I`],
+      [edition + " (1996)", `Cloud S2${separator}Pt. II (2026)`],
+    ] as const) {
+      expect(match(full, short)).toBe("mismatch");
+      expect(match(short, full)).toBe("mismatch");
+    }
+    const same = `Cloud S2${separator}Pt. II`;
+    expect(match(edition, same)).toMatchObject({ id: release.id });
+    expect(match(same, edition)).toMatchObject({ id: release.id });
+  },
+);
 
 it("makes no call without an approved client", async () => {
   vi.stubEnv("MAL_CLIENT_ID", " ");
@@ -218,6 +244,10 @@ it.each([
   ["Ame 2nd Season Part 2", "Ame 2nd Season 1st‐Part", ""],
   ["Ame Cour 2", "Ame Cour (1)", ""],
   ["Ame Cour 2", "Ame Cour (I)", ""],
+  ["Mori Season 1", "Mori S2/Pt. I/Cour (I)", ""],
+  ["Mori S2/Pt. I/Cour (I)", "Mori Season 1", ""],
+  ["Mori Season 1", "Mori S2/Pt. I/Cour (I) (2026)", ""],
+  ["Mori (1996)", "Mori S2/Pt. I/Cour (I) (2026)", ""],
   ["Ame Season 1 Cour 2", "Ame Season 1 Cour #1", ""],
   ["Ame Cour 2", "Ame Cour ＃ １", ""],
   ["Ame Cour 2", "Ame Cour No. 1", ""],
@@ -347,6 +377,10 @@ it.each([
   ["Ame Season 2 Part 1", "Ame 2nd-Season 1st‐Part", "雨 シーズン２前半"],
   ["Ame Cour 2", "Ame Cour (2)", "雨 第２クール放送版"],
   ["Ame Cour 2", "Ame Cour (II)", "雨 第二クール目"],
+  ["Mori Season 2 Part 1 Cour 1", "Mori S2/Pt. I/Cour (I)", ""],
+  ["Mori (2026) Season 2 Part 1 Cour 1", "Mori S2/Pt. I/Cour (I) (2026)", ""],
+  ["Mori Season 1 Part 2 Cour 2", "Mori S2/Pt. I/Cour (I) Remember", ""],
+  ["Mori Season 1 Part 2 Cour 2", "Mori S2/Pt. I/Cour (IIX)", ""],
   ["Ame Season 1 Cour 2", "Ame Season 1 Cour #2", "雨 ２クール目"],
   ["Ame Cour 2", "Ame Cour ＃ ２", "雨 二クール目"],
   ["Ame Cour 2", "Ame Cour No. 2", "雨 第２クール目"],
@@ -361,6 +395,7 @@ it.each([
   ["Ame Part 1", "Ame First Part (II)", ""],
   ["Ame Cour 1", "Ame First Cour No. 2", ""],
   ["Ame Cour 1", "Ame First Cour (2)", ""],
+  ["Mori Cour 2", "Mori First Cour: II", ""],
   ["Ame Part 2", "Ame Part（２）", "雨 第二部後半"],
   ["Ame Part 2", "The Last Part (2026)", "雨 第一部隊"],
   ["Ame (2026): 7 Days", "Ame (1996): 7 Nights", ""],
@@ -400,6 +435,12 @@ it.each([
   ["Ame Season 2", "Ame S1 [12 episodes later]", ""],
   ["Ame Season 2", "Model S2026", ""],
   ["Ame Season 2", "Agent S1 [Part I Remember]", ""],
+  ["Ame Season 2 Part 2", "Agent S1・Pt. I Remember", ""],
+  ["Ame Season 2 Part 2", "Model S1･Pt. 1-101", ""],
+  ["Ame Part 2", "Model/PTX", ""],
+  ["Ame Part 2", "Model・PTI", ""],
+  ["Ame Part 2", "Model/PT1", ""],
+  ["Ame Season 2 Part 2", "Model S1/PTX", ""],
   ["Ame Season 2", "Model S1 / Parts 101", ""],
   ["Ame Season 2", "Train S1 (Departure)", ""],
   ["Ame Season 2", "S1", ""],

@@ -166,15 +166,17 @@ it.each([
     expect(readable().some((heading) => last.contains(heading))).toBe(true);
     const bottom = window.scrollY;
     const { move, cancel } = await startTouch(browser, 100);
-    for (let at = 150; at <= 650; at += 50) await move(at);
+    // A 550px drag can scroll only 485px or overshoot to 560px. Leave
+    // room on both legs and keep the final touch at 650 for the dock.
+    for (let at = 150; at <= 700; at += 50) await move(at);
     await expect.poll(() => bottom - window.scrollY, { timeout: 900 }).toBeGreaterThan(500);
     await new Promise(requestAnimationFrame);
     const crossDock =
       action === "reverse past the dock" || action === "overshoot the return by 34px";
     if (action === "reverse twice" || crossDock) {
-      for (let at = 600; at >= 100; at -= 50) await move(at);
+      for (let at = 650; at >= 50; at -= 50) await move(at);
       await expect.poll(() => window.scrollY).toBe(bottom);
-      for (let at = 150; at <= 650; at += 50) await move(at);
+      for (let at = 100; at <= 650; at += 50) await move(at);
       // The compositor can still apply a final move after the drag crosses
       // 500px. Wait for a stable offset with contact down before aligning 091.
       let previous: number | undefined;

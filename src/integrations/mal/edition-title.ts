@@ -71,6 +71,8 @@ function expandLabels(labels: string) {
       // A separator before another numbered label can hide a season or part
       // abbreviation. Preserve prose such as "Agent S1 [Part I Remember]".
       .replace(/ ?(?:[,、/•·・] ?\p{Ps}?|\p{Ps}) ?(?=(?:part|cour) ?\d+\b)/gu, " ")
+      // Split S1・Pt. I before reading either label, but leave model codes like S1/PTX intact.
+      .replace(/(?<=\S (?:s|season ?)\d{1,2}) ?[,、/•·・](?=pt[. ])/gu, " ")
       // A tight hyphen may belong to a model or episode code such as S1-E2.
       .replace(
         /(?<=\S )(?:s(\d{1,2})|pt\.? ?(\d{1,2}|[ivx]+))(?=$| ?:| \p{Pd}|\p{Pd} | \((?:19|20)\d{2}\)|[ \p{Pd}](?:part|cour) ?(?:\d|[ivx]+\b))/gu,
@@ -90,6 +92,8 @@ function expandLabels(labels: string) {
       // Resolve "Second Season #1" as season two before reading standalone suffixes.
       // Keep four-digit years intact. Let the Roman suffix check validate numerals.
       .replace(/\b(season|part|cour) ?(?:#|no\.) ?(\d{1,3})\b/g, "$1 $2")
+      // Resolve a final Cour (I) in this pass so Pt. I and S2 each get their own pass.
+      .replace(/\b(season|part|cour) ?\( ?([ivx]+) ?\)(?=$| ?\((?:19|20)\d{2}\)$)/, numberLabel)
       .replace(/\b(season|part|cour) ?\( ?(\d{1,3}|[ivx]+) ?\)/g, "$1 $2")
       // Recover the boundary in compact labels such as Season1Part2.
       .replace(/\b(?:(?:season|part|cour) ?\d+){2,}\b/g, (labels) =>

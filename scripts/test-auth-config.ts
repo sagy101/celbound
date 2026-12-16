@@ -57,7 +57,13 @@ if (command === "--write-env") {
   const directory = mkdtempSync(join(tmpdir(), "tracktv-auth-test-"));
   try {
     const result = spawnSync(command, args, {
-      env: { ...runner, ...auth, DATA_DIR: directory, E2E_OWNER_PASSPHRASE: passphrase },
+      env: {
+        ...runner,
+        ...auth,
+        DATA_DIR: directory,
+        E2E_FIXTURE_DIR: directory,
+        E2E_OWNER_PASSPHRASE: passphrase,
+      },
       stdio: "inherit",
     });
     if (result.error) throw result.error;
