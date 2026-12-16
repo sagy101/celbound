@@ -205,6 +205,8 @@ async function main() {
       (file.mode & 0o077) === 0,
     "require distinct files and private source",
   );
+  // Another name for the same database can have a separate WAL or journal.
+  check(file.nlink === 1 && dest.nlink === 1, "source and target must have no other hard links");
   check(
     !["-wal", "-shm", "-journal"].some((s) => existsSync(source + s)),
     "source must be a closed standalone snapshot",

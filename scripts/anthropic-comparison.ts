@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { rankingApiVersion } from "../src/integrations/anthropic/client";
+import { postRanking, type RankingPost } from "../src/integrations/anthropic/transport";
 import { paddedCount, type Provider } from "../src/features/discover/evaluation/budget";
 
 export class ComparisonError extends Error {}
@@ -21,33 +21,20 @@ const usage = z.object({
 
 export function anthropicComparison(key: string, send: typeof fetch) {
   const measurements: Measurement[] = [];
-  async function post(
-    endpoint: "messages" | "messages/count_tokens",
-    body: object,
-    signal: AbortSignal,
-  ) {
-    const response = await send("https://api.anthropic.com/v1/" + endpoint, {
-      method: "POST",
-      redirect: "error",
-      headers: {
-        "x-api-key": key,
-        "anthropic-version": rankingApiVersion,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(body),
-      signal,
-    });
-    if (!response.ok) throw new ComparisonError(endpoint + " HTTP " + String(response.status));
+  async function post(request: RankingPost) {
+    const response = await postRanking(send, key, request);
+    if (!response.ok)
+      throw new ComparisonError(request.endpoint + " HTTP " + String(response.status));
     return z.record(z.string(), z.json()).parse(await response.json());
   }
 
   const provider: Provider = {
     async count({ model, system, messages, thinking, output_config }) {
-      const reply = await post(
-        "messages/count_tokens",
-        { model, system, messages, thinking, output_config },
-        AbortSignal.timeout(6000),
-      );
+      const reply = await post({
+        endpoint: "messages/count_tokens",
+        body: { model, system, messages, thinking, output_config },
+        signal: AbortSignal.timeout(6000),
+      });
       const tokens = z.int().positive().max(100000).parse(reply.input_tokens);
       // Counting is an estimate. preflight still rejects a padded count above the pricing tier.
       return paddedCount(tokens);
@@ -56,7 +43,7 @@ export function anthropicComparison(key: string, send: typeof fetch) {
       const start = performance.now();
       const sample = { ms: 0, truncated: false, input: 0, output: 0, uncertain: true };
       try {
-        const reply = await post("messages", request, signal);
+        const reply = await post({ endpoint: "messages", body: request, signal });
         sample.truncated = reply.stop_reason === "max_tokens";
         const observed = usage.safeParse(reply.usage);
         if (observed.success && reply.model === request.model) {

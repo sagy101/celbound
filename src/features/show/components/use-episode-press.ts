@@ -2,10 +2,21 @@ import { useLayoutEffect, useRef, type ButtonHTMLAttributes } from "react";
 import { useGestureCancel } from "../../../ui/use-gesture-cancel";
 import type { LibraryEpisode, LibraryShow } from "../types";
 
+type Target = LibraryEpisode | LibraryEpisode[];
 interface Press {
   button: HTMLButtonElement;
-  episode: LibraryEpisode;
+  target: Target;
   submit: () => void;
+}
+
+function sameEpisode(row: LibraryEpisode | undefined, original: LibraryEpisode) {
+  return (
+    row?.tmdbId === original.tmdbId &&
+    row.seasonNumber === original.seasonNumber &&
+    row.episodeNumber === original.episodeNumber &&
+    row.watched === original.watched &&
+    row.changedAt === original.changedAt
+  );
 }
 
 // Keep the route callback from press time so even an identical-looking Undo
@@ -26,14 +37,12 @@ export function useEpisodePress(
 
   // Once a reader has seen a different target, even an Undo must not revive the press.
   useLayoutEffect(() => {
-    function stillVisible({ episode }: Press) {
-      return visible?.some(
-        (row) =>
-          row.tmdbId === episode.tmdbId &&
-          row.seasonNumber === episode.seasonNumber &&
-          row.episodeNumber === episode.episodeNumber &&
-          row.watched === episode.watched &&
-          row.changedAt === episode.changedAt,
+    function stillVisible({ target }: Press) {
+      if (!Array.isArray(target)) return visible?.some((row) => sameEpisode(row, target));
+      // Adding or withdrawing an episode changes the scope of Mark all.
+      return (
+        visible?.length === target.length &&
+        target.every((episode, index) => sameEpisode(visible[index], episode))
       );
     }
     if (pointer.current && !stillVisible(pointer.current)) pointer.current = null;
@@ -41,13 +50,13 @@ export function useEpisodePress(
   }, [visible]);
 
   return function bind(
-    episode: LibraryEpisode,
+    target: Target,
     run: (shift: boolean) => void,
   ): ButtonHTMLAttributes<HTMLButtonElement> {
     function capture(button: HTMLButtonElement, shift: boolean): Press {
       return {
         button,
-        episode,
+        target,
         submit: () => {
           run(shift);
         },

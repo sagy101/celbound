@@ -1,3 +1,4 @@
+import { tmdbImageUrl } from "../../integrations/tmdb/image";
 import { remakeLabels } from "../show/remake-labels";
 import { isNavigationClick } from "../../ui/navigation-click";
 import { useEffect, useState, type MouseEvent } from "react";
@@ -57,7 +58,7 @@ function Result({
     <>
       <span className="search-poster" aria-hidden="true">
         {hit.posterPath ? (
-          <CatalogImage src={`https://image.tmdb.org/t/p/w92${hit.posterPath}`}>
+          <CatalogImage src={tmdbImageUrl("w92", hit.posterPath)}>
             <i />
           </CatalogImage>
         ) : (
@@ -171,7 +172,7 @@ export function SearchPage({
           key={story.id}
           id={story.id}
           fallbackFocusId={previewLinkId(story.id)}
-          poster={item?.posterPath ? "https://image.tmdb.org/t/p/w500" + item.posterPath : null}
+          poster={item?.posterPath ? tmdbImageUrl("w500", item.posterPath) : null}
           title={item?.name ?? ""}
           premiere={item?.firstAirDate?.slice(0, 4) ?? null}
           close={story.close}

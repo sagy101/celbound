@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readdirSync, rmSync } from "node:fs";
+import { chmodSync, linkSync, mkdtempSync, readdirSync, rmSync, unlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
@@ -52,7 +52,38 @@ function fixture(t: TestContext) {
       source.close();
     }
   };
-  return { db, dir, invoke, preview, apply, edit };
+  return { db, dir, path, invoke, preview, apply, edit };
+}
+
+for (const side of ["source", "live"]) {
+  void test(`refuses a hard link to the ${side} database before preview or backup`, (t) => {
+    const { db, dir, path, invoke, preview } = fixture(t);
+    const approval = preview();
+    const other = join(dir, "other.sqlite");
+    linkSync(path(side), other);
+    const writer = side === "source" ? new Database(other) : undefined;
+    try {
+      if (writer) {
+        // This committed change lives in the other name's WAL, invisible beside the source.
+        const change = writer.prepare("DELETE FROM watch_state WHERE episode_id=11").run();
+        assert.equal(change.changes, 1);
+        assert.ok(readdirSync(dir).includes("other.sqlite-wal"));
+      }
+      const result = invoke();
+      assert.equal(result.stdout.includes(approval), false, "reissued the old approval");
+      const applying = invoke("--apply", approval, "--backups", join(dir, "missing"));
+      for (const refusal of [result, applying]) {
+        assert.equal(refusal.status, 1);
+        assert.equal(refusal.stdout, "");
+        assert.match(refusal.stderr, /hard link/);
+      }
+      assert.equal(db.prepare("SELECT count(*) FROM show").pluck().get(), 0);
+    } finally {
+      writer?.close();
+      unlinkSync(other);
+    }
+    assert.equal(preview() === approval, side === "live");
+  });
 }
 
 void test("verified backup precedes merge, preserving manual data and drop overrides", (t) => {

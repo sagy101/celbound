@@ -1,3 +1,4 @@
+import { tmdbImageUrl } from "../../integrations/tmdb/image";
 import type { getWatchProviders } from "../../integrations/tmdb/client";
 import type { WatchProvider } from "../../integrations/tmdb/schemas";
 type ProviderResponse = Awaited<ReturnType<typeof getWatchProviders>>;
@@ -31,9 +32,7 @@ export function serviceList(rows: WatchProvider[], first?: string): Service[] {
     }
     if (existing || ambiguous.has(id)) continue;
     const logo =
-      path && /^\/[\w-]+\.(?:jpe?g|png|webp)$/i.test(path)
-        ? "https://image.tmdb.org/t/p/w92" + path
-        : null;
+      path && /^\/[\w-]+\.(?:jpe?g|png|webp)$/i.test(path) ? tmdbImageUrl("w92", path) : null;
     byId.set(id, { id, name, logo });
   }
   return [...byId.values()].sort(

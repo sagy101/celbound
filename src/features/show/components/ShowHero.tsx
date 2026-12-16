@@ -1,3 +1,4 @@
+import { tmdbImageUrl } from "../../../integrations/tmdb/image";
 import { ShowTrailer, type ReadTrailer } from "./ShowTrailer";
 import type { ReactNode } from "react";
 import { useEpisodePress } from "./use-episode-press";
@@ -38,10 +39,7 @@ export function ShowHero({
     <header className="show-hero">
       {show.backdropPath && (
         <div className="show-backdrop" aria-hidden="true">
-          <CatalogImage
-            loading="eager"
-            src={`https://image.tmdb.org/t/p/w1280${show.backdropPath}`}
-          />
+          <CatalogImage loading="eager" src={tmdbImageUrl("w1280", show.backdropPath)} />
         </div>
       )}
       <div className="show-cover">
@@ -50,7 +48,7 @@ export function ShowHero({
             <ArtPrint
               key={show.posterPath}
               title={show.name}
-              src={`https://image.tmdb.org/t/p/w780${show.posterPath}`}
+              src={tmdbImageUrl("w780", show.posterPath)}
             />
           )}
         </Poster>

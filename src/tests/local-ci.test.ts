@@ -118,7 +118,7 @@ it("keeps inherited live opt-ins out of both pre-push test runs", () => {
   expectOffline(config.cwd);
 });
 
-it("keeps local CI offline and runs the host smoke with only disposable settings", () => {
+function runHealthChecks(hostExit: 0 | 28) {
   const config = fixture();
   writeFileSync(
     join(config.cwd, "probe.mjs"),
@@ -132,7 +132,38 @@ it("keeps local CI offline and runs the host smoke with only disposable settings
     }));
   `,
   );
-  // Supply an empty disposable worktree and stop at the local health check.
+  // Stand in for both binaries, including when invoked through timeout.
+  const bin = join(config.cwd, ".local/bin");
+  writeFileSync(
+    join(bin, "docker"),
+    `#!/bin/sh
+case "$1" in
+  build|logs|rm) ;;
+  run) echo fixture ;;
+  port) echo 127.0.0.1:40001 ;;
+  *) exit 1 ;;
+esac
+`,
+    { mode: 0o700 },
+  );
+  writeFileSync(
+    join(bin, "curl"),
+    `#!/bin/sh
+case "$*" in
+  *"http://127.0.0.1:40000/health")
+    if [ "$HOST_EXIT" = 0 ]; then test -f "$HOME/host" || exit 1; fi
+    echo attempt >> "$HOME/attempts"
+    printf '%s\\n' "$@" > "$HOME/host-curl"
+    echo '{"status":"ok","version":"0000abc"}'
+    exit "$HOST_EXIT" ;;
+  *"http://127.0.0.1:40001/health")
+    printf '%s\\n' "$@" > "$HOME/container-curl"
+    exit 1 ;;
+  *) exit 1 ;;
+esac
+`,
+    { mode: 0o700 },
+  );
   const child = spawnSync(
     "bash",
     [
@@ -141,17 +172,36 @@ it("keeps local CI offline and runs the host smoke with only disposable settings
     git() {
       case "$2" in --verify) echo 0000abc ;; --show-toplevel) pwd ;; esac
     }
-    curl() {
-      test -f "$HOME/host" || return 1
-      case "$*" in *"--noproxy *"*) echo "fixture complete" ;; *) echo "proxy enabled" ;; esac
-    }
+    export PATH="$HOME/.local/bin:$PATH"
+    if [[ "$HOST_EXIT" == 28 ]]; then sleep() { :; }; fi
     source scripts/local-ci.sh
   `,
     ],
-    config,
+    { ...config, env: { ...config.env, HOST_EXIT: String(hostExit) } },
   );
-  expect.soft(child.stderr).toContain("fixture complete");
-  expect.soft(JSON.parse(readFileSync(join(config.cwd, "host"), "utf8"))).toEqual({
+  expect(child.error).toBeUndefined();
+  expect(child.signal).toBeNull();
+  expect(child.status).toBe(1);
+  return { cwd: config.cwd, child };
+}
+
+it("rejects a timed-out host transfer even when curl printed the expected body", () => {
+  const { cwd, child } = runHealthChecks(28);
+  expect(readFileSync(join(cwd, "attempts"), "utf8")).toBe("attempt\n".repeat(40));
+  expect(child.stderr).toContain("FAILED /health smoke");
+  expect(child.stdout).not.toContain("Docker build");
+});
+
+it("isolates the CI host environment and bounds both loopback health checks", () => {
+  const { cwd, child } = runHealthChecks(0);
+  expect(child.stderr).toContain("FAILED at 'Docker /health smoke'");
+  for (const probe of ["host-curl", "container-curl"]) {
+    const args = readFileSync(join(cwd, probe), "utf8");
+    expect.soft(args, probe).toMatch(/^--disable\n/);
+    expect.soft(args, probe).toContain("--noproxy\n*\n");
+    expect.soft(args, probe).toContain("--max-time\n3\n");
+  }
+  expect.soft(JSON.parse(readFileSync(join(cwd, "host"), "utf8"))).toEqual({
     APP_PASSPHRASE_HASH: "generated",
     SESSION_SECRET: "generated",
     NITRO_HOST: "127.0.0.1",
@@ -159,5 +209,5 @@ it("keeps local CI offline and runs the host smoke with only disposable settings
     PORT: "40000",
     APP_VERSION: "0000abc",
   });
-  expectOffline(config.cwd);
+  expectOffline(cwd);
 });

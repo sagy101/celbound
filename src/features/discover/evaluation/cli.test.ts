@@ -33,6 +33,14 @@ function runInLocale(locale: string, ...args: string[]) {
   );
 }
 
+function expectRejection(result: ReturnType<typeof run>, diagnostic: RegExp) {
+  expect(result.error).toBeUndefined();
+  expect(result.signal).toBeNull();
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe("");
+  expect(result.stderr.trim()).toMatch(diagnostic);
+}
+
 function rejectLinked(file: string, ...args: string[]) {
   const alias = file + ".link";
   linkSync(file, alias);
@@ -372,9 +380,14 @@ it("compares list composition before follow-up without inventing starts or expos
       newEntries: 0,
       removed: 0,
     });
-    expect(run("--audience-preview", file, "unrelated").status).not.toBe(0);
+    const extra = run("--audience-preview", file, "unrelated");
+    expectRejection(extra, /^Usage: eval:discover .*--audience-preview <manifest>.*$/);
+    expect(extra.stderr).not.toMatch(/audience-composition-|manifest\.json|Quiet/);
     writeFileSync(file, JSON.stringify(freeze([sample()])));
-    expect(run("--audience-preview", file).status).not.toBe(0);
+    expectRejection(
+      run("--audience-preview", file),
+      /^No MAL data for publishable titles at the snapshot cutoff$/,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
@@ -383,12 +396,14 @@ it("compares list composition before follow-up without inventing starts or expos
 it.each(["--audience-preview", "--audience", "--replay", "--inputs"])(
   "keeps owner file names out of %s diagnostics",
   (mode) => {
-    const file = join(tmpdir(), "missing-private-edition", "owner-file.json");
-    const result = run(mode, file);
-    expect(result.status).toBe(1);
-    expect(result.stdout).toBe("");
-    expect(result.stderr).not.toMatch(/missing-private-edition|owner-file|\.ts:/);
-    expect(result.stderr).toMatch(/Cannot read/);
+    const root = mkdtempSync(join(tmpdir(), "missing-private-edition-"));
+    try {
+      const result = run(mode, join(root, "owner-file.json"));
+      expectRejection(result, /^Cannot read or write evaluation files\./);
+      expect(result.stderr).not.toMatch(/missing-private-edition|owner-file|\.ts:/);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   },
 );
 

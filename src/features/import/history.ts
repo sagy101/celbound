@@ -167,9 +167,9 @@ function resolveRow(
 export function indexResolutions(groups: HistoryGroup[], choices: readonly Resolution[]) {
   const keys = new Set(groups.map((g) => g.key));
   const index = new Map<string, Resolution>();
-  for (const choice of resolutionList.parse(choices)) {
+  for (const [position, choice] of resolutionList.parse(choices).entries()) {
     if (!keys.has(choice.key) || index.has(choice.key))
-      throw new Error("Unknown or duplicate resolution key: " + choice.key);
+      throw new Error(`Unknown or duplicate resolution key at decision ${String(position + 1)}.`);
     index.set(choice.key, choice);
   }
   return index;

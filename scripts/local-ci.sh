@@ -78,7 +78,8 @@ node_bin="$(cd "$work" && "$mise_bin" which node)"
 server_pid=$!
 body=""
 for _ in $(seq 1 40); do
-  body="$(curl --disable --noproxy '*' -fsS "http://127.0.0.1:$port/health" 2>/dev/null)" && break
+  body="$(curl --disable --noproxy '*' -fsS --max-time 3 "http://127.0.0.1:$port/health" 2>/dev/null)" && break
+  body="" # curl can print the expected JSON before timing out.
   sleep 0.5
 done
 expected="{\"status\":\"ok\",\"version\":\"$sha\"}"
@@ -119,7 +120,7 @@ docker_smoke() (
     echo "Docker did not publish the expected loopback address: $address" >&2
     return 1
   fi
-  body="$(timeout --kill-after=5s 35s curl --noproxy '*' -fsS --max-time 3 \
+  body="$(timeout --kill-after=5s 35s curl --disable --noproxy '*' -fsS --max-time 3 \
     --retry 30 --retry-delay 1 --retry-all-errors "http://$address/health")" || return
   printf '%s\n' "$body"
   "$work/scripts/smoke-database.sh" "$container" || return

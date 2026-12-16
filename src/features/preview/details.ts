@@ -1,3 +1,4 @@
+import { tmdbImageUrl } from "../../integrations/tmdb/image";
 import { requireAnime } from "../../integrations/idmap/client";
 import { getTVDetails, seriesTrailer, tmdbAvailability } from "../../integrations/tmdb/client";
 import { ConfigurationError } from "../../lib/errors";
@@ -19,8 +20,8 @@ export async function seriesDetails(id: number, source: "search" | "discover" = 
     overview: show.overview,
     genres: show.genres.map((g) => g.name),
     status: show.status,
-    poster: show.poster_path ? "https://image.tmdb.org/t/p/w500" + show.poster_path : null,
-    backdrop: show.backdrop_path ? "https://image.tmdb.org/t/p/w780" + show.backdrop_path : null,
+    poster: show.poster_path ? tmdbImageUrl("w500", show.poster_path) : null,
+    backdrop: show.backdrop_path ? tmdbImageUrl("w780", show.backdrop_path) : null,
     year: show.first_air_date?.slice(0, 4) ?? null,
     ...(trailer ? { seriesTrailer: trailer } : {}),
     seasons: regular.length,

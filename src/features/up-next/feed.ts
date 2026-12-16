@@ -1,3 +1,4 @@
+import { tmdbImageUrl } from "../../integrations/tmdb/image";
 import { inStoryOrder, isReadyEpisode } from "../../domain/episode-order";
 import type { EpisodePrint, ReadyEpisode, Stock } from "../../ui/episodes";
 import type { LibraryShow, LibraryEpisode } from "../show/types";
@@ -52,9 +53,9 @@ function print({ episode, show, date }: Airing): EpisodePrint {
     episode: episode.episodeNumber,
     stock: stocks[show.tmdbId % stocks.length] ?? "pulp",
     ...(episode.stillPath && show.backdropPath && show.backdropPath !== episode.stillPath
-      ? { backdropUrl: "https://image.tmdb.org/t/p/w780" + show.backdropPath }
+      ? { backdropUrl: tmdbImageUrl("w780", show.backdropPath) }
       : {}),
-    stillUrl: art ? "https://image.tmdb.org/t/p/w780" + art : null,
+    stillUrl: art ? tmdbImageUrl("w780", art) : null,
     airDate: dateLabel.format(new Date(date)),
   };
 }

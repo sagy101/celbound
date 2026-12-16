@@ -22,14 +22,19 @@ function guide() {
     host.remove();
   };
   const save = vi.fn<(action: ShowAction, revision: number) => void>();
-  function render(revision: number, watched: boolean, changedAt: string | null = null) {
+  function render(
+    revision: number,
+    watched: boolean,
+    changedAt: string | null = null,
+    rest = [episode(2)],
+  ) {
     const first = episode(1, { watched, changedAt });
     flushSync(() => {
       root.render(
         <SeasonGuide
           seriesName="Morning Train"
           current={1}
-          episodes={[first, episode(2)]}
+          episodes={[first, ...rest]}
           next={watched ? undefined : first}
           today="2026-12-15"
           pending={false}
@@ -44,6 +49,41 @@ function guide() {
 }
 
 for (const input of ["Space", "touch"]) {
+  it.each([
+    ["remote mark", [episode(2, { watched: true })]],
+    ["correction", [episode(2, { changedAt: "2026-12-16" })]],
+    ["added episode", [episode(2), episode(3)]],
+    ["withdrawal", []],
+    ["replacement", [episode(3)]],
+    ["same appearance", [episode(2)]],
+  ] as const)(
+    "keeps a season " + input + " tied to its original episodes after %s",
+    async (update, rest) => {
+      const { save, render } = guide();
+      const watched = input === "touch";
+      const state = watched ? "watched" : "unwatched";
+      const season = page.getByRole("button", { name: `Mark all ${state} · Season 1` });
+      render(1, true);
+      const button = season.element();
+      button.focus();
+      if (input === "Space") await userEvent.keyboard("{Space>}");
+      else button.dispatchEvent(new PointerEvent("pointerdown", touch));
+
+      render(2, true, null, [...rest]);
+      if (input === "Space") await userEvent.keyboard("{/Space}");
+      else button.dispatchEvent(new PointerEvent("click", { ...touch, detail: 1 }));
+
+      const mark = { kind: "season", seasonNumber: 1, watched };
+      if (update === "same appearance") expect(save).toHaveBeenCalledExactlyOnceWith(mark, 1);
+      else expect(save).not.toHaveBeenCalled();
+      await expect.element(season).toHaveFocus();
+      save.mockClear();
+      if (input === "Space") await userEvent.keyboard(" ");
+      else await season.click();
+      expect(save).toHaveBeenCalledExactlyOnceWith(mark, 2);
+    },
+  );
+
   it.each(["watched", "unwatched", "correction", "same appearance"])(
     "keeps a held " + input + " tied to the original row and revision after %s",
     async (update) => {
@@ -72,6 +112,20 @@ for (const input of ["Space", "touch"]) {
     },
   );
 }
+
+it("accepts assistive clicks and a single Enter activation on season actions", async () => {
+  const { save, render } = guide();
+  render(1, false);
+  const button = page.getByRole("button", { name: "Mark all watched · Season 1" }).element();
+  if (!(button instanceof HTMLButtonElement)) throw Error("Missing season action");
+  const mark = { kind: "season", seasonNumber: 1, watched: true };
+  button.click();
+  expect(save).toHaveBeenCalledExactlyOnceWith(mark, 1);
+  save.mockClear();
+  button.focus();
+  await userEvent.keyboard("{Enter>2/}");
+  expect(save).toHaveBeenCalledExactlyOnceWith(mark, 1);
+});
 
 it("rejects interrupted row input and keeps assistive, Enter and Shift activation", async () => {
   const { save, render } = guide();

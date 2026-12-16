@@ -1,3 +1,4 @@
+import { tmdbImageUrl } from "../../../integrations/tmdb/image";
 import type { ReactNode } from "react";
 import { CatalogImage } from "../../../ui/catalog-image";
 import type { LibraryShow } from "../types";
@@ -52,9 +53,7 @@ export function Poster({
   return (
     <div className="show-print-poster">
       {show.posterPath ? (
-        <CatalogImage src={`https://image.tmdb.org/t/p/w342${show.posterPath}`}>
-          {print}
-        </CatalogImage>
+        <CatalogImage src={tmdbImageUrl("w342", show.posterPath)}>{print}</CatalogImage>
       ) : (
         print
       )}

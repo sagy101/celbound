@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
 import { episodes, shows, watchStates } from "../../db/schema";
 import { getDatabase } from "../../db/client";
 import * as catalog from "./server";
+import { seriesDetails } from "../preview/details";
 import { getWatchProviders } from "../../integrations/tmdb/client";
 import search from "../../../tests/fixtures/tmdb/search.json";
 import show from "../../../tests/fixtures/tmdb/show.json";
@@ -244,8 +245,16 @@ it("preserves original provenance for already watched episodes in bulk marks", a
   expect(catalog.getShow(seriesId)?.episodes.find((e) => e.tmdbId === 101)?.source).toBe("import");
 });
 
-it("previews sorted regular seasons and their counts with one detail request", async () => {
+async function servePreview() {
   const transport = serveCatalog();
+  // Resolve the anime mapping before substituting series detail responses.
+  await catalog.searchTMDB("Mallow & Finch");
+  transport.mockClear();
+  return transport;
+}
+
+it("previews sorted regular seasons and their counts with one detail request", async () => {
+  const transport = await servePreview();
   transport.mockResolvedValueOnce(
     Response.json({
       ...show,
@@ -262,14 +271,11 @@ it("previews sorted regular seasons and their counts with one detail request", a
     { seasonNumber: 2, episodeCount: 6 },
   ]);
   expect(transport).toHaveBeenCalledTimes(1);
+  expect(transport.mock.calls.map(([url]) => url.pathname)).toEqual(["/3/tv/" + String(seriesId)]);
 });
 
 it("rejects conflicting season counts in Search facts and Add, then accepts a corrected preview", async () => {
-  const { seriesDetails } = await import("../preview/details");
-  const transport = serveCatalog();
-  // Resolve the anime mapping before substituting the next three detail responses.
-  await catalog.searchTMDB("Mallow & Finch");
-  transport.mockClear();
+  const transport = await servePreview();
   const duplicate = {
     ...show,
     id: seriesId,
@@ -364,7 +370,6 @@ it("excludes non-anime and ambiguous mappings before any catalog write", async (
 });
 it("reads only series facts, excludes specials and never creates library or watch rows", async () => {
   const transport = serveCatalog();
-  const { seriesDetails } = await import("../preview/details");
   const detail = await seriesDetails(seriesId);
   expect(detail).toMatchObject({
     title: "Mallow & Finch",

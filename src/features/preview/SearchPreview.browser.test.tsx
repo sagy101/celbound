@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { cdp, page, userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
+import { serveCatalogMedia } from "../../tests/catalog-media";
 import { mount } from "../show/components/catalog-fixture";
 import { SearchPage } from "../search/SearchPage";
 import { Story } from "./Story";
@@ -38,13 +39,10 @@ const seriesTrailer = "https://www.youtube.com/watch?v=DemoVideo00";
 
 it("offers the Search series trailer without opening a player until Play", async () => {
   await page.viewport(360, 800);
-  const browser = cdp();
-  await browser.send("Fetch.enable", {
-    patterns: [{ urlPattern: "https://www.youtube-nocookie.com/embed/*" }],
-  });
+  await serveCatalogMedia();
   const url = location.href;
   const add = vi.fn();
-  const hit = { tmdbId: 702, name, posterPath: null, firstAirDate: null, inLibrary: false };
+  const hit = { tmdbId: 702, name, posterPath: "/tide.jpg", firstAirDate: null, inLibrary: false };
   const cleanup = mount(
     <SearchPage
       shows={[]}
@@ -57,9 +55,16 @@ it("offers the Search series trailer without opening a player until Play", async
   try {
     await page.getByRole("searchbox").fill("Ushio");
     const result = page.getByRole("link", { name });
+    await expect.element(result).toBeVisible();
+    expect(result.element().querySelector("img")?.getAttribute("src")).toBe(
+      "https://image.tmdb.org/t/p/w92/tide.jpg",
+    );
     await result.click();
     const story = page.getByRole("dialog");
     await expect.element(story.getByText(details.overview)).toBeVisible();
+    expect(story.element().querySelector("img")?.getAttribute("src")).toBe(
+      "https://image.tmdb.org/t/p/w500/tide.jpg",
+    );
     await expect.element(story.getByText("Series trailer · TMDB"), { timeout: 500 }).toBeVisible();
     const link = story.getByRole("link", { name: "Watch on YouTube" });
     await expect.element(link).toHaveAttribute("href", seriesTrailer);
@@ -75,7 +80,6 @@ it("offers the Search series trailer without opening a player until Play", async
   } finally {
     cleanup();
     history.replaceState(null, "", url);
-    await browser.send("Fetch.disable");
   }
 });
 

@@ -1,8 +1,40 @@
-import { expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
+import { replay } from "./replay";
 import { report } from "./report";
 import { markdown } from "./report-markdown";
-import { freeze } from "./snapshot";
+import { digest, freeze } from "./snapshot";
 import { examples, examplesOutcomes, sample, sampleOutcomes } from "./synthetic";
+
+describe.each([
+  { name: "replay", run: replay },
+  { name: "report", run: report },
+])("$name", ({ run }) => {
+  it("uses the same invocation-time labels for scores, feedback and the original hash", async () => {
+    const input = freeze([sample()]);
+    const { outcomes, sha256 } = sampleOutcomes(input);
+    // Preserve the caller’s key order in the checksum, even when parsing reorders it.
+    const labels = { outcomes, sha256 };
+    const expected = await run(input, labels);
+    expect(expected.outcomesHash).toBe(digest(labels));
+    const row = outcomes[0];
+    if (!row?.start) throw Error("Missing first start");
+    const pending = run(input, labels);
+    row.start = null;
+    await expect(pending).resolves.toEqual(expected);
+  });
+
+  it("keeps the original manifest and its digest throughout scoring", async () => {
+    const input = freeze([sample()]);
+    const labels = sampleOutcomes(input);
+    const expected = await run(input, labels);
+    const first = input.cases[0];
+    if (!first) throw Error("Missing snapshot");
+    const pending = run(input, labels);
+    first.stale.push(1);
+    input.sha256 = "0".repeat(64);
+    await expect(pending).resolves.toEqual(expected);
+  });
+});
 
 it("separates missing evidence, ranking losses and fallbacks on the same starts", async () => {
   const input = freeze(examples());

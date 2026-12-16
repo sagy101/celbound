@@ -1,6 +1,6 @@
 import { createRoot, hydrateRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { AddPick } from "./usePickActions";
 import { DiscoverPage } from "./DiscoverPage";
@@ -41,23 +41,30 @@ const data: DiscoverData = {
     { ...pick, id: 4, tmdbId: 40, title: "Terminal" },
   ],
 };
-let cleanup: () => void;
 afterEach(() => {
-  cleanup();
   vi.restoreAllMocks();
   document.documentElement.style.removeProperty("font-size");
 });
-function show(d: DiscoverData, add: AddPick, dismiss: (id: number) => Promise<void>) {
+function testHost() {
   const host = document.createElement("div");
   document.body.append(host);
-  const root = createRoot(host);
+  onTestFinished(() => {
+    host.remove();
+  });
+  return host;
+}
+function testRoot() {
+  const root = createRoot(testHost());
+  onTestFinished(() => {
+    root.unmount();
+  });
+  return root;
+}
+function show(d: DiscoverData, add: AddPick, dismiss: (id: number) => Promise<void>) {
+  const root = testRoot();
   flushSync(() => {
     root.render(<DiscoverPage data={d} add={add} dismiss={dismiss} />);
   });
-  cleanup = () => {
-    root.unmount();
-    host.remove();
-  };
 }
 it.each([390, 1440])(
   "adds a pick, filters upcoming and dismisses exactly one title at %i",
@@ -386,8 +393,7 @@ it.each([
 
 it("prints a title when the browser rejected the poster before hydration", async () => {
   await page.viewport(360, 800);
-  const host = document.createElement("div");
-  document.body.append(host);
+  const host = testHost();
   const view = (
     <DiscoverPage
       data={{
@@ -400,11 +406,14 @@ it("prints a title when the browser rejected the poster before hydration", async
   );
   const markup = document.createElement("div");
   const prerender = createRoot(markup);
-  flushSync(() => {
-    prerender.render(view);
-  });
-  host.innerHTML = markup.innerHTML;
-  prerender.unmount();
+  try {
+    flushSync(() => {
+      prerender.render(view);
+    });
+    host.innerHTML = markup.innerHTML;
+  } finally {
+    prerender.unmount();
+  }
   const plate = host.querySelector(".discover-card:not(.discover-lead) .discover-plate");
   const img = plate?.querySelector("img");
   if (!img) throw Error("Expected a poster");
@@ -418,10 +427,9 @@ it("prints a title when the browser rejected the poster before hydration", async
   await document.fonts.ready;
   const before = plate?.querySelector("a")?.getBoundingClientRect();
   const root = hydrateRoot(host, view);
-  cleanup = () => {
+  onTestFinished(() => {
     root.unmount();
-    host.remove();
-  };
+  });
   await expect.poll(() => plate?.querySelector("img"), { timeout: 1000 }).toBeNull();
   const link = page.getByRole("link", { name: "Night Train" });
   const card = link.element().closest("article");
@@ -533,13 +541,7 @@ it("opens a muted screening from a card, then stops on Escape and returns focus"
 });
 
 it("reports deliberate seasonal actions only, independently of whether tracking succeeds", async () => {
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  cleanup = () => {
-    root.unmount();
-    host.remove();
-  };
+  const root = testRoot();
   const view = vi.fn();
   const save = vi.fn<AddPick>().mockResolvedValue({ inserted: true });
   flushSync(() => {
@@ -760,13 +762,7 @@ it("keeps the right edge of each title tappable even when the story name wraps",
 });
 
 it("keeps keyboard turns usable when a background save retires the focused story action", async () => {
-  const host = document.createElement("div");
-  document.body.append(host);
-  const root = createRoot(host);
-  cleanup = () => {
-    root.unmount();
-    host.remove();
-  };
+  const root = testRoot();
   const next = { ...pick, id: 12, tmdbId: 120, title: "Night crossing" };
   function draw(tracked: number[]) {
     flushSync(() => {

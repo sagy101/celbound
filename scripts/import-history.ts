@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import Database from "better-sqlite3";
+import { z } from "zod";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import { migrate } from "drizzle-orm/better-sqlite3/migrator";
 import { openDatabase } from "../src/db/client.ts";
@@ -47,6 +48,25 @@ function readOnlyDatabase(directory: string) {
     throw error;
   }
 }
+// The CLI prints error messages. Keep paths, JSON excerpts and unknown field names private.
+function readResolutions(path: string) {
+  try {
+    return resolutionList.parse(JSON.parse(readFileSync(path, "utf8")));
+  } catch (error) {
+    let message: string;
+    if (error instanceof SyntaxError) message = "Invalid JSON in the resolutions file.";
+    else if (error instanceof z.ZodError) {
+      const index = error.issues[0]?.path[0];
+      message =
+        typeof index === "number"
+          ? `Invalid decision ${String(index + 1)}. Check its fields.`
+          : "Expected an array of decisions in the resolutions file.";
+    } else if (error instanceof Error && "syscall" in error)
+      message = "Cannot read the resolutions file. Check the path and permissions.";
+    else throw error;
+    throw new Error(message, { cause: error });
+  }
+}
 async function main() {
   const { values } = parseArgs({ options });
   if (values.help) {
@@ -75,10 +95,7 @@ async function main() {
     if (path !== undefined) files[kind] = readFileSync(path, "utf8");
   }
   const groups = readHistory(files);
-  const resolutions =
-    values.resolutions === undefined
-      ? []
-      : resolutionList.parse(JSON.parse(readFileSync(values.resolutions, "utf8")));
+  const resolutions = values.resolutions === undefined ? [] : readResolutions(values.resolutions);
   indexResolutions(groups, resolutions);
   const db = readOnlyDatabase(directory);
   const additions: Awaited<ReturnType<typeof downloadShow>>[] = [];

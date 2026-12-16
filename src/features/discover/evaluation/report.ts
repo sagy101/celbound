@@ -1,11 +1,11 @@
 import { comparisonBallots } from "./inputs";
 import { feedback } from "./feedback";
 import { uncertainty } from "./paired-interval";
-import { replay } from "./replay";
+import { replayWithEvidence } from "./replay";
 import { attachRecording, receiptSchema, verifyRecordingPlan } from "./recording";
 import { digest, readFrozen, type Frozen } from "./snapshot";
 
-type Replay = Awaited<ReturnType<typeof replay>>;
+type Replay = Awaited<ReturnType<typeof replayWithEvidence>>["scores"];
 
 function retrieval(scores: Replay) {
   const coverage = {
@@ -83,20 +83,20 @@ export async function recordedReport(
 }
 
 async function aggregate(
-  input: Frozen,
+  manifest: Frozen,
   outcomes: object,
   recording: { arm: string; receipt: string } | null,
 ) {
   // Membership overlap misses changes in order. Keep one private reference list per snapshot.
   const firstOrder = new Map<number, string>();
   const varying = new Set<number>();
-  const scores = await replay(input, outcomes, (caseId, ids) => {
+  const { scores, input, labels } = await replayWithEvidence(manifest, outcomes, (caseId, ids) => {
     const order = ids.join(",");
     const first = firstOrder.get(caseId);
     if (first === undefined) firstOrder.set(caseId, order);
     else if (first !== order) varying.add(caseId);
   });
-  const signals = await feedback(input, outcomes);
+  const signals = await feedback(input, labels);
   return {
     version: 1,
     source: "offline replay",

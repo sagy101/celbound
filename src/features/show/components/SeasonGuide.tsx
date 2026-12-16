@@ -250,9 +250,9 @@ export function SeasonGuide({
                       aria-label={`Mark all ${state} · ${label(selected)}`}
                       title={`Mark every episode in ${label(selected)} ${state}, including unaired episodes.`}
                       disabled={pending}
-                      onClick={() => {
+                      {...bind(visible, () => {
                         mark({ kind: "season", seasonNumber: selected, watched });
-                      }}
+                      })}
                     >
                       <span aria-hidden="true">{watched && <Icon name="check" />}</span>
                       Mark all {state}
