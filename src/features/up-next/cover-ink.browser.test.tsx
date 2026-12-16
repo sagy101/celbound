@@ -49,6 +49,24 @@ it.each([320, 390, 1440])(
       };
       await link.hover();
       expectPrint();
+      const art = target.parentElement;
+      if (!art) throw Error("Missing episode artwork");
+      const count = page.getByText("S1 · 1 / 2 watched").element();
+      const shadowOffsets = () =>
+        [
+          getComputedStyle(art).boxShadow,
+          getComputedStyle(count).boxShadow,
+          getComputedStyle(number).filter,
+        ].map((shadow) => shadow.match(/-?[\d.]+px/g)?.[1]);
+      expect(shadowOffsets()).toEqual(["5px", "5px", "5px"]);
+      const press = vi.fn(shadowOffsets);
+      link.element().addEventListener("mousedown", press, { once: true });
+      link.element().addEventListener("click", (event) => {
+        event.preventDefault();
+      });
+      await link.click();
+      expect(press).toHaveReturnedWith(["2px", "2px", "2px"]);
+      expect(shadowOffsets()).toEqual(["5px", "5px", "5px"]);
       await page.getByRole("heading", { name: "Continue watching" }).hover();
       target.focus();
       await userEvent.keyboard("{Tab}");

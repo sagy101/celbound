@@ -57,6 +57,7 @@ function render() {
         >
           Locate
         </button>
+        <button onClick={account.cancelLocation}>Cancel</button>
         <output>{account.preferences.country ?? account.deviceCountry ?? "none"}</output>
       </>
     );
@@ -109,6 +110,33 @@ it("does not publish a previously approved answer after another connection clear
   approval.resolve(automatic);
   expect(await result()).toBe("canceled");
   expect(await cache.read()).toBeNull();
+});
+
+it("refreshes Automatic after a late cancellation of an already written detection", async () => {
+  vi.mocked(locateCountry).mockResolvedValue("JP");
+  const result = render();
+  await expect.element(locate).toBeEnabled();
+  const cancel = page.getByRole("button", { name: "Cancel" }).element();
+  // The write has succeeded but the transaction has not yet reported completion.
+  const put = vi.spyOn(IDBObjectStore.prototype, "put").mockImplementationOnce(function (
+    this: IDBObjectStore,
+    value: object,
+    key?: IDBValidKey,
+  ) {
+    const request = this.put(value, key);
+    request.addEventListener("success", () => {
+      cancel.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    });
+    return request;
+  });
+  try {
+    await locate.click();
+    expect(await result()).toBe("canceled");
+    expect((await cache.read())?.country).toBe("JP");
+    await expect.element(page.getByText("JP"), { timeout: 1500 }).toBeVisible();
+  } finally {
+    put.mockRestore();
+  }
 });
 
 it("withdraws a detection on page hide, then rereads on restore without another prompt", async () => {

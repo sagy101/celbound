@@ -66,3 +66,49 @@ for (const viewport of [
     },
   );
 }
+
+test.describe("mobile chapter recovery", () => {
+  test.use({ isMobile: true, hasTouch: true });
+
+  test("keeps keyboard Retry above the receipt through rotation", async ({ page }) => {
+    await openSpines(page);
+    // Cache the chapter first so only its data is unavailable after disconnect.
+    const search = page.getByRole("link", { name: "Search", exact: true });
+    await search.press("Enter");
+    await expect(page.getByRole("heading", { name: "Search", exact: true })).toBeVisible();
+    await page.goBack();
+    await page.getByRole("button", { name: "Spines", exact: true }).click();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    await page
+      .getByRole("button", { name: /^Watch S01E02/ })
+      .first()
+      .press("Enter");
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await expect(undo).toBeInViewport();
+    await page.context().setOffline(true);
+    await search.press("Enter");
+    await expect(page).toHaveURL(/\/search$/);
+    const retry = page.getByRole("button", { name: "Retry chapter" });
+    await expect(retry).toBeFocused();
+    const clearance = () =>
+      retry.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const receipt = document.querySelector(".undo-toast");
+        const style = getComputedStyle(button);
+        const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+        return receipt
+          ? Math.min(box.top, receipt.getBoundingClientRect().top - box.bottom) - ring
+          : -1;
+      });
+    await expect.poll(clearance, { timeout: 1000 }).toBeGreaterThanOrEqual(0);
+    await page.setViewportSize({ width: 800, height: 360 });
+    await expect.poll(clearance, { timeout: 1000 }).toBeGreaterThanOrEqual(0);
+    await expect(retry).toBeFocused();
+    await expect(undo).toBeInViewport();
+    await expect(page.getByText("Check your connection and try again.")).toBeInViewport({
+      ratio: 0.6,
+    });
+  });
+});

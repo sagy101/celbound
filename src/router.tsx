@@ -21,18 +21,36 @@ function focusRetry(button: HTMLButtonElement | null) {
   if (!button || document.activeElement !== document.body) return;
   button.focus();
   const receipt = button.closest("main")?.querySelector(".undo-toast:has(> [role=group])");
-  let top = window.scrollY;
+  let top: number | undefined = window.scrollY;
+  let width = innerWidth;
+  let measured = 0;
+  function remember() {
+    top = window.scrollY;
+    width = innerWidth;
+  }
+  function checkScroll() {
+    if (top === undefined) return;
+    const reachable = Math.min(top, document.documentElement.scrollHeight - innerHeight);
+    if (Math.abs(window.scrollY - reachable) > 2) top = undefined;
+  }
   function reveal() {
     if (!button || document.activeElement !== button) return;
-    // A taller viewport can clamp the old position without a reader scrolling.
-    const reachable = Math.min(top, document.documentElement.scrollHeight - innerHeight);
-    if (Math.abs(window.scrollY - reachable) > 2) return;
+    // Mobile rotation can shift the offset before resize reports the new width.
+    // Otherwise check even a scroll still waiting for its event.
+    if (width === innerWidth) checkScroll();
+    if (top === undefined) return;
+    remember();
+    // Let the receipt observer update the scroll margin before revealing Retry.
+    if (receipt?.isConnected && receipt.getBoundingClientRect().height !== measured) return;
     button.scrollIntoView({ block: "nearest" });
     top = window.scrollY;
   }
-  // Rotation can hide a keyboard Retry even without a receipt.
+  button.addEventListener("focus", remember);
+  window.addEventListener("scroll", checkScroll);
   if (button.matches(":focus-visible")) window.addEventListener("resize", reveal);
   function stop() {
+    button?.removeEventListener("focus", remember);
+    window.removeEventListener("scroll", checkScroll);
     window.removeEventListener("resize", reveal);
   }
   if (!receipt) return stop;
@@ -40,10 +58,10 @@ function focusRetry(button: HTMLButtonElement | null) {
   // expiry can clamp the scroll position between pointer down and release.
   let reserved = 0;
   const observer = new ResizeObserver(() => {
-    const height = receipt.getBoundingClientRect().height;
-    if (button.parentElement && height > reserved) {
-      reserved = height;
-      button.parentElement.style.marginBlockEnd = String(Math.ceil(height)) + "px";
+    measured = receipt.getBoundingClientRect().height;
+    if (button.parentElement && measured > reserved) {
+      reserved = measured;
+      button.parentElement.style.marginBlockEnd = String(Math.ceil(measured)) + "px";
     }
     reveal();
   });

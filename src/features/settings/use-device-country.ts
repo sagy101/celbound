@@ -61,7 +61,7 @@ export function useDeviceCountry() {
 
   async function detect(approve: (canceled: () => boolean) => Promise<void>) {
     if (!cache.current || device.status !== "ready") throw Error("Location unavailable");
-    const check = cache.current.begin();
+    const check = cache.current.begin(observer.current?.refresh);
     prompt.current = check;
     const canceled = () => prompt.current !== check;
     try {
@@ -72,8 +72,6 @@ export function useDeviceCountry() {
       if (canceled() || !(await check.remember(code)) || canceled())
         throw Error("Location check canceled");
       prompt.current = null;
-      // The current editor also works without BroadcastChannel.
-      observer.current?.refresh();
       return code;
     } finally {
       if (!canceled()) cancelLocation();

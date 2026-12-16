@@ -1,11 +1,13 @@
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { deferred } from "../../tests/deferred";
 import { listCountries, listServices } from "../streaming/commands";
 import { readPreferences, savePreferences } from "./commands";
+import { openCountryCache } from "./country-cache";
 import { locateCountry } from "./location";
-import type { Preferences } from "./preferences";
+import { emptyPreferences, type Preferences } from "./preferences";
 import { Settings } from "./Settings";
 import { useViewingPreferences } from "./use-viewing-preferences";
 import "../../ui/tokens.css";
@@ -16,6 +18,13 @@ vi.mock(import("./location"), async (original) => ({
   ...(await original()),
   locateCountry: vi.fn(),
 }));
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  vi.mocked(locateCountry).mockResolvedValue("JP");
+  vi.mocked(listCountries).mockResolvedValue(["JP", "US"]);
+  vi.mocked(listServices).mockResolvedValue([{ id: 42, name: "Forest", logo: null }]);
+});
 
 function Editor() {
   const account = useViewingPreferences(true);
@@ -37,9 +46,6 @@ it("rejects a delayed detection after a manual country overtakes an unsaved serv
     .mockReturnValueOnce(approved.promise)
     .mockResolvedValue({ ...manual, catalog: "tmdb-configured" });
   vi.mocked(savePreferences).mockResolvedValue({ saved: false, preferences: manual });
-  vi.mocked(locateCountry).mockResolvedValue("JP");
-  vi.mocked(listCountries).mockResolvedValue(["JP", "US"]);
-  vi.mocked(listServices).mockResolvedValue([{ id: 42, name: "Forest", logo: null }]);
 
   const host = document.createElement("div");
   document.body.append(host);
@@ -75,5 +81,65 @@ it("rejects a delayed detection after a manual country overtakes an unsaved serv
   } finally {
     root.unmount();
     host.remove();
+  }
+});
+
+it("keeps the newly opened service filter through a late local location notification", async () => {
+  vi.mocked(readPreferences).mockResolvedValue({ ...emptyPreferences, catalog: "tmdb-configured" });
+  const peer = await openCountryCache();
+  await peer.clear();
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  // Hold delivery only on the editor's channel. Keep native sender exclusion.
+  const held: (() => void)[] = [];
+  const delay = new AbortController();
+  vi.stubGlobal(
+    "BroadcastChannel",
+    class extends BroadcastChannel {
+      constructor(name: string) {
+        super(name);
+        this.addEventListener(
+          "message",
+          (event) => {
+            event.stopImmediatePropagation();
+            held.push(() => this.dispatchEvent(new MessageEvent("message")));
+          },
+          { signal: delay.signal },
+        );
+      }
+    },
+  );
+  try {
+    root.render(<Editor />);
+    const detect = page.getByRole("button", { name: "Use my location" });
+    await expect.element(detect).toHaveAttribute("aria-disabled", "false");
+    vi.unstubAllGlobals();
+    // The newer receiver sees this broadcast after any queued for the editor.
+    const notified = vi.fn();
+    peer.subscribe(notified);
+    await detect.click();
+    await expect.poll(() => notified.mock.calls.length).toBe(1);
+    const filter = page.getByRole("searchbox", { name: "Search services" });
+    await filter.fill("For");
+    await expect.element(filter).toHaveFocus();
+    delay.abort();
+    flushSync(() => {
+      for (const deliver of held) deliver();
+    });
+    await expect.element(filter).toBeVisible();
+    expect.soft(filter.element()).toHaveValue("For");
+    expect.soft(filter.element()).toHaveFocus();
+    expect(listServices).toHaveBeenCalledExactlyOnceWith("JP");
+
+    await peer.clear();
+    await expect.element(detect).toBeVisible();
+    await expect.element(filter).not.toBeInTheDocument();
+  } finally {
+    vi.unstubAllGlobals();
+    root.unmount();
+    host.remove();
+    await peer.clear();
+    peer.close();
   }
 });

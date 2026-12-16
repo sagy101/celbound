@@ -320,9 +320,6 @@
   border-color: var(--stock);
   color: var(--ink);
 }
-.show-episode-tick:hover {
-  border-color: var(--stock);
-}
 @media (min-width: 760px) {
   .show-episode {
     padding: var(--space-4) 0;
@@ -347,7 +344,10 @@
   transform: scale(0.5);
 }
 @media (hover: hover) {
-  .show-episode-tick[aria-pressed="false"]:hover svg {
+  .show-episode-tick:enabled:hover {
+    border-color: var(--stock);
+  }
+  .show-episode-tick:where([aria-pressed="false"]):hover svg {
     opacity: 1;
     transform: none;
   }

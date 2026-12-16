@@ -14,7 +14,7 @@ export interface CountryCheck {
 }
 export interface CountryCache {
   read(): Promise<Detection | null>;
-  begin(): CountryCheck;
+  begin(refreshOrigin?: () => void): CountryCheck;
   subscribe(listener: () => void): () => void;
   clear(): Promise<void>;
   close(): void;
@@ -78,7 +78,7 @@ export async function openCountryCache(): Promise<CountryCache> {
     subscriptions.clear();
     if (!cleanups) db.close();
   }
-  function begin(): CountryCheck {
+  function begin(refreshOrigin?: () => void): CountryCheck {
     const started = Date.now();
     let canceled = false;
     const registration = transact<IDBValidKey>(db, (store, done) => {
@@ -107,7 +107,16 @@ export async function openCountryCache(): Promise<CountryCache> {
             done(current);
           };
         });
-        if (saved) notify();
+        if (saved) {
+          // Broadcast from the detecting observer so only peers receive the message.
+          const sender = Array.from(subscriptions).find(
+            (updates) => updates.onmessage === refreshOrigin,
+          );
+          if (sender) sender.postMessage(null);
+          else notify();
+          // A committed change still matters after a late cancellation or without a channel.
+          refreshOrigin?.();
+        }
         return saved;
       },
       async cancel() {

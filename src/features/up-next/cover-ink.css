@@ -83,7 +83,7 @@
       background: var(--ink);
       color: var(--paper);
     }
-    .weekly-cover .stock-card:has(h3 a:not([data-touch]):is(:hover, :active)) {
+    .weekly-cover .stock-card:has(h3 a:where(:not([data-touch])):is(:hover, :active)) {
       --ink-stroke: "";
       --number-ink: var(--paper);
       --fold: 1;
