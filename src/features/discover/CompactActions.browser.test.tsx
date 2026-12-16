@@ -353,7 +353,8 @@ it.each(["click", "Enter"])(
     const onView = vi.fn();
     const write = vi.fn();
     const picks = [{ ...pick, poster: "/issue-cat.webp" }];
-    cleanup = mount(
+    const { href } = window.location;
+    const unmount = mount(
       <DiscoverPage
         data={{ season: "Fall", nextSeason: "Winter", picks, sequels: [], upcoming: [] }}
         onView={onView}
@@ -361,8 +362,17 @@ it.each(["click", "Enter"])(
         dismiss={write}
       />,
     );
+    cleanup = () => {
+      unmount();
+      history.replaceState(null, "", href);
+    };
     const book = page.getByRole("link", { name: "Open story · Celbound Last Train" });
     const el = book.element();
+    // Keep less than half the card in view so a slow click cannot become a dwell.
+    const card = el.closest("article");
+    if (!card) throw Error("Missing Discover card");
+    card.style.minHeight = "210vh";
+    await document.fonts.ready;
     el.scrollIntoView({ block: "center", behavior: "instant" });
     const box = el.getBoundingClientRect();
     const frame = window.frameElement?.getBoundingClientRect();

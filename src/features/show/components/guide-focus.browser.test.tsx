@@ -36,6 +36,15 @@ const show = series("Sugar Station", {
 it.each([
   ["save", "100%"],
   ["save", "200%"],
+  ["rotate", "100%"],
+  ["rotate", "200%"],
+  ["rotate-save", "200%"],
+  ["rotate-save", "100%"],
+  ["rotate-scroll", "200%"],
+  ["rotate-scroll-resize", "100%"],
+  ["rotate-scroll-resize", "200%"],
+  ["rotate-refocus", "200%"],
+  ["rotate-interrupt", "200%"],
   ["scroll", "200%"],
   ["refocus", "200%"],
 ] as const)(
@@ -63,6 +72,7 @@ it.each([
         </WatchFeedback>
       </Shell>,
     );
+    const resize = new AbortController();
     try {
       await document.fonts.ready;
       await page.getByRole("button", { name: "Watch another series" }).click();
@@ -82,28 +92,65 @@ it.each([
         expect(tick.getBoundingClientRect().bottom).toBeLessThan(stack.getBoundingClientRect().top);
       };
       clear();
+      // Model browser scroll anchoring during an orientation change.
+      if (action.startsWith("rotate-"))
+        window.addEventListener(
+          "resize",
+          () => {
+            window.scrollBy({ top: -200, behavior: "instant" });
+          },
+          {
+            once: true,
+            signal: resize.signal,
+          },
+        );
       await userEvent.keyboard("{Enter}");
       expect(tick).toBeDisabled();
-      if (action === "scroll") window.scrollBy({ top: innerHeight, behavior: "instant" });
-      if (action === "refocus") previous.focus();
+      if (action.startsWith("rotate-")) {
+        await page.viewport(800, 360);
+        await new Promise(requestAnimationFrame);
+      }
+      if (action === "rotate-scroll-resize") {
+        const before = window.scrollY;
+        window.scrollBy({ top: 3 * innerHeight, behavior: "instant" });
+        await new Promise(requestAnimationFrame);
+        expect(window.scrollY).toBeGreaterThan(before);
+        await page.viewport(800, 390);
+        await new Promise(requestAnimationFrame);
+      }
+      if (action === "rotate-interrupt") {
+        previous.focus();
+        previous.blur();
+      }
+      if (action === "scroll" || action === "rotate-scroll")
+        window.scrollBy({ top: innerHeight, behavior: "instant" });
+      if (action === "refocus" || action === "rotate-refocus") previous.focus();
       const place = window.scrollY;
       release();
       const undo = page.getByRole("button", { name: "Undo", exact: true }).nth(1);
       await expect.element(undo, { timeout: 500 }).toBeEnabled();
-      if (action !== "save") {
+      if (action !== "save" && action !== "rotate-save" && action !== "rotate") {
         expect(window.scrollY).toBe(place);
-        if (action === "refocus") expect(previous).toHaveFocus();
+        if (action === "refocus" || action === "rotate-refocus") expect(previous).toHaveFocus();
         else expect(tick).not.toHaveFocus();
         return;
       }
       clear();
+      if (action === "rotate-save") {
+        const rect = tick.getBoundingClientRect();
+        expect(rect.top).toBeGreaterThanOrEqual(6);
+        expect(rect.bottom + 6).toBeLessThanOrEqual(stack.getBoundingClientRect().top);
+        return;
+      }
       undo.element().focus();
+      if (action === "rotate") await page.viewport(800, 360);
       await userEvent.keyboard("{Enter}");
       await expect
         .element(page.getByText(/Watch history restored/), { timeout: 500 })
         .toBeVisible();
       clear();
     } finally {
+      resize.abort();
       cleanup();
       document.documentElement.style.fontSize = original;
     }
@@ -396,3 +443,66 @@ it("keeps an offscreen episode unfocused after pointer Undo and keyboard Retry u
     style.fontSize = original;
   }
 });
+
+it.each(["uninterrupted", "refocus", "focus then blur"])(
+  "handles a delayed single-episode Undo after %s",
+  async (action) => {
+    await page.viewport(360, 800);
+    const original = document.documentElement.style.fontSize;
+    document.documentElement.style.fontSize = "200%";
+    const held = deferred<{ restored: number; skipped: number }>();
+    const cleanup = mount(
+      <Shell path="/show/7" date="2026-12-14">
+        <WatchFeedback>
+          <ShowPage
+            show={show}
+            onChange={async (change) =>
+              change.kind === "restore" ? { undo: await held.promise } : { undoToken: "episode" }
+            }
+          />
+        </WatchFeedback>
+      </Shell>,
+    );
+    try {
+      await document.fonts.ready;
+      const tick = page.getByRole("button", { name: "Mark S01E22 watched", exact: true }).element();
+      tick.focus();
+      await userEvent.keyboard("{Enter}");
+      const undo = page.getByRole("button", { name: "Undo", exact: true });
+      await expect.element(undo).toBeEnabled();
+      window.scrollBy({ top: 1500, behavior: "instant" });
+      expect(tick.getBoundingClientRect().bottom).toBeLessThan(0);
+      // Match the receipt shortcut without moving the document.
+      undo.element().focus({ preventScroll: true });
+      await userEvent.keyboard("{Enter}");
+      await expect.element(page.getByText("Undoing watch change…")).toBeVisible();
+      expect(tick).toBeDisabled();
+      const season = page.getByRole("button", { name: /^Season 1 / }).element();
+      if (action !== "uninterrupted") {
+        season.focus({ preventScroll: true });
+        expect(season).toHaveFocus();
+        if (action === "focus then blur") season.blur();
+      }
+      const place = window.scrollY;
+      held.resolve({ restored: 1, skipped: 0 });
+      await expect.element(page.getByText(/Watch history restored/)).toBeVisible();
+      expect(tick).toBeEnabled();
+      if (action === "uninterrupted") {
+        expect(tick).toHaveFocus();
+        const box = tick.getBoundingClientRect();
+        expect(box.top).toBeGreaterThanOrEqual(0);
+        expect(
+          tick.contains(document.elementFromPoint(box.left + box.width / 2, box.bottom - 1)),
+        ).toBe(true);
+      } else {
+        expect.soft(window.scrollY).toBe(place);
+        expect.soft(tick).not.toHaveFocus();
+        if (action === "refocus") expect(season).toHaveFocus();
+      }
+    } finally {
+      held.resolve({ restored: 1, skipped: 0 });
+      cleanup();
+      document.documentElement.style.fontSize = original;
+    }
+  },
+);

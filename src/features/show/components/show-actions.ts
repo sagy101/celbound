@@ -34,6 +34,15 @@ interface Submitter {
   hero: Element | null;
 }
 
+// A differently sized cover can change the document offset while the
+// browser keeps this exact episode anchored under the reader.
+function moved(origin: Submitter & { top: number; scrollY: number }) {
+  return (
+    origin.scrollY !== window.scrollY &&
+    Math.abs(origin.button.getBoundingClientRect().top - origin.top) > 2
+  );
+}
+
 export function useShowActions(
   show: LibraryShow,
   onChange: (action: ShowAction) => Promise<ShowChangeResult>,
@@ -47,6 +56,7 @@ export function useShowActions(
         top: number;
         scrollY: number;
         rangeUndo: boolean;
+        guideSave: boolean;
         awaitingRefresh?: LibraryShow;
       })
     | null
@@ -56,10 +66,27 @@ export function useShowActions(
     latestShow.current = show;
     const origin = submitter.current;
     if (pending) {
-      if (!origin?.rangeUndo) return;
-      return cancelOnInput(() => {
+      if (!origin?.button.closest(".show-guide")) return;
+      const stop = cancelOnInput(() => {
         submitter.current = null;
       });
+      if (!origin.guideSave) return stop;
+      // Rotation can reflow the list and re-anchor the page while Watch is disabled.
+      const resize = () => {
+        origin.top = origin.button.getBoundingClientRect().top;
+        origin.scrollY = window.scrollY;
+      };
+      // Remember a separate scroll even if the viewport resizes again.
+      const scroll = () => {
+        if (moved(origin)) submitter.current = null;
+      };
+      window.addEventListener("scroll", scroll);
+      window.addEventListener("resize", resize);
+      return () => {
+        window.removeEventListener("scroll", scroll);
+        window.removeEventListener("resize", resize);
+        stop();
+      };
     }
     // Navigation can resolve before the refreshed show is rendered. Avoid moving
     // focus to a stale Next button that will disappear on the next render.
@@ -79,20 +106,15 @@ export function useShowActions(
       : origin.hero?.querySelector<HTMLElement>(".show-next, .show-finish, .show-current");
     if (!destination?.isConnected) return;
     const guide = destination.closest(".show-guide");
-    // A differently sized cover can change the document offset while the
-    // browser keeps this exact episode anchored under the reader.
-    if (
-      guide &&
-      !origin.rangeUndo &&
-      origin.scrollY !== window.scrollY &&
-      Math.abs(destination.getBoundingClientRect().top - origin.top) > 2
-    )
-      return;
-    // Tabbing to Undo can leave the range command above the viewport.
+    if (guide && !origin.rangeUndo && moved(origin)) return;
     destination.focus({ preventScroll: true });
-    if (origin.rangeUndo && !exposed(destination))
-      destination.scrollIntoView({ block: "nearest", behavior: "instant" });
-    if (guide && destination.matches(":focus-visible")) clearReceipt(destination);
+    if (guide && destination.matches(":focus-visible")) {
+      clearReceipt(destination);
+      // After rotation the old receipt margin can exceed the viewport. Align a hidden
+      // command to the top so that margin cannot push it offscreen again.
+      if (!exposed(destination))
+        destination.scrollIntoView({ block: "start", behavior: "instant" });
+    }
   }, [pending, show]);
   async function apply(action: ShowAction, source: Submitter | null = null, keyboardUndo = false) {
     const isUndo = action.kind === "restore";
@@ -123,6 +145,8 @@ export function useShowActions(
     submitter.current = origin && {
       ...origin,
       rangeUndo,
+      guideSave:
+        action.kind === "episode" && origin.button.matches(".show-episode-tick:focus-visible"),
       top: origin.button.getBoundingClientRect().top,
       scrollY: window.scrollY,
     };

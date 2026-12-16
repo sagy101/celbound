@@ -192,18 +192,35 @@ function reserveWatchSpace(stack: HTMLDivElement | null) {
   if (!stack) return;
   const host = stack.closest("main");
   if (!host) return;
+  // A sticky Undo can be visible while its caption is clipped. Reveal the row on
+  // keyboard entry and rewrap, but preserve the reader’s scroll on height changes.
+  const reveal = (caption: boolean) => {
+    const undo = stack.querySelector(".watch-undo:focus-visible");
+    if (!undo?.parentElement) return;
+    const row = undo.parentElement;
+    const target = caption && row.offsetHeight <= stack.clientHeight ? row : undo;
+    const box = target.getBoundingClientRect();
+    const bounds = stack.getBoundingClientRect();
+    if (box.top < bounds.top || box.bottom > bounds.bottom)
+      target.scrollIntoView({ block: target === undo ? "nearest" : "center", behavior: "instant" });
+  };
+  const onFocus = () => {
+    reveal(true);
+  };
+  stack.addEventListener("focusin", onFocus);
+  let width = stack.clientWidth;
   const measure = () => {
     host.style.setProperty("--watch-stack-height", String(stack.offsetHeight) + "px");
-    // Rotation can clip Undo after Tab interrupts the scroll to a new receipt.
-    stack
-      .querySelector(".watch-undo:focus-visible")
-      ?.scrollIntoView({ block: "nearest", behavior: "instant" });
+    const next = stack.clientWidth;
+    reveal(next !== width);
+    width = next;
   };
   measure();
   const observer = new ResizeObserver(measure);
   observer.observe(stack);
   return () => {
     observer.disconnect();
+    stack.removeEventListener("focusin", onFocus);
     host.style.removeProperty("--watch-stack-height");
   };
 }
