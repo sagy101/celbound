@@ -45,6 +45,49 @@ test("Settings is private and Back returns to the chapter gear", async ({ page }
   await expect(page).toHaveURL(/\/$/);
 });
 
+test("Settings shows the loaded version on chapter navigation and direct visits", async ({
+  page,
+}) => {
+  const expected = "Loaded version e2e-runtime.17";
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("console", (message) => {
+    if (/hydrat|Minified React error/i.test(message.text())) errors.push(message.text());
+  });
+  const health: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/health") health.push(request.url());
+  });
+  await signIn(page, false);
+  const sheet = page.getByRole("dialog", { name: "Settings", exact: true });
+  const checkVersion = async () => {
+    await expect(sheet.getByRole("button", { name: "Discover privacy" })).toBeVisible();
+    await expect(sheet.getByText(expected, { exact: true })).toBeVisible();
+  };
+
+  const loaded = await page.evaluate(() => performance.timeOrigin);
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(page).toHaveURL(/\/library$/);
+  await page.getByRole("button", { name: "Settings", exact: true }).press("Enter");
+  await checkVersion();
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(loaded);
+
+  const response = await page.goto("/settings");
+  if (!response?.ok()) throw Error("Expected a Settings document");
+  // Inspect the original dialog markup separately from the hydrated sheet.
+  const lines = await page.evaluate(
+    (html) => {
+      const doc = new DOMParser().parseFromString(html, "text/html");
+      return Array.from(doc.querySelectorAll("dialog *"), (el) => el.textContent);
+    },
+    await response.text(),
+  );
+  expect(lines).toContain(expected);
+  await checkVersion();
+  expect(health).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
 test("unsaved edits need confirmation, saved region and subscription survive reload", async ({
   page,
 }) => {

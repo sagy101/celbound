@@ -68,6 +68,12 @@
 .discard-settings {
   padding: var(--space-4);
 }
+.settings-version {
+  margin-top: var(--space-4);
+  color: var(--line);
+  font: 500 var(--caption)/1.45 var(--mono);
+  user-select: text;
+}
 .discard-settings[open] {
   display: grid;
   gap: var(--space-3);
