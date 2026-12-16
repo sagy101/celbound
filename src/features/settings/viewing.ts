@@ -1,3 +1,4 @@
+import type { ReportDirectory } from "../streaming/directory-observation";
 import type { EpisodeChoice } from "../streaming/episode-request";
 import { createContext, useContext } from "react";
 import type { ViewingTarget } from "../streaming/viewing-target";
@@ -7,7 +8,9 @@ interface Viewing {
     id: number,
     season?: number,
     choice?: EpisodeChoice,
+    authorize?: (grant: string | null, activeForMs: number) => void,
   ) => Promise<ViewingTarget | null>;
+  reportDirectory?: ReportDirectory;
   loadSeason?: (scope: { id: number; season: number }) => Promise<Listings>;
   issueDate?: string;
   country: string | null;

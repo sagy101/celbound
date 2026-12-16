@@ -1,3 +1,9 @@
+import {
+  availability,
+  deliberate,
+  directoryObserver,
+  type DirectoryObserver,
+} from "./directory-observation";
 import { ViewingAction } from "./ViewingAction";
 import { useDialogPress } from "../../ui/use-dialog-press";
 import { CloseButton } from "../../ui/primitives/button";
@@ -24,8 +30,10 @@ function Availability({
   season,
   target,
   fallback,
+  observer,
 }: Lookup & {
   open: boolean;
+  observer?: DirectoryObserver | undefined;
   target: ViewingTarget | null;
   fallback?: Lookup["load"] | undefined;
 }) {
@@ -49,6 +57,13 @@ function Availability({
     void lookup();
   }, [id, load, open, region, data]);
 
+  const observed = useRef<Listings | "failed" | null>(null);
+  useEffect(() => {
+    if (!open || !observer || !region || !data || observed.current === data) return;
+    observed.current = data;
+    observer.observe(availability(data === "failed" ? "failed" : data[region], services, season));
+  }, [open, observer, region, data, services, season]);
+
   if (!open) return null;
   const name = region && countryName(region);
   return (
@@ -67,6 +82,7 @@ function Availability({
           <ViewingAction
             onPress={() => {
               started.current = false;
+              observed.current = null;
               setData(null);
             }}
           >
@@ -79,6 +95,7 @@ function Availability({
           country={name}
           target={target}
           choice={data[region]}
+          observer={observer}
           services={services}
           season={season}
         />
@@ -99,7 +116,7 @@ function Availability({
         (general ? (
           <section aria-label="Series listings">
             <h3>Series listings</h3>
-            <Availability id={id} open={open} target={null} load={fallback} />
+            <Availability id={id} open={open} observer={observer} target={null} load={fallback} />
           </section>
         ) : (
           <ViewingAction
@@ -135,7 +152,9 @@ export function WhereToWatch({
   const press = useDialogPress();
   const scope = season ? title + " · Season " + String(season) : title;
   const [open, setOpen] = useState(false);
-  const { setDirectoryOpen, readTarget, loadSeason } = useViewing();
+  const { setDirectoryOpen, readTarget, loadSeason, reportDirectory } = useViewing();
+  const [origin, setOrigin] = useState<DirectoryObserver>();
+  const observer = origin?.tmdbId === id ? origin : undefined;
   useEffect(() => {
     if (!open || !setDirectoryOpen) return;
     setDirectoryOpen(true);
@@ -148,13 +167,23 @@ export function WhereToWatch({
   function listings(target: ViewingTarget | null) {
     const goal = target?.episode?.season ?? season;
     if (!goal || !loadSeason) {
-      return <Availability key={key} id={id} open={open} target={target} load={load} />;
+      return (
+        <Availability
+          key={key}
+          id={id}
+          open={open}
+          observer={observer}
+          target={target}
+          load={load}
+        />
+      );
     }
     return (
       <Availability
         key={key + "/" + String(goal)}
         id={id}
         season={goal}
+        observer={observer}
         target={target}
         fallback={load}
         open={open}
@@ -170,7 +199,12 @@ export function WhereToWatch({
         title={season ? "Where to watch Season " + String(season) : undefined}
         aria-label={["Where to watch " + scope, providers].filter(Boolean).join(" · ")}
         aria-haspopup="dialog"
-        onClick={() => {
+        onClick={(event) => {
+          setOrigin(
+            reportDirectory && deliberate(event)
+              ? directoryObserver(id, reportDirectory)
+              : undefined,
+          );
           onOpen?.();
           dialog.current?.showModal();
           setOpen(true);
@@ -200,6 +234,7 @@ export function WhereToWatch({
                 title={title}
                 season={season}
                 progressKeys={progressKeys}
+                observer={observer}
                 episodes={episodes}
               >
                 {listings}

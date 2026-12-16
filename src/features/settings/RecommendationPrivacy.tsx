@@ -1,23 +1,14 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../ui/primitives/button";
 import { Icon } from "../../ui/primitives/icon";
-import { useSettingsRead } from "./catalog";
+import { usePrivacyRefresh } from "./catalog";
 import { readMeasurementStatus } from "./commands";
+import { ResearchControls, usePrivacyRead } from "./ResearchControls";
 
 function Measurement({ onRetry }: { onRetry: () => void }) {
-  const { data, retry } = useSettingsRead(readMeasurementStatus);
+  const { data, retry } = usePrivacyRead(readMeasurementStatus);
   const [retryFocused, setRetryFocused] = useState(false);
-  useEffect(() => {
-    function check() {
-      if (document.visibilityState === "visible" && navigator.onLine) retry();
-    }
-    window.addEventListener("online", check);
-    document.addEventListener("visibilitychange", check);
-    return () => {
-      window.removeEventListener("online", check);
-      document.removeEventListener("visibilitychange", check);
-    };
-  }, [retry]);
+  usePrivacyRefresh(retry);
 
   return (
     <>
@@ -61,8 +52,15 @@ function Measurement({ onRetry }: { onRetry: () => void }) {
   );
 }
 
-export function RecommendationPrivacy() {
-  const [open, setOpen] = useState(false);
+function Disclosure({
+  research = false,
+  open,
+  toggle,
+}: {
+  research?: boolean;
+  open: boolean;
+  toggle: () => void;
+}) {
   const id = useId();
   const trigger = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -76,16 +74,15 @@ export function RecommendationPrivacy() {
         ref={trigger}
         aria-expanded={open}
         aria-controls={id + "-panel"}
-        onClick={() => {
-          setOpen(!open);
-        }}
+        onClick={toggle}
       >
-        <Icon name="discover" />
-        <span>Discover privacy</span>
+        <Icon name={research ? "book" : "discover"} />
+        <span>{research ? "Recommendation research" : "Discover privacy"}</span>
         <Icon name="next" />
       </Button>
       <section id={id + "-panel"} aria-labelledby={id} hidden={!open}>
-        {open && (
+        {open && research && <ResearchControls />}
+        {open && !research && (
           <>
             <p>
               <strong>Measurement</strong> tracks views and follow-up actions like adding a show.
@@ -103,5 +100,26 @@ export function RecommendationPrivacy() {
         )}
       </section>
     </div>
+  );
+}
+
+export function RecommendationPrivacy() {
+  const [open, setOpen] = useState<"diagnostics" | "research" | null>(null);
+  return (
+    <>
+      <Disclosure
+        open={open === "diagnostics"}
+        toggle={() => {
+          setOpen(open === "diagnostics" ? null : "diagnostics");
+        }}
+      />
+      <Disclosure
+        research
+        open={open === "research"}
+        toggle={() => {
+          setOpen(open === "research" ? null : "research");
+        }}
+      />
+    </>
   );
 }

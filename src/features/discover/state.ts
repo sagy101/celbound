@@ -171,7 +171,15 @@ export function dismissedReleases(): ReadonlySet<number> {
   return hidden;
 }
 
-function record(kind: "add" | "dismiss", tmdbId: number, animeId: number) {
+type OnDismissed = (animeId: number, tmdbId: number, expected: string | null) => void;
+
+function record(
+  kind: "add" | "dismiss",
+  tmdbId: number,
+  animeId: number,
+  expected?: string | null,
+  onDismissed?: OnDismissed,
+) {
   z.int().positive().parse(animeId);
   z.int().positive().parse(tmdbId);
   const id = kind === "dismiss" ? animeId : tmdbId;
@@ -206,13 +214,21 @@ function record(kind: "add" | "dismiss", tmdbId: number, animeId: number) {
         now,
       );
       write(key, String(now));
-      if (kind === "dismiss") recordReaction(tmdbId, { kind: "dismissed", at: now });
+      if (kind === "dismiss") {
+        recordReaction(tmdbId, { kind: "dismissed", at: now }, expected);
+        onDismissed?.(animeId, tmdbId, expected ?? null);
+      }
     },
     { behavior: "immediate" },
   );
 }
-export function dismissPick(animeId: number, tmdbId: number) {
-  record("dismiss", tmdbId, animeId);
+export function dismissPick(
+  animeId: number,
+  tmdbId: number,
+  expected?: string | null,
+  onDismissed?: OnDismissed,
+) {
+  record("dismiss", tmdbId, animeId, expected, onDismissed);
 }
 export function recordPickAdded(tmdbId: number, animeId: number) {
   record("add", tmdbId, animeId);

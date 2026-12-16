@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { and, eq, like, lt } from "drizzle-orm";
 import { z } from "zod";
 import type { getDatabase } from "../../../db/client";
@@ -6,59 +6,132 @@ import { followPrefix, followUp } from "./follow-up";
 import { conflict, receiptKey, view, type View } from "./receipt";
 import { kv } from "../../../db/schema";
 import type { DiscoverCard, Ranking } from "../types";
-import { measurementStatus } from "./status.server";
+import { trailerInteractions, type ExposureEvent } from "../../research/exposure-event";
+import { interval, record, researchGap } from "../../research/store.server";
 
 type Database = ReturnType<typeof getDatabase>;
 const day = 86400000;
 const issueKey = "discover/issue/";
 const viewKey = "discover/view/";
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
-const list = z.array(z.strictObject({ id: z.int().positive(), tmdbId: z.int().positive() }));
-const published = z.union([
+type Card = Pick<DiscoverCard, "id" | "tmdbId"> & Partial<Pick<DiscoverCard, "wildcard">>;
+interface Delivery {
+  expected: string | null;
+  publication?: string;
+  sequels?: Card[];
+  upcoming?: Card[];
+}
+function slots(cards: Card[]) {
+  return cards.map(({ id, tmdbId, wildcard = false }) => ({ animeId: id, tmdbId, wildcard }));
+}
+const list = z.array(
   z.strictObject({
-    ranking: z.enum(["local", "unavailable", "claude", "shorter"]),
-    cards: list.max(6),
+    animeId: z.int().positive(),
+    tmdbId: z.int().positive(),
+    wildcard: z.boolean(),
   }),
-  z.strictObject({ ranking: z.literal("archive"), cards: list.max(50) }),
-]);
-export const viewInput = z.strictObject({
-  issue: z.string().regex(/^\d{4}-\d\d-\d\d\/[0-9a-f]{64}$/),
-  id: z.int().positive(),
-  position: z.int().min(1).max(50),
-  lead: z.boolean(),
-  kind: z.enum(["dwell", "action"]),
+);
+const sectionName = z.enum(["picks", "archive", "sequels", "upcoming"]);
+const published = z.strictObject({
+  publication: z.uuid(),
+  period: z.uuid(),
+  ranking: z.enum(["local", "unavailable", "claude", "shorter", "archive"]),
+  picks: list.max(6),
+  archive: list.max(50),
+  sequels: list,
+  upcoming: list,
+  seen: z.array(z.string()),
+  prints: z.partialRecord(sectionName, z.hash("sha256")).default({}),
 });
+const token = z.string().regex(/^\d{4}-\d\d-\d\d\/[0-9a-f]{64}$/);
+const roster = z.strictObject({
+  issue: token,
+  section: sectionName,
+  ids: z.array(z.int().positive()),
+  limit: z.int().positive().nullable(),
+  filtered: z.boolean(),
+  lead: z.boolean(),
+  kind: z.enum(["surfaced", "revealed", "revised"]),
+});
+export type Roster = Omit<z.infer<typeof roster>, "issue">;
+export const viewInput = z.union([
+  roster,
+  z.strictObject({
+    issue: token,
+    id: z.int().positive(),
+    position: z.int().positive(),
+    lead: z.boolean(),
+    kind: z.enum(["dwell", "action", "preview", "browse", ...trailerInteractions, "explanation"]),
+    section: z.enum(["sequels", "upcoming"]).optional(),
+  }),
+]);
 
-// Store only the published list for this section. No titles, preference vectors or account identifiers.
+// The same cards can be delivered twice in a day. Bind the receipt to the
+// publication and its consent period, keeping both UUIDs on the server.
 export function registerIssue(
   db: Database,
-  picks: Pick<DiscoverCard, "id" | "tmdbId">[],
+  picks: Card[],
   ranking: Ranking | "archive",
   now = Date.now(),
+  delivery?: Delivery,
 ) {
-  const enabled = measurementStatus();
-  if (!enabled.seasonal || !picks.length) return null;
-  if (ranking === "archive" && !enabled.archive) return null;
-  const value = JSON.stringify(
-    published.parse({ ranking, cards: picks.map(({ id, tmdbId }) => ({ id, tmdbId })) }),
-  );
-  const issue = dayOf(now) + "/" + createHash("sha256").update(value).digest("hex");
-  db.transaction(() => {
-    for (const [prefix, days] of [
-      [issueKey, 1],
-      [viewKey, 89],
-      [followPrefix, 89],
-    ] as const) {
-      db.delete(kv)
-        .where(and(like(kv.key, prefix + "%"), lt(kv.key, prefix + dayOf(now - days * day))))
+  const archive = ranking === "archive";
+  const scope = archive ? "archive" : "seasonal";
+  const sections = {
+    picks: archive ? [] : slots(picks),
+    archive: archive ? slots(picks) : [],
+    sequels: archive ? [] : slots(delivery?.sequels ?? []),
+    upcoming: archive ? [] : slots(delivery?.upcoming ?? []),
+  };
+  if (!Object.values(sections).some((cards) => cards.length)) return null;
+  return db.transaction(
+    () => {
+      const period = interval(scope, db);
+      if (!period || (delivery && period !== delivery.expected)) return null;
+      const publication = delivery?.publication ?? randomUUID();
+      const value = JSON.stringify(
+        published.parse({ period, publication, ranking, ...sections, seen: [] }),
+      );
+      const issue =
+        dayOf(now) +
+        "/" +
+        createHash("sha256")
+          .update(period + publication)
+          .digest("hex");
+      for (const [prefix, days] of [
+        [issueKey, 1],
+        [viewKey, 89],
+        [followPrefix, 89],
+      ] as const) {
+        db.delete(kv)
+          .where(and(like(kv.key, prefix + "%"), lt(kv.key, prefix + dayOf(now - days * day))))
+          .run();
+      }
+      for (const section of ["picks", "archive", "sequels", "upcoming"] as const) {
+        const cards = sections[section];
+        if (
+          cards.length &&
+          !record(
+            scope,
+            () => ({
+              kind: "exposure",
+              issue: publication,
+              section,
+              observation: { type: "published", cards },
+            }),
+            period,
+            db,
+          )
+        )
+          return null;
+      }
+      db.insert(kv)
+        .values({ key: issueKey + issue, value })
         .run();
-    }
-    db.insert(kv)
-      .values({ key: issueKey + issue, value })
-      .onConflictDoNothing()
-      .run();
-  });
-  return issue;
+      return issue;
+    },
+    { behavior: "immediate" },
+  );
 }
 
 function earlierFollowUp(value: string, prior: number, seen: number) {
@@ -77,80 +150,181 @@ function earlierFollowUp(value: string, prior: number, seen: number) {
   return JSON.stringify(data);
 }
 
+function recordRoster(
+  db: Database,
+  delivery: z.infer<typeof published>,
+  input: z.infer<typeof roster>,
+) {
+  const { issue, section, kind, ids, limit, filtered, lead } = input;
+  const list = delivery[section];
+  const paged = section === "upcoming" || section === "archive";
+  if (
+    !list.length ||
+    (limit !== null) !== paged ||
+    (limit !== null && ids.length > limit) ||
+    (kind === "revealed" && !paged) ||
+    (filtered && section !== "upcoming") ||
+    (lead && (paged || !ids.length))
+  )
+    throw Error("Invalid printed section");
+  const positions = new Map(
+    list.map((card, index) => [card.animeId, { ...card, publishedPosition: index + 1 }]),
+  );
+  let last = 0;
+  const cards = ids.map((id) => {
+    const card = positions.get(id);
+    if (!card || card.publishedPosition <= last) throw Error("Invalid printed order");
+    last = card.publishedPosition;
+    return card;
+  });
+  const key = createHash("sha256")
+    .update(JSON.stringify([ids, limit, filtered, lead]))
+    .digest("hex");
+  if (delivery.prints[section] === key) return;
+  if (
+    record(
+      section === "archive" ? "archive" : "seasonal",
+      () => ({
+        kind: "exposure",
+        issue: delivery.publication,
+        section,
+        observation: { type: kind, cards, lead, limit, filtered },
+      }),
+      delivery.period,
+      db,
+    )
+  ) {
+    delivery.prints[section] = key;
+    db.update(kv)
+      .set({ value: JSON.stringify(delivery) })
+      .where(eq(kv.key, issueKey + issue))
+      .run();
+  }
+}
+
 export function recordView(db: Database, input: z.infer<typeof viewInput>, now = Date.now()) {
-  const enabled = measurementStatus();
-  if (!enabled.seasonal) throw Error("Measurement disabled");
-  const { issue, id, position, lead, kind } = viewInput.parse(input);
-  const date = issue.slice(0, 10);
-  if (date !== dayOf(now) && date !== dayOf(now - day)) throw Error("Issue expired");
-  const row = db
-    .select()
-    .from(kv)
-    .where(eq(kv.key, issueKey + issue))
-    .get();
-  if (!row) throw Error("Issue was not published");
-  const { ranking, cards } = published.parse(JSON.parse(row.value));
-  const archive = ranking === "archive";
-  if (archive && !enabled.archive) throw Error("Archive measurement disabled");
-  const card = cards.find((c) => c.id === id);
-  const publishedPosition = cards.findIndex((c) => c.id === id) + 1;
-  if (!card || position > publishedPosition || (lead && (archive || position !== 1)))
-    throw Error("Card was not published at this position");
-  const { tmdbId } = card;
-  const current: View = {
-    at: now,
-    tmdbId,
-    section: archive ? "archive" : "picks",
-    position,
-    lead,
-    issue,
-    publishedPosition,
-    requested: archive || ranking === "local" ? "local" : "claude",
-    served: ranking === "claude" ? "claude" : "local",
-    fallback: ranking === "unavailable" || ranking === "shorter" ? ranking : null,
-    kind,
-  };
-  const key = viewKey + receiptKey(current);
+  const observation = viewInput.parse(input);
+  const { issue } = observation;
   db.transaction(
-    (tx) => {
-      const row = tx.select().from(kv).where(eq(kv.key, key)).get();
-      if (!row) {
-        tx.insert(kv)
-          .values({ key, value: JSON.stringify(current) })
-          .run();
-        tx.insert(kv)
-          .values({
-            key: followPrefix + receiptKey(current),
-            value: JSON.stringify({ seen: now }),
-          })
-          .run();
+    () => {
+      const period = interval("seasonal", db);
+      if (!period) throw Error("Measurement disabled");
+      const date = issue.slice(0, 10);
+      if (date !== dayOf(now) && date !== dayOf(now - day)) throw Error("Issue expired");
+      const match = eq(kv.key, issueKey + issue);
+      const row = db.select().from(kv).where(match).get();
+      if (!row) throw Error("Issue was not published");
+      const delivery = published.parse(JSON.parse(row.value));
+      const { ranking, publication } = delivery;
+      const archive = ranking === "archive";
+      if (delivery.period !== period || (archive && interval("archive", db) !== period))
+        throw Error("Measurement disabled");
+      if ("ids" in observation) {
+        recordRoster(db, delivery, observation);
         return;
       }
-      // Retain one first view per publication day. Do not credit a policy by write order.
-      const prior = view.parse(JSON.parse(row.value));
-      // Another writer can commit between the server timestamp and this transaction.
-      if (now < prior.at) {
-        tx.update(kv)
-          .set({ value: JSON.stringify(current) })
-          .where(eq(kv.key, key))
-          .run();
-        const match = eq(kv.key, followPrefix + receiptKey(current));
-        const follow = tx.select().from(kv).where(match).get();
-        // Receipts from before follow-up collection stay untracked.
-        if (follow)
-          tx.update(kv)
-            .set({ value: earlierFollowUp(follow.value, prior.at, now) })
-            .where(match)
-            .run();
+      const { id, position, lead, kind, section: release } = observation;
+      const section = release ?? (archive ? "archive" : "picks");
+      const cards = delivery[section];
+      const index = cards.findIndex((c) => c.animeId === id);
+      const card = cards[index];
+      const publishedPosition = index + 1;
+      if (
+        !card ||
+        position > publishedPosition ||
+        (lead && (archive || section === "upcoming" || position !== 1))
+      )
+        throw Error("Card was not published at this position");
+      const placement = { ...card, position, publishedPosition, lead };
+      const payload: ExposureEvent = {
+        kind: "exposure",
+        issue: publication,
+        section,
+        observation: { ...placement, type: kind },
+      };
+      if (kind !== "dwell" && kind !== "action") {
+        if (interval("interactions", db) !== period)
+          throw Error("Interaction measurement disabled");
+        record("interactions", () => payload, period, db);
         return;
       }
-      if (prior.at === now && !prior.ambiguous && conflict(prior, current)) {
-        tx.update(kv)
-          .set({ value: JSON.stringify({ ...prior, ambiguous: true }) })
-          .where(eq(kv.key, key))
+      const slot = section + "/" + String(id);
+      if (
+        !delivery.seen.includes(slot) &&
+        record(archive ? "archive" : "seasonal", () => payload, period, db)
+      ) {
+        delivery.seen.push(slot);
+        db.update(kv)
+          .set({ value: JSON.stringify(delivery) })
+          .where(match)
           .run();
+      }
+      if (release) return;
+      const diagnostic: View = {
+        at: now,
+        tmdbId: card.tmdbId,
+        section: archive ? "archive" : "picks",
+        position,
+        lead,
+        issue,
+        publishedPosition,
+        requested: archive || ranking === "local" ? "local" : "claude",
+        served: ranking === "claude" ? "claude" : "local",
+        fallback: ranking === "unavailable" || ranking === "shorter" ? ranking : null,
+        kind,
+      };
+      // A failure in the older daily rollup must not roll back the qualified event.
+      try {
+        db.$client.transaction(() => {
+          saveDiagnostic(db, diagnostic);
+        })();
+      } catch {
+        researchGap(db);
       }
     },
     { behavior: "immediate" },
   );
+}
+
+// The original first-series-per-day diagnostic has its own follow-up clock.
+function saveDiagnostic(tx: Database, current: View) {
+  const now = current.at;
+  const key = viewKey + receiptKey(current);
+  const row = tx.select().from(kv).where(eq(kv.key, key)).get();
+  if (!row) {
+    tx.insert(kv)
+      .values({ key, value: JSON.stringify(current) })
+      .run();
+    tx.insert(kv)
+      .values({
+        key: followPrefix + receiptKey(current),
+        value: JSON.stringify({ seen: now }),
+      })
+      .run();
+    return;
+  }
+  // Retain one first view per publication day. Do not credit a policy by write order.
+  const prior = view.parse(JSON.parse(row.value));
+  // Another writer can commit between the server timestamp and this transaction.
+  if (now < prior.at) {
+    tx.update(kv)
+      .set({ value: JSON.stringify(current) })
+      .where(eq(kv.key, key))
+      .run();
+    const match = eq(kv.key, followPrefix + receiptKey(current));
+    const follow = tx.select().from(kv).where(match).get();
+    // Receipts from before follow-up collection stay untracked.
+    if (follow)
+      tx.update(kv)
+        .set({ value: earlierFollowUp(follow.value, prior.at, now) })
+        .where(match)
+        .run();
+    return;
+  }
+  if (prior.at === now && !prior.ambiguous && conflict(prior, current)) {
+    tx.update(kv)
+      .set({ value: JSON.stringify({ ...prior, ambiguous: true }) })
+      .where(eq(kv.key, key))
+      .run();
+  }
 }

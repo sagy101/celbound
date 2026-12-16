@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, beforeEach, expect, it, vi } from "vitest";
@@ -8,9 +8,12 @@ import fall from "../../../tests/fixtures/discover/fall.json";
 import { getDatabase, openDatabase } from "../../db/client";
 import { episodes, kv, shows } from "../../db/schema";
 import { hashPassphrase } from "../../lib/passphrase";
+import { researchEvent } from "../research/events";
+import { changeResearch, researchStatus } from "../research/store.server";
+import { comparisonBallots } from "./evaluation/inputs";
+import { freeze } from "./evaluation/snapshot";
 import { setEpisodeWatched } from "../show/tracking";
 import { getArchive } from "./archive-server";
-import { caseFile, readCapture } from "./evaluation/pilot-window";
 import { getDiscover } from "./server";
 import { watchCutoff } from "./watch-cutoff";
 import { currentProfile } from "./state";
@@ -81,6 +84,7 @@ function catalog(
     withdrawSecond = false,
     remapArchive = false,
   } = {},
+  ballots?: string[],
 ) {
   let attempts = 0;
   let maps = 0;
@@ -132,6 +136,12 @@ function catalog(
     }
     if (request.url === "https://api.anthropic.com/v1/messages") {
       attempts++;
+      if (ballots) {
+        const { messages } = z
+          .object({ messages: z.tuple([z.object({ content: z.string() })]) })
+          .parse(await request.json());
+        ballots.push(messages[0].content);
+      }
       return Response.json({
         stop_reason: "end_turn",
         content: [{ type: "text", text: '{"order":[1,2,3]}' }],
@@ -156,7 +166,7 @@ function catalog(
 }
 
 it.each([false, true])(
-  "ranks and freezes only reached seasons when a pending lookup crosses a watch change to %s",
+  "ranks only reached seasons without exporting when a pending lookup crosses a watch change to %s",
   async (watched) => {
     if (!watched) setEpisodeWatched(102, true);
     let edit = false;
@@ -174,10 +184,9 @@ it.each([false, true])(
     vi.stubEnv("DISCOVER_MEASUREMENT", "1");
     edit = true;
     const corrected = await getDiscover();
-    const file = readdirSync(pilot).find((name) => caseFile.test(name));
-    if (!file) throw Error("Expected a pilot snapshot");
-    const [saved] = readCapture(readFileSync(join(pilot, file), "utf8")).cases;
-    expect.soft(saved?.events[0]?.features["Genre: Western"]).toBe(watched ? 1 : undefined);
+    expect.soft(readdirSync(pilot)).toEqual([]);
+    const event = currentProfile([], Date.now()).events["library:1"];
+    expect.soft(event?.features["Genre: Western"]).toBe(watched ? 1 : undefined);
     expect.soft(corrected.ranking).toBe("claude");
     expect(corrected.picks).toEqual((await getDiscover()).picks);
     expect(attempts()).toBe(2);
@@ -334,5 +343,53 @@ it.each([true, false])(
     );
     const cards = await getArchive();
     expect(cards.find((c) => c.id === 21)?.tmdbId).toBe(stable ? 521 : undefined);
+  },
+);
+
+it.each([false, true])(
+  "replays the ballot sent after a pending lookup crosses a watch change to %s and UTC midnight",
+  async (watched) => {
+    if (!watched) setEpisodeWatched(102, true);
+    const midnight = new Date().setUTCHours(24, 0, 0, 0);
+    vi.setSystemTime(midnight - 100);
+    changeResearch({
+      action: "start",
+      revision: researchStatus().revision,
+      providers: true,
+      interactions: false,
+      archive: false,
+      days: 90,
+    });
+    const sent: string[] = [];
+    catalog(
+      (ids) => {
+        if (!ids.includes(1)) return;
+        setEpisodeWatched(102, watched);
+        vi.setSystemTime(midnight);
+      },
+      {},
+      sent,
+    );
+    const served = await getDiscover();
+    const saved = getDatabase()
+      .select()
+      .from(kv)
+      .all()
+      .flatMap(({ key, value }) => {
+        if (!key.startsWith("research/event/")) return [];
+        const { payload } = researchEvent.parse(JSON.parse(value));
+        return payload.kind === "replay" && payload.issue === served.researchPublication
+          ? [payload]
+          : [];
+      });
+    const [replay] = saved;
+    if (!replay) throw Error("Missing replay for the served edition");
+    expect(replay.snapshot.cutoff).toBe(midnight);
+    const signal = replay.snapshot.events.find((event) => event.source === "manual");
+    expect(signal?.features["Genre: Mystery"]).toBe(1);
+    expect(signal?.features["Genre: Western"]).toBe(watched ? 1 : undefined);
+    const [ballot] = await comparisonBallots(freeze([replay.snapshot]));
+    expect(sent).toEqual([JSON.stringify(ballot?.input)]);
+    expect(served.ranking).toBe("claude");
   },
 );

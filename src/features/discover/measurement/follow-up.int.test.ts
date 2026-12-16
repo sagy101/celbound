@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { kv, shows } from "../../../db/schema";
+import { researchStatus } from "../../research/store.server";
+import { shows } from "../../../db/schema";
 import { getDatabase } from "../../../db/client";
 import { changeEpisode, setManualStatus, setSeasonWatched } from "../../show/tracking";
 import { undoWatchChange } from "../../show/watch-undo";
@@ -18,6 +19,8 @@ import {
   pick,
   read,
   start,
+  startMeasurement,
+  stopMeasurement,
 } from "./measurement-fixture";
 
 it.each([
@@ -56,7 +59,7 @@ it.each([
     }
     expect.soft(read().total.feedback[field], String(elapsed)).toBe(expected);
     getDatabase().delete(shows).run();
-    getDatabase().delete(kv).run();
+    getDatabase().$client.exec("DELETE FROM kv WHERE key NOT GLOB 'research/*'");
   }
 });
 
@@ -154,9 +157,7 @@ it.each([
     setManualStatus(id, "dropped");
     expect(read().total.feedback.earlyDrops14).toBe(0);
     // The drop must prove membership even when the removal itself goes unmeasured.
-    vi.stubEnv("DISCOVER_MEASUREMENT", "");
-    removeShow(id);
-    vi.stubEnv("DISCOVER_MEASUREMENT", "1");
+    db.delete(shows).run();
     expect.soft(read().total.starts14.excluded).toBe(1);
 
     clock(2, delay);
@@ -214,7 +215,7 @@ it("preserves tracking on measurement failure and records no signal when disable
     expect(getDatabase().select().from(shows).get()?.manualStatus).toBe("dropped");
     expect(warn).toHaveBeenCalledOnce();
     expect(JSON.stringify(warn.mock.calls)).not.toMatch(/private|901234/);
-    vi.stubEnv("DISCOVER_MEASUREMENT", "");
+    stopMeasurement();
     rememberCard(pick.id, id, {});
     dismissPick(pick.id, pick.tmdbId);
     expect(warn).toHaveBeenCalledOnce();
@@ -378,7 +379,6 @@ it.each([14, 30])("uses the time of a single tap at day %i after a simultaneous 
 it.each([0, 5])(
   "credits the earliest server view despite a delayed commit and %i ms past each deadline",
   (ms) => {
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
     const db = getDatabase();
     const issue = registerIssue(db, [pick], "claude", start - day);
     const later = registerIssue(db, [pick], "local", start - day);
@@ -410,7 +410,6 @@ it.each([0, 5])(
 );
 
 it("credits a dismissal tied with a repeat only after an earlier view is established", () => {
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
   clock(0, 10);
   archiveView();
   clock(0, 20);
@@ -436,7 +435,6 @@ it("ignores an exact first-view tie without hiding a subsequent Add or dismissal
 });
 
 it("replaces a later archive tie on a delayed commit without inventing legacy feedback", () => {
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
   clock(0, 20);
   archiveView(6);
   archiveView(7);
@@ -478,7 +476,6 @@ it.each([0, 1])(
 );
 
 it("rolls back a delayed commit when its follow-up cannot move with it", () => {
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
   clock(0, 20);
   archiveView(7);
   const sql = getDatabase().$client;
@@ -487,17 +484,18 @@ it("rolls back a delayed commit when its follow-up cannot move with it", () => {
   );
   try {
     clock(0);
-    expect(() => {
-      archiveView(6);
-    }).toThrow(/blocked move/);
+    const before = researchStatus();
+    archiveView(6);
+    // Keep the qualified view. Both daily rollup rows must stay at the prior position.
+    expect(researchStatus().gaps).toBe(before.gaps + 1);
     expect(read().archive.later.titles).toBe(1);
+    expect(read().archive.firstSix.titles).toBe(0);
   } finally {
     sql.exec("DROP TRIGGER block_move");
   }
 });
 
 it("keeps archive follow-up separate through a repeat and both exact deadlines", () => {
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
   archiveView();
   clock(0, 1);
   archiveView(6);
@@ -524,7 +522,6 @@ it("keeps archive follow-up separate through a repeat and both exact deadlines",
 it.each(["season", "archive", "tie"] as const)(
   "assigns only the first section across midnight (%s)",
   (first) => {
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
     clock(1, first === "tie" ? 0 : -1);
     if (first === "season") expose();
     else archiveView();
@@ -544,22 +541,22 @@ it.each(["season", "archive", "tie"] as const)(
 );
 
 it("excludes a same-time archive placement tie from both slot groups and honors opt-out", () => {
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
   archiveView();
   archiveView(6);
   clock(1);
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "");
-  recordReaction(id, { kind: "dismissed", at: Date.now() });
   expect(read().archive).toMatchObject({
     total: { titles: 1, feedback: { dismissals14: 0 } },
     firstSix: { titles: 0 },
     later: { titles: 0 },
     ambiguousTitles: 1,
   });
+  stopMeasurement();
+  startMeasurement(false);
+  recordReaction(id, { kind: "dismissed", at: Date.now() });
+  expect(read().archive.total.titles).toBe(0);
 });
 
 it.each(["seasonal", "archive"])("refuses stale archive feedback after %s remapping", (section) => {
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
   rememberArchive([{ ...pick, features: { Mystery: 1 } }]);
   archiveView();
   clock(0, 100);

@@ -1,4 +1,9 @@
-import { captureEdition } from "./evaluation/edition-snapshot";
+import { randomUUID } from "node:crypto";
+import { recordDismissal } from "../research/actions.server";
+import { rankingEvidence } from "../research/ranking.server";
+import { prepareReplay } from "../research/replay.server";
+import { recordSeasonal } from "../research/providers.server";
+import { interval, record } from "../research/store.server";
 import { withContext } from "../../domain/taste/profile";
 import { getDatabase } from "../../db/client";
 import { publicationCredits } from "./publication-credits";
@@ -6,7 +11,7 @@ import { matchSeries } from "../../domain/matching/series";
 import { calendarSeasons } from "../../integrations/anilist/client";
 import { latestVerifiedIdMap, loadIdMap, type TvMapping } from "../../integrations/idmap/client";
 import { watchCutoff, watchVersion } from "./watch-cutoff";
-import { publishedRanking } from "./season-selection";
+import { publishedRanking, type RankingTrace } from "./season-selection";
 import { publicCatalog } from "./catalog";
 import { saveAirtimes } from "./airtimes";
 import { watchProvenance } from "../show/watch-provenance";
@@ -17,7 +22,7 @@ import { labelCredit } from "./source-labels";
 import { observations } from "./library-taste";
 import {
   dismissedIds,
-  dismissPick as recordDismissal,
+  dismissPick as dismiss,
   expireCards,
   pruneArchiveTargets,
   rememberCard,
@@ -29,25 +34,33 @@ import {
 import type { DiscoverCard, DiscoverData } from "./types";
 
 export async function dismissPick(animeId: number, tmdbId: number) {
+  const expected = interval("library");
   // SQLite pointers survive a restart. Warm a missing map before the synchronous write.
   if (!latestVerifiedIdMap()) await loadIdMap();
-  recordDismissal(animeId, tmdbId);
+  dismiss(animeId, tmdbId, expected, recordDismissal);
 }
 
 export async function addDiscoverPick(tmdbId: number, animeId: number) {
-  return addWithReceipt(tmdbId, undefined, () => {
-    // Add verifies anime before downloading metadata. A newer map can arrive during that wait.
-    const mapping = latestVerifiedIdMap();
-    if (
-      mapping?.get(animeId)?.tmdbId !== tmdbId ||
-      hiddenPicks(mapping, dismissedIds()).has(animeId)
-    )
-      throw new Error("This pick has changed. Reload Discover and try again.");
-    recordPickAdded(tmdbId, animeId);
-  });
+  return addWithReceipt(
+    tmdbId,
+    undefined,
+    () => {
+      // Add verifies anime before downloading metadata. A newer map can arrive during that wait.
+      const mapping = latestVerifiedIdMap();
+      if (
+        mapping?.get(animeId)?.tmdbId !== tmdbId ||
+        hiddenPicks(mapping, dismissedIds()).has(animeId)
+      )
+        throw new Error("This pick has changed. Reload Discover and try again.");
+      recordPickAdded(tmdbId, animeId);
+    },
+    animeId,
+  );
 }
 
 export async function getDiscover(): Promise<DiscoverData> {
+  const expected = interval("seasonal");
+  const providers = interval("providers");
   const previous = publicationId();
   const seasons = calendarSeasons(new Date());
   const [season, nextSeason] = seasons;
@@ -106,8 +119,7 @@ export async function getDiscover(): Promise<DiscoverData> {
   const db = getDatabase();
 
   // Ranking may wait for Claude. Keep SQLite available and recheck actions taken in another tab.
-  const directory =
-    process.env.DISCOVER_MEASUREMENT === "1" && process.env.DISCOVER_PILOT_DIR?.trim();
+  const trace: RankingTrace | undefined = expected ? {} : undefined;
   let evidence: EditionEvidence | undefined;
   const draft = await makeEdition(
     current,
@@ -118,13 +130,14 @@ export async function getDiscover(): Promise<DiscoverData> {
     snapshot.library,
     snapshot.weights,
     snapshot.hidden,
-    directory
+    trace
       ? (input) => {
           evidence = input;
         }
       : undefined,
     snapshot.votes,
     season,
+    trace,
   );
   // The crosswalk can refresh during either catalog loading or ranking. Keep
   // the original map for replay, and only carry local matches for unlisted IDs.
@@ -136,7 +149,32 @@ export async function getDiscover(): Promise<DiscoverData> {
       if (local && !publicMapping.has(id) && !latest.has(id)) publication.set(id, local);
     }
   }
-  const { result, stale } = db.transaction(
+  const observed =
+    trace && evidence
+      ? {
+          ...evidence,
+          issue: randomUUID(),
+          season,
+          cutoff: snapshot.profile.at,
+          catalog: premieres,
+          current,
+          mapping,
+          publicMapping,
+          library: new Set(snapshot.library.map((s) => s.tmdbId)),
+          weights: snapshot.weights,
+          context: snapshot.context,
+          trace,
+          draft,
+        }
+      : undefined;
+  const replay =
+    observed?.trace.request &&
+    providers &&
+    providers === expected &&
+    interval("providers") === providers
+      ? prepareReplay(observed, snapshot.profile)
+      : undefined;
+  return db.transaction(
     () => {
       const hidden = hiddenPicks(publication, dismissedIds());
       const { known, labels, publishPick } = publicationCredits(snapshot, latest);
@@ -204,34 +242,28 @@ export async function getDiscover(): Promise<DiscoverData> {
       }
       const label = (s: typeof season) =>
         s.name.charAt(0) + s.name.slice(1).toLowerCase() + " " + String(s.year);
-      const stale = evidence
-        ? evidence.pool.flatMap(({ id }) => {
-            const link = mapping.get(id);
-            return link && !eligible(id, link.tmdbId) ? [id] : [];
-          })
-        : [];
-      return {
-        result: { ...edition, season: label(season), nextSeason: label(nextSeason) },
-        stale,
+      const result = { ...edition, season: label(season), nextSeason: label(nextSeason) };
+      if (!observed) return result;
+      const { issue } = observed;
+      const publicationInput = {
+        ...observed,
+        publishedAt: Date.now(),
+        stale: observed.pool.flatMap(({ id }) => {
+          const link = mapping.get(id);
+          return link && !eligible(id, link.tmdbId) ? [id] : [];
+        }),
+        result,
       };
+      const saved = record("seasonal", () => rankingEvidence(publicationInput), expected);
+      if (
+        saved &&
+        providers === expected &&
+        recordSeasonal(issue, premieres, snapshot.profile.at, providers) &&
+        replay
+      )
+        record("providers", () => replay(publicationInput), providers);
+      return saved ? { ...result, researchPublication: issue } : result;
     },
     { behavior: "immediate" },
   );
-  if (directory && evidence)
-    await captureEdition(
-      directory,
-      {
-        ...evidence,
-        publishedAt: Date.now(),
-        catalog: current,
-        mapping,
-        stale,
-        profile: snapshot.profile,
-        context: snapshot.context,
-        weights: snapshot.weights,
-        library: snapshot.library.map((s) => s.tmdbId),
-      },
-      process.env.DISCOVER_PILOT_FAMILIES?.trim(),
-    );
-  return result;
 }

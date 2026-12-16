@@ -1,3 +1,4 @@
+import { record } from "../research/store.server";
 import { recordReaction } from "../discover/measurement/record-reaction";
 import { eq, like } from "drizzle-orm";
 import { z } from "zod";
@@ -57,6 +58,14 @@ export function setFinishVote(
         .values({ key: prefix + String(tmdbId), value })
         .onConflictDoUpdate({ target: kv.key, set: { value } })
         .run();
+      record("library", () => ({
+        kind: "actions",
+        action: "vote",
+        tmdbId,
+        addedAt: show.addedAt,
+        before: current,
+        after: vote,
+      }));
       recordReaction(tmdbId, { kind: "vote", at, ...vote });
       return { vote, conflict: false };
     },

@@ -1,9 +1,18 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { getDatabase } from "../../db/client";
+import { kv } from "../../db/schema";
+import { deferred } from "../../tests/deferred";
+import { setupSuiteDatabase } from "../../tests/suite-database";
+import { changeResearch, researchStatus } from "../research/store.server";
+import { researchEvent } from "../research/events";
+import { archiveSelection } from "../discover/archive-selection";
 import { seasonalLineup } from "../../integrations/anilist/client";
 import { loadIdMap } from "../../integrations/idmap/client";
 import { makeEdition } from "../discover/edition";
-import { releaseRating } from "./release";
+import { releaseMatch, releaseRating } from "./release";
 import fall from "../../../tests/fixtures/discover/fall.json";
+
+setupSuiteDatabase("edition-rating-");
 
 const catalog = {
   ...fall.data.Page.media[0],
@@ -13,6 +22,7 @@ const catalog = {
   title: { english: "Rainfall", romaji: "Ame" },
   startDate: { year: 2026, month: 10, day: 2 },
 };
+const synopsis = "A quiet town.\n\nA sudden storm.";
 const record = {
   id: 50,
   title: "Ame",
@@ -26,6 +36,12 @@ const page = (idMal: number) =>
     data: { Page: { media: [{ ...catalog, idMal }], pageInfo: { hasNextPage: false } } },
   });
 const mal = vi.fn<typeof fetch>();
+function requestedFields() {
+  const call = mal.mock.calls[0];
+  if (!call) throw Error("Missing MAL request");
+  const query = new URL(new Request(...call).url).searchParams;
+  return query.get("fields")?.split(",");
+}
 const day = 86400000;
 let start = Date.UTC(2026, 9, 1);
 let offset: number;
@@ -60,16 +76,17 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
+  getDatabase().delete(kv).run();
   mal.mockReset();
   vi.useRealTimers();
 });
 
-async function issue() {
+async function issue(archive = false) {
   const media = await seasonalLineup({ year: 2026, name: "FALL" });
   const mapping = await loadIdMap();
-  const data = await makeEdition(media, [], [], [], mapping, [], {}, new Set());
-  const [card] = data.picks;
+  const [card] = archive
+    ? archiveSelection(media, mapping, new Map(), {})
+    : (await makeEdition(media, [], [], [], mapping, [], {}, new Set())).picks;
   if (!card?.ratingKey) throw Error("Expected a published card");
   return { id: card.id, tmdbId: card.tmdbId, ratingKey: card.ratingKey };
 }
@@ -90,6 +107,7 @@ it("rejects a superseded key before lookup and a conflicting release during look
 it.each([0, 12])(
   "checks the fresh TV offset %i when a crosswalk changes during lookup",
   async (nextOffset) => {
+    enable();
     await loadIdMap();
     vi.setSystemTime(start + day - 200);
     const card = await issue();
@@ -102,6 +120,214 @@ it.each([0, 12])(
     const rating = await releaseRating(card.id, card.tmdbId, card.ratingKey);
     if (nextOffset === 0) expect(rating).toEqual({ id: 50, mean: 9, votes: 520 });
     else expect(rating).toBeNull();
+    expect(observations()).toHaveLength(nextOffset === 0 ? 1 : 0);
     expect(mal).toHaveBeenCalledOnce();
   },
 );
+
+function enable(providers = true, archive = false) {
+  changeResearch({
+    action: "start",
+    revision: researchStatus().revision,
+    providers,
+    archive,
+    interactions: false,
+    days: 90,
+  });
+}
+function observations() {
+  return getDatabase()
+    .$client.prepare<[], { value: string }>(
+      "SELECT value FROM kv WHERE key GLOB 'research/event/*' ORDER BY rowid",
+    )
+    .all()
+    .map(({ value }) => researchEvent.parse(JSON.parse(value)))
+    .filter((event) => event.payload.kind === "provider");
+}
+
+it.each([
+  [false, false, false, false],
+  [true, false, false, true],
+  [true, false, true, false],
+  [true, true, true, true],
+] as const)(
+  "captures verified provider results only for the originating scope (providers %s, archive %s, from archive %s)",
+  async (providers, archive, fromArchive, save) => {
+    const card = await issue(fromArchive);
+    enable(providers, archive);
+    mal.mockImplementationOnce(() => {
+      vi.setSystemTime(start + 300);
+      return Promise.resolve(
+        Response.json({
+          ...record,
+          alternative_titles: { en: "Rainfall", ja: "雨" },
+          synopsis,
+        }),
+      );
+    });
+    expect(await releaseRating(card.id, card.tmdbId, card.ratingKey)).toEqual({
+      id: 50,
+      mean: 9,
+      votes: 520,
+    });
+    expect(mal).toHaveBeenCalledOnce();
+    expect(requestedFields()?.includes("synopsis")).toBe(save);
+    const events = observations();
+    expect(events).toHaveLength(save ? 1 : 0);
+    if (save)
+      expect(events[0]).toMatchObject({
+        scope: "providers",
+        payload: {
+          provider: "mal",
+          observedAt: start + 300,
+          animeId: 100,
+          tmdbId: 101,
+          malId: 50,
+          releaseDate: "2026-10-02",
+          section: fromArchive ? "archive" : "seasonal",
+          state: "verified",
+          score: 9,
+          votes: 520,
+          title: "Ame",
+          englishTitle: "Rainfall",
+          originalTitle: "雨",
+          synopsis,
+        },
+      });
+  },
+);
+
+it.each([
+  ["mismatch", { ...record, title: "Unrelated sequel" }, null],
+  ["mismatch", { ...record, id: 51 }, null],
+  ["unscored", { ...record, mean: null, num_scoring_users: 0 }, 0],
+  ["unscored", { ...record, mean: null }, 520],
+  ["unscored", { ...record, num_scoring_users: null }, null],
+  ["unavailable", null, null],
+] as const)(
+  "reports %s without crediting a score to this release %#",
+  async (state, item, votes) => {
+    enable();
+    const card = await issue();
+    mal.mockResolvedValueOnce(
+      item ? Response.json({ ...item, synopsis }) : new Response(null, { status: 503 }),
+    );
+    expect(await releaseRating(card.id, card.tmdbId, card.ratingKey)).toBeNull();
+    expect(mal).toHaveBeenCalledOnce();
+    expect(observations()).toMatchObject([
+      {
+        payload: {
+          provider: "mal",
+          state,
+          score: null,
+          votes,
+          malId: 50,
+          title: state === "unscored" ? "Ame" : null,
+          synopsis: state === "unscored" ? synopsis : null,
+        },
+      },
+    ]);
+  },
+);
+
+it("serves a pre-upgrade card without assuming archive consent", async () => {
+  const [anime] = await seasonalLineup({ year: 2026, name: "FALL" });
+  if (!anime) throw Error("Missing fixture");
+  const match = releaseMatch(anime, (await loadIdMap()).get(anime.id));
+  if (match.kind !== "candidate") throw Error("Missing release");
+  enable();
+  mal.mockResolvedValueOnce(Response.json(record));
+  expect(await releaseRating(anime.id, 101, match.key)).toEqual({ id: 50, mean: 9, votes: 520 });
+  expect(requestedFields()).not.toContain("synopsis");
+  expect(observations()).toEqual([]);
+});
+
+it.each([false, true])(
+  "does not adopt a shared lookup after consent changes (started enrolled %s)",
+  async (active) => {
+    if (active) enable();
+    const card = await issue();
+    const lookup = () => releaseRating(card.id, card.tmdbId, card.ratingKey);
+    const inflight = deferred<Response>();
+    const started = deferred<undefined>();
+    mal.mockImplementationOnce(() => {
+      started.resolve(undefined);
+      return inflight.promise;
+    });
+    const first = lookup();
+    await started.promise;
+    if (active) changeResearch({ action: "stop", revision: researchStatus().revision });
+    enable();
+    const second = lookup();
+    await loadIdMap();
+    inflight.resolve(Response.json({ ...record, synopsis }));
+    const rating = { id: 50, mean: 9, votes: 520 };
+    expect(await Promise.all([first, second])).toEqual([rating, rating]);
+    expect(mal).toHaveBeenCalledOnce();
+    expect(requestedFields()?.includes("synopsis")).toBe(active);
+    expect(observations()).toEqual([]);
+    mal.mockResolvedValueOnce(Response.json({ ...record, synopsis }));
+    expect(await lookup()).toEqual(rating);
+    expect(observations()).toHaveLength(1);
+  },
+);
+
+it.each([undefined, null, 21, "<b>A title</b>", "See https://example.invalid", "x".repeat(4097)])(
+  "keeps the verified rating when the optional synopsis is missing or unsupported %#",
+  async (text) => {
+    enable();
+    const card = await issue();
+    mal.mockResolvedValueOnce(Response.json({ ...record, synopsis: text }));
+    expect(await releaseRating(card.id, card.tmdbId, card.ratingKey)).toEqual({
+      id: 50,
+      mean: 9,
+      votes: 520,
+    });
+    expect(observations()).toMatchObject([{ payload: { score: 9, votes: 520, synopsis: null } }]);
+  },
+);
+
+it("does not request a synopsis when consent changes while checking the release", async () => {
+  enable();
+  const card = await issue();
+  mal.mockResolvedValueOnce(Response.json(record));
+  const pending = releaseRating(card.id, card.tmdbId, card.ratingKey);
+  changeResearch({ action: "stop", revision: researchStatus().revision });
+  enable();
+  expect(await pending).toEqual({ id: 50, mean: 9, votes: 520 });
+  expect(requestedFields()).not.toContain("synopsis");
+  expect(observations()).toEqual([]);
+});
+
+it("keeps the saved synopsis out of the next ranking request and published cards", async () => {
+  enable();
+  const card = await issue();
+  mal.mockResolvedValueOnce(Response.json({ ...record, synopsis }));
+  await releaseRating(card.id, card.tmdbId, card.ratingKey);
+  expect(observations()).toMatchObject([{ payload: { synopsis } }]);
+  const [anime] = await seasonalLineup({ year: 2026, name: "FALL" });
+  if (!anime) throw Error("Missing release");
+  const mapping = new Map(await loadIdMap());
+  mapping.set(101, { tmdbId: 102, season: 1 });
+  const model = vi.fn<typeof fetch>().mockResolvedValueOnce(
+    Response.json({
+      stop_reason: "end_turn",
+      content: [{ type: "text", text: JSON.stringify({ order: [1, 2] }) }],
+    }),
+  );
+  vi.stubEnv("Claude_API_KEY", "fictional");
+  vi.stubGlobal("fetch", model);
+  const edition = await makeEdition(
+    [anime, { ...anime, id: 101, title: "Clouds" }],
+    [],
+    [],
+    [],
+    mapping,
+    [],
+    { "Genre: Mystery": 1 },
+    new Set(),
+  );
+  expect(model).toHaveBeenCalledOnce();
+  expect(model.mock.calls[0]?.[1]?.body).toContain("candidates");
+  expect(JSON.stringify([model.mock.calls, edition])).not.toMatch(/synopsis|sudden storm/);
+});

@@ -1,3 +1,5 @@
+import { generation } from "../research/visit";
+import type { SearchChoice, SearchResult } from "./choice";
 import { tmdbImageUrl } from "../../integrations/tmdb/image";
 import { remakeLabels } from "../show/remake-labels";
 import { isNavigationClick } from "../../ui/navigation-click";
@@ -38,19 +40,35 @@ function Commands({ query }: { query: string }) {
 
 const previewLinkId = (id: number) => rowId(id) + "-link";
 
+type ReportChoice = (data: SearchChoice) => Promise<void>;
+
 function Result({
   hit,
+  rank,
+  surface,
+  onChoice,
   title,
   pick,
   open,
 }: {
-  hit: SearchHit;
+  hit: SearchResult<SearchHit>;
+  rank: number;
+  surface: SearchChoice["surface"];
+  onChoice: ReportChoice | undefined;
   title: string;
   open: (hit: SearchHit, link: HTMLAnchorElement) => void;
   pick: (hit: SearchHit) => void;
 }) {
+  function choose(event: MouseEvent, selection: SearchChoice["selection"]) {
+    const grant = hit.searchGrant;
+    if (!grant || !onChoice || !event.isTrusted || document.visibilityState !== "visible") return;
+    void onChoice({ grant, tmdbId: hit.tmdbId, rank, surface, selection }).catch(() => {
+      console.warn("Could not record this Search choice");
+    });
+  }
   function follow(event: MouseEvent<HTMLAnchorElement>) {
     if (!isNavigationClick(event)) return;
+    choose(event, hit.inLibrary ? "guide" : "preview");
     if (!hit.inLibrary) event.preventDefault();
     open(hit, event.currentTarget);
   }
@@ -104,7 +122,8 @@ function Result({
             className="quick-add"
             title="Add"
             aria-label={"Add " + title}
-            onClick={() => {
+            onClick={(event) => {
+              if (isNavigationClick(event)) choose(event, "quick-add");
               pick(hit);
             }}
           >
@@ -117,6 +136,7 @@ function Result({
 }
 export function SearchPage({
   shows,
+  onChoice,
   catalogConfigured = true,
   read,
   lookup,
@@ -126,12 +146,17 @@ export function SearchPage({
 }: {
   read?: (id: number) => Promise<Details>;
   lookup?: (id: number) => Promise<Listings>;
-  shows: SearchTitle[];
+  shows: SearchResult<SearchTitle>[];
+  onChoice?: ReportChoice;
   catalogConfigured?: boolean;
-  search: (query: string) => Promise<SearchHit[]>;
+  search: (query: string) => Promise<SearchResult<SearchHit>[]>;
 } & AddActions) {
   const { value, setValue, input } = useSearchInput();
   const story = usePreview();
+  const [visit] = useState(() => generation);
+  async function report(data: SearchChoice) {
+    if (visit === generation) await onChoice?.(data);
+  }
   const query = value.trim();
   const { enough, result, retry } = useSearchResults(catalogConfigured ? query : "", search);
   const { picked, pick, back, open, added } = useSearchInsert(
@@ -281,8 +306,17 @@ export function SearchPage({
             {query && (
               <section className="search-results" aria-label="Shows">
                 <ul>
-                  {hits.map((hit) => (
-                    <Result open={open} title={label(hit)} hit={hit} key={hit.tmdbId} pick={pick} />
+                  {hits.map((hit, index) => (
+                    <Result
+                      onChoice={onChoice && report}
+                      rank={index + 1}
+                      surface={index < local.length ? "library" : "catalog"}
+                      open={open}
+                      title={label(hit)}
+                      hit={hit}
+                      key={hit.tmdbId}
+                      pick={pick}
+                    />
                   ))}
                 </ul>
               </section>

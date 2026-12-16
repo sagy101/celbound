@@ -19,6 +19,8 @@ const trailer = z.object({
 });
 export const showSchema = result.extend({
   original_name: z.string(),
+  vote_average: z.number().min(0).max(10).nullish().catch(null),
+  vote_count: z.int().nonnegative().nullish().catch(null),
   overview: z.string(),
   status: z.string(),
   backdrop_path: imagePath,

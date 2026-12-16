@@ -1,6 +1,7 @@
 import { hiddenPicks, release } from "./release";
 import { discoverCard } from "./discover-card";
 import type { Candidate } from "../../domain/recommend/rank";
+import type { RankingTrace } from "./season-selection";
 import { rankSeason } from "./model-ranking";
 import type { Features } from "../../domain/taste/profile";
 import type { calendarSeasons } from "../../integrations/anilist/client";
@@ -36,6 +37,7 @@ export async function makeEdition(
   observe?: (evidence: EditionEvidence) => void,
   votes: ReadonlyMap<number, FinishVote> = new Map(),
   season?: ReturnType<typeof calendarSeasons>[0],
+  trace?: RankingTrace,
 ) {
   const known = new Map(library.map((s) => [s.tmdbId, s])),
     recommended = fanGroups(known, mapping, seeds),
@@ -100,7 +102,7 @@ export async function makeEdition(
       dismissed: hidden,
     });
   }
-  const selection = await rankSeason(candidates, weights, mapping, season);
+  const selection = await rankSeason(candidates, weights, mapping, season, trace);
   const picks = selection.picks.flatMap((p) => {
     const c = cards.get(p.id);
     if (!c) return [];

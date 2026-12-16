@@ -1,4 +1,5 @@
 import { DatabaseSync } from "node:sqlite";
+import { changeResearch, researchStatus } from "../features/research/store.server";
 import { outcomes } from "../features/discover/measurement/outcomes";
 import { recordView, registerIssue } from "../features/discover/measurement/exposure";
 import { randomBytes } from "node:crypto";
@@ -280,11 +281,16 @@ it.each(["Search", "Discover"])(
     const db = getDatabase();
     const reader = new DatabaseSync(join(dir, "tracktv.sqlite"), { readOnly: true });
     const report = () => outcomes(reader, start + 31 * day).total;
-    const enabled = process.env.DISCOVER_MEASUREMENT;
-    vi.stubEnv("DISCOVER_MEASUREMENT", "1");
     vi.useFakeTimers({ toFake: ["Date"] });
     try {
       vi.setSystemTime(start);
+      changeResearch({
+        action: "start",
+        revision: researchStatus(db).revision,
+        archive: false,
+        interactions: false,
+        days: 90,
+      });
       const issue = registerIssue(db, [{ id: 1, tmdbId: tv }], "local");
       if (!issue) throw Error("No issue");
       recordView(db, { issue, id: 1, position: 1, lead: true, kind: "action" });
@@ -305,7 +311,6 @@ it.each(["Search", "Discover"])(
     } finally {
       reader.close();
       vi.useRealTimers();
-      vi.stubEnv("DISCOVER_MEASUREMENT", enabled);
     }
   },
 );

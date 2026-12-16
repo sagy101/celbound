@@ -17,19 +17,22 @@ export const ratingDetails = z.object({
   id: z.int().positive(),
   title: z.string().trim().min(1),
   alternative_titles: z.object({ en: z.string().nullish(), ja: z.string().nullish() }).nullish(),
+  synopsis: z.string().nullish().catch(null),
   start_date: z.iso.date(),
   media_type: z.enum(["tv", "ona", "special", "movie", "ova", "music", "tv_special"]),
   mean: z.number().min(1).max(10).nullish(),
   num_scoring_users: z.int().nonnegative().nullish(),
 });
 type RecordDetails = z.infer<typeof ratingDetails>;
+export type RatingObservation = RecordDetails | "mismatch" | "unavailable";
 const fields = "id,title,alternative_titles,media_type,start_date,mean,num_scoring_users";
 const active = new Map<number, Promise<RecordDetails | null>>();
 let retryAt = 0;
-async function lookup(id: number, client: string) {
+async function lookup(id: number, client: string, includeSynopsis: boolean) {
+  const requested = includeSynopsis ? fields + ",synopsis" : fields;
   try {
     const res = await fetch(
-      "https://api.myanimelist.net/v2/anime/" + String(id) + "?fields=" + fields,
+      "https://api.myanimelist.net/v2/anime/" + String(id) + "?fields=" + requested,
       {
         method: "GET",
         redirect: "error",
@@ -55,22 +58,31 @@ async function lookup(id: number, client: string) {
 }
 
 // Configuring the server client ID requires prior operator approval of MAL's terms.
-// Only overlapping reads share a response. Never retain scores or request prose.
-export async function ratingFor(release: Release): Promise<Rating | null> {
+// Only the initiating lookup can contribute a new observation. Other readers
+// can share the response for display, even if their consent interval differs.
+export async function ratingFor(
+  release: Release,
+  observeWithSynopsis?: (item: RatingObservation) => void,
+): Promise<Rating | null> {
   const client = process.env.MAL_CLIENT_ID?.trim();
   if (!client) return null;
   const id = release.id;
   let inflight = active.get(id);
+  const initiated = !inflight;
   if (!inflight) {
     if (active.size >= 2 || Date.now() < retryAt) return null;
-    inflight = lookup(id, client).finally(() => {
+    inflight = lookup(id, client, !!observeWithSynopsis).finally(() => {
       active.delete(id);
     });
     active.set(id, inflight);
   }
   const item = await inflight;
-  if (!item) return null;
+  if (!item) {
+    if (initiated) observeWithSynopsis?.("unavailable");
+    return null;
+  }
   const rating = matchRating(release, item);
+  if (initiated) observeWithSynopsis?.(rating === "mismatch" ? "mismatch" : item);
   return typeof rating === "string" ? null : rating;
 }
 

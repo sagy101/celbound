@@ -1,9 +1,11 @@
+import type { TrailerInteraction } from "../../research/exposure-event";
 type ViewKind = "dwell" | "action";
 export type OnView = (view: {
   id: number;
   position: number;
   lead: boolean;
-  kind: ViewKind;
+  kind: ViewKind | TrailerInteraction | "preview" | "explanation" | "browse";
+  section?: "sequels" | "upcoming";
 }) => Promise<void> | void;
 
 export async function reportView(save: () => Promise<void> | void) {
@@ -19,13 +21,29 @@ export async function reportView(save: () => Promise<void> | void) {
 }
 
 // The grid and its open story share the first view, including an in-flight save.
-export function distinctViews(send: OnView): OnView {
+export function distinctViews(
+  send: OnView,
+  interactions: boolean | undefined,
+  section?: "sequels" | "upcoming",
+): OnView {
   const seen = new Set<number>();
   return async (view) => {
+    const observation = section ? { ...view, section } : view;
+    if (view.kind !== "dwell" && view.kind !== "action") {
+      // Optional interactions can repeat. Retrying an ambiguous response would double-count it.
+      if (interactions && document.visibilityState === "visible") {
+        try {
+          await send(observation);
+        } catch {
+          console.warn("Could not record this Discover interaction");
+        }
+      }
+      return;
+    }
     if (seen.has(view.id)) return;
     seen.add(view.id);
     try {
-      await send(view);
+      await send(observation);
     } catch (error) {
       seen.delete(view.id);
       throw error;

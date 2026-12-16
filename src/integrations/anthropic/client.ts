@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { postRanking } from "./transport";
+import { reportedUsage, type RankingRun } from "./usage";
 
 export interface RankingInput {
   preferences: [string, number][];
@@ -58,15 +59,33 @@ export function decodeRanking(text: string, count: number) {
   return order;
 }
 
-export async function requestRanking(key: string, input: RankingInput) {
+export async function requestRanking(
+  key: string,
+  input: RankingInput,
+  trace?: { run?: RankingRun },
+) {
+  const start = trace ? performance.now() : 0;
+  let usage: RankingRun["usage"];
   try {
+    const body = rankingBody(input);
     const response = await postRanking(fetch, key, {
       endpoint: "messages",
-      body: rankingBody(input),
+      body,
       signal: AbortSignal.timeout(6000),
     });
     if (!response.ok) throw new RankingError("HTTP " + String(response.status));
-    const { content } = plainRankingMessage.parse(await response.json());
+    const reply = z.looseObject({}).parse(await response.json());
+    // A malformed answer may still have consumed tokens. Usage never decides ranking.
+    if (trace) {
+      const counts = reportedUsage.safeParse(reply);
+      if (
+        counts.success &&
+        counts.data.model === body.model &&
+        counts.data.usage.output_tokens <= body.max_tokens
+      )
+        usage = counts.data.usage;
+    }
+    const { content } = plainRankingMessage.parse(reply);
     return decodeRanking(content[0].text, input.candidates.length);
   } catch (error) {
     if (error instanceof RankingError) throw error;
@@ -76,5 +95,7 @@ export async function requestRanking(key: string, input: RankingInput) {
       throw new RankingError("Timeout");
     if (error instanceof TypeError) throw new RankingError("Transport failed");
     throw error;
+  } finally {
+    if (trace) trace.run = { elapsedMs: Math.round(performance.now() - start), usage };
   }
 }

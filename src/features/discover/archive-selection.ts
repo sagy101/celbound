@@ -25,7 +25,7 @@ export function archiveSelection(
     if (!anime || !mapped) throw Error("Unmapped archive pick");
     const source = sources.get(pick.id);
     return {
-      ...discoverCard(anime, mapped, false),
+      ...discoverCard(anime, mapped, false, "archive"),
       ...pick,
       why: pick.why === "Popular this season" ? "From an earlier season" : pick.why,
       ...(source?.title && !pick.wildcard ? { source } : {}),

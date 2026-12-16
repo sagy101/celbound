@@ -540,7 +540,7 @@ it("opens a muted screening from a card, then stops on Escape and returns focus"
   await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
 });
 
-it("reports deliberate seasonal actions only, independently of whether tracking succeeds", async () => {
+it("reports deliberate upcoming and seasonal actions independently of tracking", async () => {
   const root = testRoot();
   const view = vi.fn();
   const save = vi.fn<AddPick>().mockResolvedValue({ inserted: true });
@@ -548,9 +548,11 @@ it("reports deliberate seasonal actions only, independently of whether tracking 
     root.render(<DiscoverPage data={data} onView={view} add={save} dismiss={vi.fn()} />);
   });
   await page.getByRole("button", { name: "Add Blue Hour" }).click();
-  expect(view).not.toHaveBeenCalled();
   await page.getByRole("button", { name: "Add Last Train" }).click();
-  expect(view.mock.calls).toEqual([[{ id: 2, lead: true, position: 1, kind: "action" }]]);
+  expect(view.mock.calls).toEqual([
+    [{ id: 3, section: "upcoming", lead: false, position: 1, kind: "action" }],
+    [{ id: 2, lead: true, position: 1, kind: "action" }],
+  ]);
   expect(save).toHaveBeenCalledWith(20, 2);
 });
 

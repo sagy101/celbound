@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import type { TrailerInteraction } from "../research/exposure-event";
 import { cancelOnInput } from "../../ui/focus-visible";
 import { restoreStoryFocus } from "./restore-story-focus";
 import { restoreScreeningFocus, watchScreening } from "./watch-screening";
@@ -87,19 +88,25 @@ export function Trailer({
   title,
   start,
   onStart,
+  onTrailer,
 }: {
   url: string;
   title: string;
   start: boolean;
   onStart: (() => void) | undefined;
+  onTrailer?: ((kind: TrailerInteraction) => void) | undefined;
 }) {
   const [state, setState] = useState<
     "closed" | "opening" | "mounted" | "loaded" | "small" | "stalled"
   >(start ? "opening" : "closed");
+  // Keep the originating placement and consent until this request settles.
+  const pending = useRef(start ? onTrailer : undefined);
+  const [responded, setResponded] = useState(false);
   // A catalog correction must not pass the original Play gesture to a new clip.
   const [source, setSource] = useState(url);
   if (source !== url) {
     setSource(url);
+    setResponded(false);
     setState("closed");
   }
   const loaded = state === "loaded";
@@ -120,6 +127,11 @@ export function Trailer({
       screening.current = null;
     };
   }, []);
+  useEffect(() => {
+    if (open) return;
+    if (stalled) pending.current?.("trailer-timeout");
+    pending.current = undefined;
+  }, [open, stalled]);
   useEffect(() => {
     if (start) onStart?.();
   }, [start, onStart]);
@@ -155,7 +167,15 @@ export function Trailer({
           onKeyDown={(event) => {
             if (event.key === "Enter" && event.repeat) event.preventDefault();
           }}
-          onClick={() => {
+          onClick={(event) => {
+            if (!open) {
+              pending.current =
+                event.isTrusted && !event.defaultPrevented && document.visibilityState === "visible"
+                  ? onTrailer
+                  : undefined;
+              pending.current?.(responded ? "trailer-replay" : "play");
+              setResponded(false);
+            }
             // Restore only on an explicit close. Scrolling away, hiding the
             // tab or opening another dialog must leave the reader in place.
             const panel = screening.current;
@@ -173,7 +193,15 @@ export function Trailer({
         >
           {open ? "Close trailer" : stalled ? "Retry trailer" : "Play trailer"}
         </button>
-        <a id={clip + "-external"} href={url} target="_blank" rel="noreferrer">
+        <a
+          id={clip + "-external"}
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          onClick={(event) => {
+            if (event.isTrusted && !event.defaultPrevented) onTrailer?.("trailer-external");
+          }}
+        >
           Watch on YouTube
         </a>
         {open && (
@@ -215,8 +243,13 @@ export function Trailer({
               }
               allow="autoplay; fullscreen; encrypted-media"
               allowFullScreen
-              onLoad={() => {
+              onLoad={(event) => {
                 // Loading the frame tells us nothing about playback or audio.
+                if (event.isTrusted && state === "mounted" && pending.current) {
+                  pending.current("trailer-frame");
+                  pending.current = undefined;
+                  setResponded(true);
+                }
                 setState((current) => (current === "mounted" ? "loaded" : current));
               }}
             />

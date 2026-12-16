@@ -24,20 +24,15 @@ function record(tmdbId: number, reaction: Reaction, archive: boolean) {
   // A successful insertion can establish a re-add from any retained publication day.
   const lookback = reaction.kind === "added" ? 89 : days + 1;
   const oldest = followPrefix + new Date(at - lookback * day).toISOString().slice(0, 10);
-  const canWrite = (key: string) => archive || !key.includes("/archive/");
   const receipts = db
     .select()
     .from(kv)
     .where(sql`${kv.key} GLOB ${followPrefix + "*/" + String(tmdbId)} AND ${kv.key} >= ${oldest}`)
     .all()
-    // Archive opt-out stops new reactions. A retained membership can still
-    // distinguish a seasonal re-add from a first Add.
-    .filter((row) => reaction.kind === "added" || canWrite(row.key))
+    .filter((row) => archive || !row.key.includes("/archive/"))
     .map((row) => ({ key: row.key, data: followUp.parse(JSON.parse(row.value)) }));
   // A delayed writer can still establish an earlier view. Credit only on read.
-  const rows = receipts.filter(
-    ({ key, data }) => canWrite(key) && at >= data.seen && at <= data.seen + days * day,
-  );
+  const rows = receipts.filter(({ data }) => at >= data.seen && at <= data.seen + days * day);
   if (!rows.length) return;
   // Only compute a proof for an enabled, in-window completion.
   let digest: string | undefined;
@@ -102,8 +97,8 @@ function record(tmdbId: number, reaction: Reaction, archive: boolean) {
 
 // The nested transaction rolls back partial measurements without failing
 // the enclosing watch, vote or Add transaction.
-export function recordReaction(tmdbId: number, reaction: Reaction) {
-  const { seasonal, archive } = measurementStatus();
+export function recordReaction(tmdbId: number, reaction: Reaction, expected?: string | null) {
+  const { seasonal, archive } = measurementStatus(expected);
   if (!seasonal) return;
   try {
     record(tmdbId, reaction, archive);

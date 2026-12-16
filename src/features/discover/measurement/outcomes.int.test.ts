@@ -16,6 +16,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
+import { changeResearch } from "../../research/store.server";
 import { openDatabase } from "../../../db/client";
 import { episodes, kv, shows, watchStates } from "../../../db/schema";
 import type { Ranking } from "../types";
@@ -26,15 +27,19 @@ const asOf = Date.UTC(2025, 4, 26, 12);
 const iso = (at: number) => new Date(at).toISOString();
 const roots: string[] = [];
 afterEach(() => {
-  vi.unstubAllEnvs();
+  vi.useRealTimers();
   for (const root of roots.splice(0)) rmSync(root, { force: true, recursive: true });
 });
 
 function fixture() {
-  vi.stubEnv("DISCOVER_MEASUREMENT", "1");
+  vi.useFakeTimers({ toFake: ["Date"], now: asOf - 91 * day });
   const root = mkdtempSync(join(tmpdir(), "outcomes ?-"));
   roots.push(root);
   const db = openDatabase(root);
+  changeResearch(
+    { action: "start", revision: 0, archive: true, interactions: false, days: 180 },
+    db,
+  );
   const path = join(root, "tracktv.sqlite");
   const close = () => {
     db.$client.close();
@@ -179,6 +184,7 @@ it("deduplicates first retained exposures, freezes mature windows and keeps a pr
   mark(3, 2, seen + 3);
   mark(4, 1, asOf - 1);
   const path = close();
+  const files = readdirSync(root);
   const saved = readFileSync(path);
   // The API and standalone command must agree on the same checkpoint, even across UTC weeks.
   const first = run(path, iso(asOf));
@@ -213,7 +219,7 @@ it("deduplicates first retained exposures, freezes mature windows and keeps a pr
   );
   expect(run(path, iso(asOf)).stdout).toEqual(first.stdout);
   expect(readFileSync(path)).toEqual(saved);
-  expect(readdirSync(root)).toEqual(["tracktv.sqlite"]);
+  expect(readdirSync(root)).toEqual(files);
 });
 
 it("attributes both clocks to the first displayed placement, including each fallback path", () => {
@@ -545,7 +551,6 @@ it("does not count an episode predating the current library membership as a new 
 });
 
 it("withholds interrupted first views before scoring without promoting repeats or section ties", () => {
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
   const { root, view, mark, close } = fixture();
   const since = asOf - 31 * day;
   const before = since - 1;
@@ -570,6 +575,7 @@ it("withholds interrupted first views before scoring without promoting repeats o
   view(7, since, "local");
   view(7, since, "claude");
   const path = close();
+  const files = readdirSync(root);
   const saved = readFileSync(path);
   const all = inspect(path);
   expect(all).not.toHaveProperty("continuousSince");
@@ -621,7 +627,7 @@ it("withholds interrupted first views before scoring without promoting repeats o
     /tmdbId|private title|discover\/view|[a-f0-9]{64}|tracktv.sqlite/,
   );
   expect(readFileSync(path)).toEqual(saved);
-  expect(readdirSync(root)).toEqual(["tracktv.sqlite"]);
+  expect(readdirSync(root)).toEqual(files);
 });
 
 it("requires a canonical UTC resumption no later than the cutoff", () => {

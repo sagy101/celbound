@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { getDatabase } from "../../../db/client";
 import { changeEpisode, setManualStatus, setSeasonWatched } from "../../show/tracking";
 import { setFinishVote } from "../../show/finish-votes";
@@ -15,12 +15,13 @@ import {
   pick,
   read,
   start,
+  startMeasurement,
+  stopMeasurement,
 } from "./measurement-fixture";
 
 it.each(["tied Add", "completion", "early drop", "cleared vote", "dismissal"])(
   "keeps membership evidence from %s separate from reaction credit after removal and re-add",
   (signal) => {
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
     const prior = signal !== "dismissal";
     if (prior && signal !== "tied Add") library(3);
     clock(0, 1);
@@ -66,7 +67,6 @@ it.each(["tied Add", "completion", "early drop", "cleared vote", "dismissal"])(
 it.each(["repeat", "archive"])(
   "uses an older %s receipt as evidence of removal without backfilling the first view",
   (section) => {
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
     expose();
     const db = getDatabase().$client;
     db.exec("DELETE FROM kv WHERE key GLOB 'discover/follow/*'");
@@ -130,7 +130,6 @@ it.each([
 ] as const)(
   "keeps a later %s view's Clear across a re-add %i ms later after the original vote expires",
   (section, delay) => {
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
     expose();
     clock(1);
     library(3);
@@ -176,7 +175,7 @@ it.each([
     clock(1);
     expose();
     clock(31, ms);
-    if (!enabled) vi.stubEnv("DISCOVER_MEASUREMENT", "");
+    if (!enabled) stopMeasurement();
     setFinishVote(id, null, vote.revision);
     removeShow(id);
     expect(read(32).total).toMatchObject({
@@ -189,7 +188,6 @@ it.each([
 it.each(["repeat", "archive"])(
   "uses a later %s view's tied re-add without backfilling the first view",
   (section) => {
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
     expose();
     getDatabase().$client.exec("DELETE FROM kv WHERE key GLOB 'discover/follow/*'");
     clock(1);
@@ -271,7 +269,6 @@ it.each([
 ] as const)(
   "keeps a %s repeat's re-add decision after expiry (prior Add %s, repeat on day %i)",
   (section, added, repeat) => {
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
     expose();
     clock(1);
     if (added) {
@@ -328,9 +325,8 @@ it.each([
 });
 
 it.each(["added", "dismissed"] as const)(
-  "checks prior membership on a seasonal Add after archive opt-out (archive reaction %s)",
+  "does not carry prior membership into a new seasonal-only interval (archive reaction %s)",
   (kind) => {
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
     archiveView();
     clock(1);
     if (kind === "added") library(2);
@@ -344,7 +340,8 @@ it.each(["added", "dismissed"] as const)(
     const original = archive.get();
     expect(original).toBeDefined();
 
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "");
+    stopMeasurement();
+    startMeasurement(false);
     clock(3);
     expose();
     clock(4);
@@ -354,19 +351,14 @@ it.each(["added", "dismissed"] as const)(
     changeEpisode(1, true);
     clock(6);
     changeEpisode(2, true);
-    expect(archive.get()).toEqual(original);
-
-    const hits = kind === "added" ? 0 : 1;
-    const expected = {
-      starts14: { hits, excluded: 1 - hits, eligible: hits },
-      continuation30: { hits, eligible: hits },
-    };
-    expect(read(89).archive.total).toMatchObject(expected);
+    expect(archive.get()).toBeUndefined();
+    expect(read(89).archive.total.titles).toBe(0);
     clock(90);
     registerIssue(db, [pick], "local");
     expect(archive.get()).toBeUndefined();
     expect(read(90).total).toMatchObject({
-      ...expected,
+      starts14: { hits: 1, excluded: 0, eligible: 1 },
+      continuation30: { hits: 1, eligible: 1 },
       feedback: { adds14: 1, dismissals14: 0 },
     });
   },

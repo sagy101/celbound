@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { getDatabase } from "../../../db/client";
 import { changeEpisode } from "../../show/tracking";
 import { recordView, registerIssue } from "./exposure";
@@ -15,7 +15,6 @@ import {
 } from "./measurement-fixture";
 
 it("warns when yesterday's issue at resumption can expire even after cleanup removes the evidence", () => {
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
   clock(-1, day - 1);
   archiveView();
   clock(0, 1);
@@ -60,7 +59,6 @@ it.each([
 ] as const)(
   "separates %s starts by the first view's feedback receipt (starter tracked %s)",
   (section, tracked) => {
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
     const db = getDatabase();
     const issue = registerIssue(
       db,
@@ -115,7 +113,6 @@ it.each([
 );
 
 function publishPair(archive: boolean, todayFirst: boolean, delay = 0) {
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
   const db = getDatabase();
   for (const date of todayFirst ? [start, start - day] : [start - day, start]) {
     const issue = registerIssue(db, [pick], archive ? "archive" : "local", date);

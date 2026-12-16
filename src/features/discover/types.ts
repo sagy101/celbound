@@ -11,6 +11,7 @@ export interface DiscoverCard {
   score: number | null;
   ratingKey?: string;
   archiveIssue?: string;
+  archiveInteractions?: boolean;
   why: string;
   source?: { tmdbId: number; title: string; ambiguous?: true };
   wildcard: boolean;
@@ -20,6 +21,8 @@ export interface DiscoverCard {
 export type Ranking = "local" | "shorter" | "unavailable" | "claude";
 export interface DiscoverData {
   ranking?: Ranking;
+  researchPublication?: string;
+  researchInteractions?: boolean;
   season: string;
   nextSeason: string;
   sequels: DiscoverCard[];

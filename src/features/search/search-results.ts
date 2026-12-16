@@ -1,8 +1,12 @@
+import type { SearchResult } from "./choice";
 import { useEffect, useState } from "react";
 import type { SearchHit } from "../show/types";
 import type { SearchTitle } from "../show/library-views";
 
-export function libraryMatches(shows: SearchTitle[], query: string): SearchHit[] {
+export function libraryMatches(
+  shows: SearchResult<SearchTitle>[],
+  query: string,
+): SearchResult<SearchHit>[] {
   if (!query) return [];
   const term = query.toLowerCase();
   return shows
@@ -15,9 +19,12 @@ export function libraryMatches(shows: SearchTitle[], query: string): SearchHit[]
 const graphemes = new Intl.Segmenter("en", { granularity: "grapheme" });
 
 type Lookup = { query: string; attempt: number } & (
-  { kind: "ready"; hits: SearchHit[] } | { kind: "error" }
+  { kind: "ready"; hits: SearchResult<SearchHit>[] } | { kind: "error" }
 );
-export function useSearchResults(query: string, search: (query: string) => Promise<SearchHit[]>) {
+export function useSearchResults(
+  query: string,
+  search: (query: string) => Promise<SearchResult<SearchHit>[]>,
+) {
   const [attempt, setAttempt] = useState(0);
   const [response, setResponse] = useState<Lookup | null>(null);
   const enough = Array.from(graphemes.segment(query)).length >= 2;

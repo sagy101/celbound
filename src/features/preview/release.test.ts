@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { setupSuiteDatabase } from "../../tests/suite-database";
 import { buildIdMap } from "../../integrations/idmap/client";
 import { mediaSchema } from "../../integrations/anilist/media";
 import { cachedAnime, seasonalLineup } from "../../integrations/anilist/client";
 import { releaseMatch, releaseRating } from "./release";
 import fall from "../../../tests/fixtures/discover/fall.json";
+setupSuiteDatabase("release-rating-");
 const row = { anilist_id: 100, mal_id: 50, themoviedb_id: { tv: 101 }, season: { tmdb: 1 } };
 const source = {
   ...fall.data.Page.media[0],
@@ -17,9 +19,9 @@ const anime = mediaSchema.parse(source);
 const mapping = buildIdMap([row]).get(100);
 beforeEach(() => {
   vi.stubEnv("ANILIST_ENABLED", "1");
+  vi.stubEnv("MAL_CLIENT_ID", "");
 });
 afterEach(() => {
-  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
 });
 it("suppresses ambiguous joins while retaining tracking mappings", () => {

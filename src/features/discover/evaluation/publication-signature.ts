@@ -1,7 +1,7 @@
 import type { RankingInput } from "../../../integrations/anthropic/client";
 import { candidateEvidence } from "./candidate-evidence";
 import { inputVariants } from "./inputs";
-import { selection } from "./simultaneous-selection";
+import { selection, type selectionOrders } from "./simultaneous-selection";
 import { digest, type prepare, type Snapshot } from "./snapshot";
 import { tasteEvidence } from "./taste-evidence";
 
@@ -12,8 +12,9 @@ export function publicationSignature(
   snapshot: Snapshot,
   input: RankingInput,
   prepared: ReturnType<typeof prepare>,
+  orders?: ReturnType<typeof selectionOrders>,
 ) {
-  const { pool, reserve, ...ordered } = selection(snapshot);
+  const { pool, reserve, ...ordered } = selection(snapshot, prepared, orders);
   return digest({
     key,
     variants: inputVariants(input, prepared),

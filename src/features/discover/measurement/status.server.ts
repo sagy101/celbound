@@ -1,4 +1,7 @@
-export function measurementStatus() {
-  const seasonal = process.env.DISCOVER_MEASUREMENT === "1";
-  return { seasonal, archive: seasonal && process.env.DISCOVER_ARCHIVE_MEASUREMENT === "1" };
+import { interval } from "../../research/store.server";
+
+export function measurementStatus(expected?: string | null) {
+  const current = interval("seasonal");
+  const seasonal = current !== null && (expected === undefined || expected === current);
+  return { seasonal, archive: seasonal && interval("archive") === current };
 }

@@ -77,6 +77,7 @@ export function useArchive(
     };
   }, [load, attempt]);
   return {
+    issue: load && Array.isArray(result) ? result[0]?.archiveIssue : undefined,
     all: load && Array.isArray(result) ? distinct(result, data) : [],
     status: Array.isArray(result) ? ("ready" as const) : result,
     limit,
