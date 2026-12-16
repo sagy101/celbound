@@ -38,3 +38,19 @@ it("preserves the offline shortcut while rejecting extra simulation arguments", 
   expect(run("--offline", "", "", "extra").stdout).toBe(offline.stdout);
   expect(run("--simulate", "", "", "extra").stderr).toMatch(/^Usage: eval:discover/);
 }, 30000);
+
+it("shows both confirmation inputs and limits optional summaries to explicit pairs", () => {
+  const result = run();
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe("");
+  const forms = result.stderr.trim().split(" | ");
+  expect(forms).toContain(
+    "--check-confirmation <development> <confirmation> <families> <challenger> <deployed-token-count> <challenger-token-count>",
+  );
+  expect(forms).toContain(
+    "--confirm or --confirm-json <development> <confirmation> <families> <challenger> <capture-directory> (--actions <actions> or <legacy-labels>)",
+  );
+  expect(forms.filter((form) => form.includes("--summary"))).toEqual([
+    "--paired or --paired-json <manifest> <labels> <incumbent> <receipt> <recording> <challenger> <receipt> <recording> [--summary <file>]",
+  ]);
+}, 15000);

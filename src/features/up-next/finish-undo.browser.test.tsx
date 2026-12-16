@@ -243,6 +243,8 @@ async function checkLibraryFocus(width: number, height: number) {
     if (!receipt) throw Error("Missing receipt");
     expect(document.activeElement).toBe(library);
     const bounds = library.getBoundingClientRect();
+    const edge = document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + 1);
+    expect(library.contains(edge)).toBe(true);
     const style = getComputedStyle(library);
     const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
     expect(bounds.top - ring).toBeGreaterThanOrEqual(0);

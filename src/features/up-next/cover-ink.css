@@ -16,6 +16,10 @@
     ) {
     padding-block-end: 40svh;
   }
+  /* The heading rolls over the top edge of the next tap target. */
+  .weekly-cover .issue-empty a {
+    z-index: 1;
+  }
   /* Tab can reach Browse Library before the saving line is remeasured
      as a wrapped confirmation. Leave room for the full receipt on that step. */
   .weekly-cover:has(+ .undo-toast) .issue-empty a {

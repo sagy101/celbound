@@ -56,7 +56,7 @@ The dotted lines show optional connections. Discover uses AniList for recommenda
 
 ## Quick start
 
-**This beta ships as source.** For a local installation, use Bash, Node.js 24.24.0 and Docker with Compose 2.30 or newer. The first build downloads dependencies and creates a local image. For hosted setup, follow the [Railway guide](./docs/railway.md) after unpacking.
+**This beta ships as source.** For a local installation, use Bash, Node.js 24.24.0 and Docker with BuildKit enabled and Compose 2.30 or newer. The first build downloads dependencies and creates a local image. For hosted setup, follow the [Railway guide](./docs/railway.md) after unpacking.
 
 ### Unpack the source
 
@@ -159,9 +159,9 @@ Set **all four R2 values together** or leave all four unset. A partial set preve
 
 **Railway.** Follow [Save a first episode](./docs/railway.md#save-a-first-episode) to set the token in the service variables and deploy the change.
 
-**Compose only.** Open the private `instance.env` file named by `CELBOUND_ENV` in a text editor. On a new line, type `TMDB_API_TOKEN=` and paste the token immediately after the equals sign. Omit quotes and the word `Bearer`. Save the file.
+**Compose only.** In the [prepared shell](#prepare-your-shell), [check the installed image](./docs/compose.md#check-the-installed-image) before editing settings. Open the private `instance.env` file named by `CELBOUND_ENV` in a text editor. On a new line, type `TMDB_API_TOKEN=` and paste the token immediately after the equals sign. Omit quotes and the word `Bearer`. Save the file.
 
-In the same [prepared shell](#prepare-your-shell), run `docker compose up --detach --force-recreate --wait`. Reload Celbound and try **Search**.
+In the same shell, run `docker compose up --detach --force-recreate --wait --no-build --pull never celbound`. Check health, sign in and verify your library before trying **Search**.
 
 If the catalog is unavailable, check your connection and the settings for [Compose](./docs/compose.md) or [Railway](./docs/railway.md#save-a-first-episode). Use the **Settings** gear beside **Search** for viewing preferences and Discover privacy. Keys stay in the server configuration.
 
