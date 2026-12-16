@@ -168,7 +168,7 @@ it.each([320, 360])(
     const style = document.documentElement.style;
     const original = style.fontSize;
     style.fontSize = "200%";
-    const held = deferred<void>();
+    const held = deferred<{ restored: number; skipped: number }>();
     const cleanup = mount(
       <Shell path="/show/7" date="2026-12-14">
         <WatchFeedback>
@@ -176,8 +176,7 @@ it.each([320, 360])(
             show={show}
             onChange={async (action) => {
               if (action.kind !== "restore") return { undoToken: "range" };
-              await held.promise;
-              return { undo: { restored: 3, skipped: 0 } };
+              return { undo: await held.promise };
             }}
           />
         </WatchFeedback>
@@ -200,7 +199,7 @@ it.each([320, 360])(
       await expect.element(page.getByText("Undoing watch change…")).toBeVisible();
       await expect.poll(padding).toBe(stack.offsetHeight);
       expect.soft(Math.abs(settings.getBoundingClientRect().top - top)).toBeLessThanOrEqual(2);
-      held.resolve();
+      held.resolve({ restored: 3, skipped: 0 });
       await expect.element(page.getByText("Watch history restored")).toBeVisible();
       await expect.poll(padding).toBe(stack.offsetHeight);
       expect(Math.abs(settings.getBoundingClientRect().top - top)).toBeLessThanOrEqual(2);
