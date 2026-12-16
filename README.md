@@ -33,7 +33,7 @@ You can open the same library in a desktop browser, an Android browser or the we
 ```mermaid
 flowchart LR
     desktop["Desktop browser"]
-    android["Android browser"]
+    android["Android browser<br/>or installed web app"]
     desktop --> app
     android -->|HTTPS| app
     app["Celbound server<br/>Scheduled refresh"]
@@ -163,17 +163,24 @@ Set **all four R2 values together** or leave all four unset. A partial set preve
 
 In the same shell, run `docker compose up --detach --force-recreate --wait --no-build --pull never celbound`. Check health, sign in and verify your library before trying **Search**.
 
-If the catalog is unavailable, check your connection and the settings for [Compose](./docs/compose.md) or [Railway](./docs/railway.md#save-a-first-episode). Use the **Settings** gear beside **Search** for viewing preferences and Discover privacy. Keys stay in the server configuration.
+If **Search** says **No shows found**, try another spelling or title. If the catalog is unavailable, check your connection and the settings for [Compose](./docs/compose.md) or [Railway](./docs/railway.md#save-a-first-episode). Then choose **Retry search**.
+
+Use the **Settings** gear beside **Search** for viewing preferences and Discover privacy. Keys stay in the server configuration.
 
 ## From your first pick to the next episode
 
-1. **Find a show.** In **Search**, type at least two characters. Check the year and choose a series with at least two aired regular episodes. If you’ve already started a series, choose one with an aired episode left to watch.
+1. **Find a show.** In **Search**, type at least two characters. Check the year. For this example, pick a series whose first two regular episodes have past air dates. If you’ve already started a series, choose one with an aired episode left to watch.
 2. **Add it.** In the preview, choose **Add to library**. Under **Watched up to**, choose your starting point, then confirm **Add to library**.
    - **Starting fresh?** Choose **Nothing watched** to save the show in **Plan to watch**.
    - **Watched without gaps?** Choose **Through an episode** and select the **Season** and **Episode**. This marks every regular episode through that point, including earlier seasons. You can’t undo those initial marks as a group. Skip to step 4.
    - **Skipped episodes?** Choose **Nothing watched**. After adding the show, open its **Episode guide** and mark only the episodes you’ve seen. Skip to step 4.
-3. **Mark your first watch.** After watching episode one on your usual service, open **Library**. Set **Show status** to **All anime**. In **Library layout**, choose **Spines** (the icon with two stacked rows beside the grid). Select **Watch S01E01** beside the title or **Mark watched** on the show page. Both record progress without playing video. Use **Undo** to reverse that single mark.
-4. **Check Up Next.** For a series marked **Watching**, the queue shows the next unwatched regular episode that has aired. Check it off after watching. If you’re caught up, there’s no episode ready for that show. Specials stay in the show’s episode guide.
+3. **Mark your first watch.** After watching episode one on your usual service, open **Library**. Set **Show status** to **All anime**. In **Library layout**, choose **Spines** (the icon with two stacked rows beside the grid). Select **Watch S01E01** beside the title. Or use **Mark watched** on the show page only if **Next episode** shows **S01E01**. Both record progress without playing video. Use **Undo** to reverse a single mark.
+4. **Check Up Next.** For a series marked **Watching**, the queue shows the next unwatched regular episode with an air date of today or earlier. Check it off after watching. If you’re caught up, there’s no episode ready for that show. Specials stay in the show’s episode guide.
+
+If the watch button is missing or shows another episode, open the show’s **Episode guide**. Under **Season 1**, use the checkmark for episode **01** (**Mark S01E01 watched**).
+
+- If episode 1 isn’t listed, leave the other episodes unchanged and try another title.
+- If episode 1 says **Air date TBA**, verify the checkmark there. With only that mark, the show stays in **Plan to watch** and out of the **Up Next** queue.
 
 With [Discover enabled](#privacy), you can browse seasonal picks. Once TMDB is connected, open a cover and choose **Plan series** to save it.
 

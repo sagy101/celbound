@@ -57,7 +57,18 @@ Open `/login` in a fresh browser profile. Enter your saved passphrase and choose
 
 The app starts without provider keys. Search and Add need outbound HTTPS access to TMDB at `api.themoviedb.org` and the public anime ID map at `raw.githubusercontent.com`. If the map is unavailable, the app may be unable to verify a series even with a valid token. You can leave AniList off.
 
-Set `TMDB_API_TOKEN` to your own [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) and deploy the change. In **Search**, choose **Add** beside a show with at least two aired regular episodes. Select **Nothing watched**, then **Add to library**. Open the show under **Library → Plan to watch**. After watching the first episode, choose **Mark watched**. Refresh, then [restart the deployment](https://docs.railway.com/deployments/deployment-actions). Confirm the mark survived.
+Set `TMDB_API_TOKEN` to your own [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) and deploy the change.
+
+In **Search**, choose **Add** beside a show whose first two regular episodes have already aired. Select **Nothing watched**, then **Add to library**. Open the show under **Library → Plan to watch**. After watching episode one, choose **Mark watched** only if **Next episode** shows **S01E01**.
+
+If the watch button is missing or shows another episode, open the show’s **Episode guide**. Under **Season 1**, use the checkmark for episode **01** (**Mark S01E01 watched**).
+
+- If episode 1 isn’t listed, leave the other episodes unchanged and try another title.
+- If episode 1 says **Air date TBA**, verify the checkmark there. With only that mark, the show stays in **Plan to watch** and out of the **Up Next** queue.
+
+Refresh, then [restart the deployment](https://docs.railway.com/deployments/deployment-actions). Reopen **Episode guide** and confirm that episode 1 of **Season 1** is still checked.
+
+If **Search** says **No shows found**, try another spelling or title. Use **Retry search** if the catalog is unavailable.
 
 ### Optional integrations
 

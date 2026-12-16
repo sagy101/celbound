@@ -114,7 +114,16 @@ Leave private measurement and evaluation options unset on a normal installation.
 
 After the [image check](#check-the-installed-image) and your edits, run `docker compose up --detach --force-recreate --wait --no-build --pull never celbound`. Check health, sign in and verify your library.
 
-After confirming permission to use TMDB and the anime ID map, use **Search** to add a show with at least two aired episodes. Select **Nothing watched** and confirm **Add to library**. In **Library**, select **All anime**, choose **Spines** and select **Watch S01E01** for that title. Open **Up Next** to check the following episode.
+After confirming permission to use TMDB and the anime ID map, use **Search** to find a show whose first two regular episodes have already aired. Choose **Add**, select **Nothing watched** and confirm **Add to library**.
+
+After watching episode one, open **Library**, select **All anime** and choose **Spines**. Select **Watch S01E01** beside the title. If both episodes have past air dates in **Episode guide**, look for episode two in **Up Next**.
+
+If the watch button is missing or shows another episode, open the show’s **Episode guide**. Under **Season 1**, use the checkmark for episode **01** (**Mark S01E01 watched**).
+
+- If episode 1 isn’t listed, leave the other episodes unchanged and try another title.
+- If episode 1 says **Air date TBA**, verify the checkmark there. With only that mark, the show stays in **Plan to watch** and out of the **Up Next** queue.
+
+If **Search** says **No shows found**, try another spelling or title. Use **Retry search** if the catalog is unavailable.
 
 ## Check and restart
 
