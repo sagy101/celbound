@@ -132,6 +132,7 @@ function NoticeRow({
       {undo && (
         <Button
           className="watch-undo"
+          data-watch-target={target}
           aria-describedby={caption}
           type="button"
           onClick={(event) => {

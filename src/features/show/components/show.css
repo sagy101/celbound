@@ -2,6 +2,7 @@
   margin: var(--space-4) var(--gutter) 0;
 }
 .show-hero {
+  container-type: inline-size;
   background: var(--stock);
   color: var(--ink);
   border-radius: var(--radius);
@@ -251,7 +252,8 @@
   background: var(--ink);
 }
 .show-next {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   text-align: left;
   gap: var(--space-3);
@@ -280,12 +282,46 @@
   flex: none;
   border-radius: 50%;
 }
+/* Reserve the same space for the check and its replacement while saving. */
+.show-next-tick,
+.show-next-saving {
+  grid-area: 1 / 2;
+  justify-self: center;
+}
+.show-next-saving {
+  font: 700 0.875rem/1.2 var(--ui);
+}
+.show-next:not([data-saving]) .show-next-saving,
+.show-next[data-saving] .show-next-tick {
+  visibility: hidden;
+}
+@container (width < 16rem) {
+  .show-next {
+    --cue-width: max(46px, 4rem);
+    grid-template-columns: minmax(0, 1fr) var(--cue-width);
+    align-items: start;
+  }
+  .show-next-window {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .show-next small {
+    padding-right: calc(var(--cue-width) + var(--space-2));
+    min-height: 46px;
+  }
+  .show-next-saving {
+    display: grid;
+    place-items: center;
+    min-height: 46px;
+  }
+}
 .show-next-tick {
-  background: var(--stock);
-  color: var(--ink);
+  background: var(--vermilion);
+  color: var(--white);
   box-shadow: 2px 2px 0 var(--ink);
 }
 .show-next-tick svg {
+  width: 28px;
+  height: 28px;
   stroke-width: 3;
 }
 .show-next strong,
@@ -495,15 +531,6 @@
   }
 }
 
-.show-next-label {
-  margin-left: auto;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--ink);
-  color: var(--paper);
-  font: 700 0.875rem/1.2 var(--ui);
-  text-align: center;
-}
 @media (prefers-reduced-motion: no-preference) {
   .show-season-rail button::after,
   .show-setting-buttons button::after {

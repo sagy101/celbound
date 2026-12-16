@@ -36,9 +36,11 @@ export type FollowTab = (from: EventTarget, control: HTMLElement, before: number
 
 // The latest watch can re-sort a volume away from the keyboard. Follow its
 // old slot only when the reader hasn't moved to another control in the meantime.
-export function holdSlot(button: HTMLButtonElement) {
+export function holdSlot(button: HTMLButtonElement, target: string) {
   const row = button.closest("li");
   const shelf = row?.parentElement;
+  const section = shelf?.parentElement;
+  let empty: Element | null = null;
   const divider = row?.nextElementSibling?.matches(".shelf-divider")
     ? row.nextElementSibling
     : null;
@@ -60,12 +62,33 @@ export function holdSlot(button: HTMLButtonElement) {
   function restore(): FollowTab | undefined {
     clamp();
     if (
-      !shelf?.isConnected ||
+      !shelf ||
+      !section?.isConnected ||
       document.visibilityState !== "visible" ||
       window.scrollY !== top ||
       (document.activeElement !== document.body && document.activeElement !== button)
     )
       return;
+    // The last matching book can take the whole list with it. Keep this
+    // receipt in reach until Undo remounts the original episode command.
+    if (!shelf.isConnected) {
+      if (!empty) {
+        empty = section.querySelector(".library-no-results");
+        if (empty)
+          section
+            .closest("main")
+            ?.querySelector<HTMLButtonElement>(`[data-watch-target="${target}"]`)
+            ?.focus({ preventScroll: true });
+        return;
+      }
+      const action = button.hasAttribute("data-watch") ? "data-watch" : "data-unwatch";
+      const next = section.querySelector<HTMLButtonElement>(
+        `[data-volume="${String(row.dataset.volume)}"] [${action}]`,
+      );
+      if (!next || next.disabled || next.ariaLabel !== button.ariaLabel) return;
+      next.focus({ preventScroll: true });
+      return;
+    }
     // Only look through our own save receipt. A different overlay owns focus.
     const hit = document
       .elementsFromPoint(box.left + box.width / 2, center - top)
@@ -128,5 +151,5 @@ export function holdSlot(button: HTMLButtonElement) {
       center = top + box.top + box.height / 2;
     };
   }
-  return { clamp, restore };
+  return { clamp, restore, isCurrent: () => (empty ?? shelf)?.isConnected };
 }

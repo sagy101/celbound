@@ -1,5 +1,6 @@
 import { exposed, exposedArea } from "../../ui/focus-visible";
 import { shelfReadingArea } from "../../ui/shelf-reading-area";
+import { viewportZoomed } from "../../ui/viewport-zoom";
 
 // Go to the printed Undo buttons in reading order. Only the button itself
 // can change history, even if another save finishes while choosing a receipt.
@@ -31,7 +32,8 @@ export function receiptShortcut() {
     const button = choices[index + 1] ?? choices[0];
     if (!button) return false;
     if (index === -1) origin = active;
-    button.focus({ preventScroll: true });
+    // At pinch zoom, the fixed stack can lie outside the visual viewport.
+    button.focus({ preventScroll: !viewportZoomed() });
     // A sticky Undo can be in view with its episode caption still clipped.
     // Move only the receipt stack and stop any scroll from a newer save.
     const row = button.closest<HTMLElement>('[role="group"]');

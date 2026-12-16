@@ -12,6 +12,7 @@ import "../../ui/tokens.css";
 const shows = Array.from({ length: 30 }, (_, i) => {
   const show = series(i === 11 ? "Winter Radio" : "Volume " + String(i), {
     tmdbId: i + 1,
+    status: i === 29 ? "completed" : "watching",
     lastActivityAt: "2026-11-" + String(30 - i).padStart(2, "0"),
   });
   return { show, facts: showFacts(show, "2026-12-14") };
@@ -100,6 +101,8 @@ it.each([
     await page.viewport(width, height);
     const visit = shelf();
     visit("/library");
+    const status = page.getByLabelText("Show status");
+    await status.selectOptions("all");
     await document.fonts.ready;
     const book = page.getByRole("link", { name: /^Watching Winter Radio/ });
     const name = page.getByRole("heading", { name: "Winter Radio" });
@@ -124,6 +127,7 @@ it.each([
     // Reserve a desktop scrollbar without changing the viewport or text size.
     visit("/library", 15);
     await expect.element(book, { timeout: 700 }).toHaveFocus();
+    expect(status.element()).toHaveValue("all");
     expect(Math.abs(titleTop() - before)).toBeLessThan(1);
   },
 );

@@ -1,6 +1,7 @@
 import { expect, test, type Locator } from "@playwright/test";
 import { deferred } from "../../src/tests/deferred";
 import { clearCollection, drainPageRoutes, openCollection } from "./library-fixture";
+import { markThroughSecondEpisode } from "./mark-through";
 
 test.use({
   viewport: { width: 360, height: 800 },
@@ -51,6 +52,8 @@ for (const turn of ["during save", "before Undo", "before Escape", "near the end
     await page.getByRole("button", { name: "Mark S01E01 watched" }).press("Enter");
     await expect(undo).toBeEnabled();
     await page.getByRole("link", { name: "Library", exact: true }).press("Enter");
+    await expect(page.getByLabel("Show status")).toHaveValue("watching");
+    await page.getByLabel("Show status").selectOption("all");
     await page.locator('a[href="/show/75001"]').press("Enter");
 
     const tick = page.getByRole("button", { name: nearEnd ? /^Mark S01E01 / : /^Mark S01E22 / });
@@ -141,3 +144,40 @@ for (const turn of ["during save", "before Undo", "before Escape", "near the end
     await expectClear(tick);
   });
 }
+test("the Undo shortcut reveals a range receipt in the magnified viewport", async ({ page }) => {
+  await openCollection(page, (db) => {
+    db.exec(`INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
+      (750001,75000,1,1,'Arrival','2020-01-01'),(750002,75000,1,2,'Search','2020-01-02'),
+      (750003,75000,1,3,'Departure','2020-01-03')`);
+  });
+  await page.locator('a[href="/show/75000"]').press("Enter");
+  const trigger = await markThroughSecondEpisode(page, "keyboard");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await expect(undo).toBeEnabled();
+  const session = await page.context().newCDPSession(page);
+  await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+  await expect.poll(() => page.evaluate(() => visualViewport?.scale)).toBe(2);
+  await page.keyboard.press("g");
+  await page.keyboard.press("z");
+  await expect(undo).toBeFocused();
+  await expect
+    .poll(() =>
+      undo.evaluate((el) => {
+        if (!visualViewport) throw Error("Missing visual viewport");
+        const { offsetLeft, offsetTop, width, height } = visualViewport;
+        const box = el.getBoundingClientRect();
+        return (
+          el.matches(":focus-visible") &&
+          box.left >= offsetLeft &&
+          box.right <= offsetLeft + width &&
+          box.top >= offsetTop &&
+          box.bottom <= offsetTop + height
+        );
+      }),
+    )
+    .toBe(true);
+  expect(await page.evaluate(() => visualViewport?.scale)).toBe(2);
+  await page.keyboard.press("Enter");
+  await expect(page.getByText(/Watch history restored/)).toBeAttached();
+  await expect(trigger).toBeFocused();
+});

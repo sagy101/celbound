@@ -34,6 +34,9 @@ export function ShowHero({
   const hasMedia = Boolean(streaming) || Boolean(readTrailer);
   const hasAbout = Boolean(show.overview || show.networks.length);
   const facts = showFacts(show, today);
+  const caption = next
+    ? `Next episode · ${episodeCode(next.seasonNumber, next.episodeNumber)}`
+    : "";
   const metadata = [show.firstAirDate?.slice(0, 4), ...show.genres].filter(Boolean).join(" · ");
   return (
     <header className="show-hero">
@@ -109,20 +112,21 @@ export function ShowHero({
       {next && (
         <button
           className="show-next"
+          aria-label={`${caption} ${next.name} ${saving ? "Saving…" : "Mark watched"}`}
           data-saving={saving || undefined}
           {...bind(next, onWatch)}
           disabled={pending}
         >
-          <span className="show-next-tick">
-            <Icon name="check" />
-          </span>
           <span className="show-next-window">
             <span className="show-next-copy">
-              <small>Next episode · {episodeCode(next.seasonNumber, next.episodeNumber)}</small>
+              <small>{caption}</small>
               <strong>{next.name}</strong>
             </span>
           </span>
-          <span className="show-next-label">{saving ? "Saving…" : "Mark watched"}</span>
+          <span className="show-next-tick">
+            <Icon name="check" />
+          </span>
+          <span className="show-next-saving">Saving…</span>
         </button>
       )}
     </header>

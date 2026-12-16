@@ -572,3 +572,74 @@ it.each([{ services: [] }, { services: [8, 119] }])(
     expect(dialog.element().scrollWidth).toBeLessThanOrEqual(dialog.element().clientWidth);
   },
 );
+
+it.each([{ services: [] }, { services: [8] }])(
+  "keeps a series search on a listed subscription with only a future episode (%j)",
+  async ({ services }) => {
+    const show = series("Paper Moon", {
+      tmdbId: 2,
+      episodes: [episode(24, { showId: 2, airDate: "2027-01-01" })],
+    });
+    const netflix = { id: 8, name: "Netflix", logo: null };
+    const offer = { label: "Subscription", services: [netflix.name], providers: [netflix] };
+    const load = () => Promise.resolve({ US: { link: offers.US.link, offers: [offer] } });
+    render(load, {
+      ...market,
+      services,
+      readTarget: () => Promise.resolve(viewingTarget(show, "2026-12-16")),
+    });
+    await open.click();
+    await expect.element(guide).toBeVisible();
+    await expect.element(page.getByText("Upcoming")).toBeVisible();
+    const search = page.getByRole("link", {
+      name: "Search Google for the series Paper Moon on Netflix",
+    });
+    expect(search.all()).toHaveLength(1);
+    await expect.element(search).toBeVisible();
+    const caption = search.element().textContent.replace("↗", "").trim();
+    expect(caption).toContain("series");
+    expect(search.element().getAttribute("aria-label")).toContain(caption);
+    expect(new URL(search.element().getAttribute("href") ?? "").searchParams.get("q")).toBe(
+      'site:netflix.com "Paper Moon"',
+    );
+  },
+);
+
+it("keeps the first aired gap searchable when a saved provider only offers rentals", async () => {
+  const show = series("Paper Moon", {
+    tmdbId: 2,
+    episodes: [
+      episode(25, { showId: 2, watched: true }),
+      episode(24, { showId: 2 }),
+      episode(23, { showId: 2, watched: true }),
+      episode(26, { showId: 2, airDate: "2027-01-01" }),
+    ],
+  });
+  const prime = { id: 119, name: "Amazon Prime Video", logo: null };
+  const offer = { label: "Rent", services: [prime.name], providers: [prime] };
+  const resolveSeries = vi.fn();
+  const current = {
+    ...market,
+    services: [prime.id],
+    readTarget: () => Promise.resolve(viewingTarget(show, "2026-12-16")),
+    loadSeason: () => Promise.resolve({ US: { link: offers.US.link, offers: [offer] } }),
+    resolveSeries,
+  };
+  const update = render(vi.fn(), current);
+  await open.click();
+  await expect.element(guide).toBeVisible();
+  await expect.element(page.getByText("S01E24")).toBeVisible();
+  const search = page.getByRole("link", {
+    name: "Search Google for Paper Moon, season 1 episode 24 on Amazon Prime Video",
+  });
+  expect(search.all()).toHaveLength(1);
+  await expect.element(page.getByText("Availability unconfirmed")).toBeVisible();
+  expect(new URL(search.element().getAttribute("href") ?? "").searchParams.get("q")).toBe(
+    'site:primevideo.com "Paper Moon" "season 1" "episode 24"',
+  );
+  expect(resolveSeries).not.toHaveBeenCalled();
+  expect(page.getByRole("dialog").element().textContent).not.toMatch(/My services|Open series/);
+  update({ ...current, services: [] });
+  await expect.element(search).not.toBeInTheDocument();
+  await expect.element(page.getByText("Rent")).toBeVisible();
+});

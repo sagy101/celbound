@@ -189,6 +189,59 @@ it("handles a show with no episodes, overview or metadata and clears a manual ov
   await page.getByRole("button", { name: "Keep show" }).click();
   expect(change).toHaveBeenCalledTimes(1);
 });
+it.each([
+  [360, 100],
+  [320, 200],
+])(
+  "shows one check for the whole next episode at %i px and %i percent text",
+  async (width, size) => {
+    await page.viewport(width, 800);
+    const style = document.documentElement.style;
+    const original = style.fontSize;
+    style.fontSize = String(size) + "%";
+    const request = deferred();
+    const change = vi.fn(() => request.promise);
+    const title = "A Letter from the Last Station";
+    cleanup = mount(
+      <ShowPage show={{ ...show, episodes: [episode(2, { name: title })] }} onChange={change} />,
+    );
+    try {
+      await document.fonts.ready;
+      const name = "Next episode · S01E02 " + title;
+      const next = page.getByRole("button", { name: name + " Mark watched", exact: true });
+      const button = next.element();
+      if (!(button instanceof HTMLButtonElement)) throw Error("Missing Watch button");
+      expect(button.innerText).not.toContain("Mark watched");
+      expect(button.innerText).not.toContain("Saving…");
+      const copy = button.querySelector("strong");
+      if (!copy) throw Error("Missing episode title");
+      expect(copy.clientWidth).toBeGreaterThan(button.clientWidth / 2);
+      const checks = button.querySelectorAll("svg");
+      expect(checks).toHaveLength(1);
+      expect(checks[0]).toBeVisible();
+      const height = button.getBoundingClientRect().height;
+      expect(button.scrollWidth).toBeLessThanOrEqual(button.clientWidth);
+      button.focus();
+      await userEvent.keyboard("{Enter>2/}");
+      await expect
+        .element(page.getByRole("button", { name: name + " Saving…", exact: true }))
+        .toBeDisabled();
+      expect(button.innerText).toContain("Saving…");
+      expect(checks[0]).not.toBeVisible();
+      expect(button.getBoundingClientRect().height).toBe(height);
+      expect(change).toHaveBeenCalledExactlyOnceWith({
+        kind: "episode",
+        episodeId: 2,
+        watched: true,
+      });
+      request.resolve({ undoToken: "receipt" });
+      await expect.element(page.getByRole("button", { name: "Undo" })).toBeEnabled();
+    } finally {
+      style.fontSize = original;
+    }
+  },
+);
+
 it("rolls back the one-tap optimistic change when the save fails", async () => {
   const request = deferred();
   const change = vi
@@ -343,10 +396,9 @@ it("keeps keyboard focus clear of the watch source on narrow screens", async () 
 it("keeps watch, removal and vote commands distinct from underlined links", async () => {
   await page.viewport(320, 568);
   cleanup = mount(<ShowPage show={show} onChange={vi.fn()} />);
-  async function check(name: string) {
-    const label = page.getByText(name, { exact: true });
-    const button = label.element().closest("button");
-    if (!button) throw Error("Expected an action button");
+  async function check(name: string | RegExp) {
+    const label = page.getByRole("button", { name, exact: true });
+    const button = label.element();
     const box = button.getBoundingClientRect();
     expect(box.height).toBeGreaterThanOrEqual(44);
     expect(box.right).toBeLessThanOrEqual(innerWidth);
@@ -355,7 +407,7 @@ it("keeps watch, removal and vote commands distinct from underlined links", asyn
     await label.hover();
     expect.soft(getComputedStyle(label.element()).textDecorationLine).toBe("none");
   }
-  await check("Mark watched");
+  await check(/Next episode .*Mark watched/);
   await check("Remove show");
   cleanup();
   cleanup = mount(

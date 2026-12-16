@@ -3,6 +3,34 @@ import { clearCollection, collection, openCollection } from "./library-fixture";
 
 test.afterEach(clearCollection);
 
+test("fresh Library opens on Watching while Back keeps an explicit All anime choice", async ({
+  page,
+}) => {
+  await openCollection(page, (db) => {
+    db.exec(`INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
+      (750011,75001,1,1,'Arrival','2020-01-01'),(750012,75001,1,2,'Departure','2020-01-02');
+      INSERT INTO watch_state VALUES(750011,1,'2020-01-02','manual')`);
+  });
+  const status = page.getByLabel("Show status");
+  const planned = page.getByRole("heading", { name: "Winter volume 000", exact: true });
+  const watching = page.getByRole("heading", { name: "Winter volume 001", exact: true });
+  await page.getByRole("link", { name: "Calendar", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Month", exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Library", exact: true }).click();
+  await expect(status).toHaveValue("watching");
+  await expect(watching).toBeVisible();
+  await expect(planned).toHaveCount(0);
+  await status.selectOption("all");
+  await planned.click();
+  await expect(page).toHaveURL(/\/show\/75000$/);
+  await page.goBack();
+  await expect(status).toHaveValue("all");
+  await expect(planned).toBeVisible();
+  await page.reload();
+  await expect(status).toHaveValue("watching");
+  await expect(watching).toBeVisible();
+});
+
 test("revalidates an unchanged shelf without downloading every card again", async ({ page }) => {
   await openCollection(page);
   const card = page.getByRole("heading", { name: "Winter volume 006", exact: true });

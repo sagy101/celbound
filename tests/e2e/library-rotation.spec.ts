@@ -30,6 +30,7 @@ test.beforeEach(async ({ page }) => {
   await unlockHome(page);
   await expect(page.locator("button").filter({ hasText: "Shortcuts" })).toBeEnabled();
   await page.getByRole("link", { name: "Library", exact: true }).tap();
+  await page.getByLabel("Show status").selectOption("all");
   await page.getByLabel("Filter by title").fill("Radio 78");
   await page.getByLabel("Sort by").selectOption("name");
 });

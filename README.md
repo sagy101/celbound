@@ -40,19 +40,23 @@ flowchart LR
     app --> library[("SQLite volume<br/>/data")]
     app --> catalog["TMDB + anime-lists<br/>Search and add shows"]
     app -.-> picks["AniList<br/>Discover and airtimes"]
+    app -.-> scores["MyAnimeList<br/>Release scores"]
     app -.-> ranking["Claude<br/>Paid ranking"]
+    app -.-> links["Wikidata<br/>Direct series links"]
     library -.->|Litestream| backup["Private R2 backup"]
     classDef local fill:#F3D459,stroke:#352817,color:#201B13
     classDef service fill:#FDF6E3,stroke:#725F46,color:#201B13
     classDef device fill:#A8DDE4,stroke:#17535F,color:#201B13
     class app,library local
-    class catalog,picks,ranking,backup service
+    class catalog,picks,scores,ranking,links,backup service
     class desktop,android device
 ```
 
 You can sign in without any provider accounts. **Adding shows requires TMDB and the anime ID map.** With TMDB connected, Celbound checks for updates on startup and hourly. Ongoing shows are due for a refresh after a day. Ended or canceled shows are due after a week.
 
-The dotted lines show optional connections. Discover uses AniList for recommendations and airtimes. Celbound ranks picks locally unless you enable paid ranking with Claude. For offsite backups, Litestream copies SQLite changes to a private R2 bucket. You can also [back up locally](./docs/recovery.md). See [Privacy](#privacy) for browser connections.
+The dotted lines show optional connections. Discover uses AniList and the anime ID map for picks and airtimes. Ranking runs locally unless you enable paid ranking with Claude. Celbound can also look up scores on MyAnimeList and use Wikidata IDs to build direct series links.
+
+For offsite backups, Litestream copies SQLite changes to a private R2 bucket. You can also [back up locally](./docs/recovery.md). See [Privacy](#privacy) for browser connections.
 
 ## Quick start
 
@@ -139,10 +143,10 @@ For [Compose](./docs/compose.md), keep app settings in the private `instance.env
 | Release label                   | `APP_VERSION`                                           | On Railway, use the recorded version or installation label. Local builds default to `dev`.                                                                                                      |
 | Compose shell only              | `CELBOUND_ENV`, `COMPOSE_PROJECT_NAME`, `CELBOUND_PORT` | Use an absolute path to your private file, a unique project name and an unused host port. Quick start uses `celbound` and `3000`.                                                               |
 | Catalog · required to add shows | `TMDB_API_TOKEN`                                        | **Private.** Use the TMDB API Read Access Token from your account. See [catalog setup](#connect-the-catalog).                                                                                   |
-| Discover and airing times       | `ANILIST_ENABLED`                                       | Optional. Set to `1` only after confirming permission to use AniList.                                                                                                                           |
-| Community scores                | `MAL_CLIENT_ID`                                         | Optional. Supply your MyAnimeList application’s client ID. No client secret is needed.                                                                                                          |
-| Paid Discover ranking           | `Claude_API_KEY`                                        | **Private**, optional Anthropic key. Match the capitalization exactly. Without it, enabled Discover ranks locally.                                                                              |
-| Direct series links             | `WIKIDATA_CONTACT_URL`                                  | Optional public HTTPS contact page shared with Wikidata.                                                                                                                                        |
+| Discover and airing times       | `ANILIST_ENABLED`                                       | Optional. Set to `1` only after confirming permission to use AniList. Discover also needs access to the anime ID map on `raw.githubusercontent.com`.                                            |
+| Community scores                | `MAL_CLIENT_ID`                                         | Optional. With Discover enabled, set your MyAnimeList app’s client ID on the server for scores on matching releases. No client secret is needed.                                                |
+| Paid Discover ranking           | `Claude_API_KEY`                                        | **Private.** Optional Anthropic key for paid ranking when Discover is enabled. Match the capitalization exactly. Omit it for local ranking.                                                     |
+| Direct series links             | `WIKIDATA_CONTACT_URL`                                  | Optional. With TMDB connected, supply a public HTTPS contact page for your project. Celbound shares this URL with Wikidata.                                                                     |
 | R2 backup destination           | `R2_ENDPOINT`, `R2_BUCKET`                              | Optional. Use the Cloudflare R2 S3 endpoint without a bucket suffix and the name of a dedicated empty private bucket.                                                                           |
 | R2 backup credentials           | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`              | **Private.** Create a bucket-scoped R2 key with Object Read & Write access.                                                                                                                     |
 | Private measurements            | `DISCOVER_MEASUREMENT`, `DISCOVER_ARCHIVE_MEASUREMENT`  | Leave unset. Setting the first to `1` records seasonal views, positions and follow-up actions. The archive needs both set to `1`. Turning these off leaves existing records and backups intact. |

@@ -58,6 +58,7 @@ test("Spines taps and swipes change one episode in place and Undo preserves impo
     await unlockHome(page, pass);
     await expect(page.locator(".key-guide:enabled")).toBeAttached();
     await page.getByRole("link", { name: "Library", exact: true }).tap();
+    await page.getByLabel("Show status").selectOption("all");
     await page.getByLabel("Filter by title").fill("Midnight Reader");
     await page.getByRole("button", { name: "Spines" }).tap();
 

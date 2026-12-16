@@ -51,6 +51,7 @@ async function turn(scale: string) {
     root.style.fontSize = previous;
     window.scrollTo(0, 0);
   });
+  await page.getByLabelText("Show status").selectOptions("all");
   await frame();
   await document.fonts.ready;
   const first = page.getByRole("heading", { name: "Rail 000" }).element();

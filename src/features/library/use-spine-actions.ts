@@ -92,7 +92,7 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
     keyboard: boolean,
   ) {
     if (!actions || !begin(target, "Restoring watch history…", { kind: "other" }, name)) return;
-    const slot = keyboard ? savedSlot : null;
+    const slot = keyboard && savedSlot?.isCurrent() ? savedSlot : null;
     try {
       if (slot) focus.current = slot;
       const result = await actions.restore(token);
@@ -127,7 +127,7 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
       !begin(target, "Saving " + code + " · " + name + "…", { kind: "episode", episodeId, watched })
     )
       return;
-    const slot = button ? { target, ...holdSlot(button) } : null;
+    const slot = button ? { target, ...holdSlot(button, target) } : null;
     focus.current = slot;
     try {
       const result = episode.version

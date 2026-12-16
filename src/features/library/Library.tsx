@@ -69,15 +69,27 @@ export function Library({
   shows,
   actions,
   opening,
+  refreshing,
 }: {
   shows: LibraryEntry[];
   actions?: SpineActions;
   opening?: boolean;
+  refreshing?: boolean;
 }) {
   const { input: filterInput, value: query, setValue: setQuery } = useSearchInput();
-  const [filter, setFilter] = useEntryText("status", "all"),
+  const [choice, setFilter] = useEntryText("status", ""),
+    [initial, rememberInitial] = useEntryText("opening-status", ""),
     [sort, setSort] = useEntryText("sort", "recent"),
     [layout, setLayout] = useEntryText("display", "Posters");
+  // Warm navigation can briefly serve the previous visit’s cards. Pin the
+  // first confirmed shelf, then keep it through progress changes and Back.
+  const filter =
+    choice ||
+    initial ||
+    (shows.some(({ show }) => show.status === "watching") ? "watching" : "all");
+  useEffect(() => {
+    if (!refreshing && !initial && shows.length) rememberInitial(filter);
+  }, [refreshing, initial, shows.length, filter, rememberInitial]);
   const { toolbar, grid, remember, restart, bookmark, openSeries } = useShelfPlace(layout, {
     shows,
     sort,
@@ -113,7 +125,7 @@ export function Library({
     (turning || (!!opening && layout === "Posters")) &&
       bookmark === null &&
       !term &&
-      filter === "all" &&
+      (!choice || choice === "all") &&
       sort === "recent",
     visible.length,
   );

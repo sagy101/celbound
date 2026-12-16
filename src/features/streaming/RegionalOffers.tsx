@@ -6,6 +6,15 @@ import type { ViewingTarget } from "./viewing-target";
 import { providers as registry } from "../../integrations/wikidata/providers";
 import { providerSearch } from "./provider-search";
 
+function searchFor(service: Pick<Service, "id" | "name">, { title, episode }: ViewingTarget) {
+  return providerSearch(
+    service,
+    episode
+      ? { title, season: episode.season, episode: episode.episode }
+      : { title, seriesOnly: true },
+  );
+}
+
 function Providers({
   items,
   links,
@@ -19,13 +28,7 @@ function Providers({
     <dd>
       {items.map(({ id, name, logo }) => {
         const url = links?.[id];
-        const search =
-          target?.episode &&
-          !target.ambiguous &&
-          providerSearch(
-            { id, name },
-            { title: target.title, season: target.episode.season, episode: target.episode.episode },
-          );
+        const search = target && !target.ambiguous && searchFor({ id, name }, target);
         const service = (
           <span>
             {logo && (
@@ -71,7 +74,7 @@ function Providers({
                 aria-label={search.label}
               >
                 <Icon name="search" />
-                Search Google ↗
+                {target.episode ? "Search Google" : "Search Google for the series"} ↗
               </a>
             )}
           </div>
@@ -83,31 +86,25 @@ function Providers({
 
 // Search suggestions never enter the local offers or the official-link resolver.
 function UnconfirmedSearches({
-  choice,
+  hasListings,
+  matches,
   services,
   target,
 }: {
-  choice: Listings[string] | undefined;
+  hasListings: boolean;
+  matches: Service[];
   services: number[];
   target: ViewingTarget;
 }) {
   if (target.ambiguous) return null;
-  const { title, episode } = target;
   const suggestions = registry
     .filter(
       ([id]) =>
-        !choice ||
-        (services.includes(id) &&
-          !choice.offers.some((offer) => offer.providers?.some((service) => service.id === id))),
+        !hasListings || (services.includes(id) && !matches.some((service) => service.id === id)),
     )
     .sort(([a], [b]) => Number(services.includes(b)) - Number(services.includes(a)))
     .map(([id, name]) => {
-      const search = providerSearch(
-        { id, name },
-        episode
-          ? { title, season: episode.season, episode: episode.episode }
-          : { title, seriesOnly: true },
-      );
+      const search = searchFor({ id, name }, target);
       return (
         search && (
           <a
@@ -126,8 +123,8 @@ function UnconfirmedSearches({
   if (!suggestions.some(Boolean)) return null;
   return (
     <div className="viewing-suggestions">
-      {choice && <strong>Availability unconfirmed</strong>}
-      <span>Search Google for this {episode ? "episode" : "series"}</span>
+      {hasListings && <strong>Availability unconfirmed</strong>}
+      <span>Search Google for this {target.episode ? "episode" : "series"}</span>
       {suggestions}
     </div>
   );
@@ -152,6 +149,7 @@ export function RegionalOffers({
   const { links, message } = useSeriesLinks(id, subscriptions);
   const matches = subscriptions?.filter((p) => services.includes(p.id)) ?? [];
   const remaining = subscriptions?.filter((p) => !services.includes(p.id)) ?? [];
+  const listedTarget = target?.episode && !season ? null : target;
   return (
     <>
       <div role="status" className="regional-offers">
@@ -163,7 +161,7 @@ export function RegionalOffers({
             {matches.length > 0 && (
               <div className="matched-services">
                 <dt>My services · Subscription</dt>
-                <Providers items={matches} links={links} target={season ? target : null} />
+                <Providers items={matches} links={links} target={listedTarget} />
               </div>
             )}
             {choice.offers.map(({ label, services: names, providers }) => {
@@ -177,7 +175,7 @@ export function RegionalOffers({
                     <Providers
                       items={items}
                       links={subscription ? links : undefined}
-                      target={subscription && season ? target : null}
+                      target={subscription ? listedTarget : null}
                     />
                   ) : (
                     <dd>{names.join(" · ")}</dd>
@@ -192,7 +190,8 @@ export function RegionalOffers({
         {target && (
           <UnconfirmedSearches
             key={country + ":" + services.join(",")}
-            choice={choice}
+            hasListings={!!choice}
+            matches={matches}
             services={services}
             target={target}
           />
