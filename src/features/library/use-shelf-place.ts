@@ -84,7 +84,7 @@ export function useShelfPlace(layout: string, content: ShelfContent) {
     if (book?.isConnected && grid.current) return turnShelf(grid.current, book, layout);
   }, [layout]);
 
-  // Reconnect after a filtered volume disappears or Undo restores its node.
+  // Preserve the pre-resize position across parent renders. Reconnect when the shelf changes.
   useLayoutEffect(() => {
     if (!grid.current || !toolbar.current) return;
     return watchShelfRotation(
@@ -102,7 +102,7 @@ export function useShelfPlace(layout: string, content: ShelfContent) {
         };
       },
     );
-  });
+  }, [layout, heights, content.filter, content.query, content.sort]);
 
   function forget() {
     clear();

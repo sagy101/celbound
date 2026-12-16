@@ -1,3 +1,5 @@
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished } from "vitest";
 import { cdp, page } from "vitest/browser";
 import { Shell } from "../../ui/shell";
@@ -264,3 +266,62 @@ it("keeps the readable spine when a sliver of a previous book returns after resi
   await new Promise(requestAnimationFrame);
   await expect.poll(titles, { timeout: 700 }).toContain("Radio 081");
 });
+
+it.each(["visible", "offscreen"])(
+  "keeps a bookmarked spine %s when its parent renders during rotation",
+  async (position) => {
+    await page.viewport(390, 844);
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = createRoot(host);
+    function render() {
+      flushSync(() => {
+        root.render(
+          <Shell path="/library" date="2026-12-15">
+            <Library shows={shows} />
+          </Shell>,
+        );
+      });
+    }
+    const frame = window.frameElement?.closest("iframe");
+    if (!frame) throw Error("Expected browser viewport");
+    const style = frame.style.cssText;
+    onTestFinished(() => {
+      frame.style.cssText = style;
+      root.unmount();
+      host.remove();
+      window.scrollTo(0, 0);
+    });
+    render();
+    await document.fonts.ready;
+    const link = page.getByRole("link", { name: /^Watching Radio 064/ }).element();
+    link.scrollIntoView({ block: "center", behavior: "instant" });
+    await page.getByRole("button", { name: "Spines" }).click();
+    expect(link).toHaveAttribute("aria-current", "location");
+    link.focus({ preventScroll: true });
+    window.scrollBy(0, link.getBoundingClientRect().top - 225);
+    await new Promise(requestAnimationFrame);
+    const visible = () => readable().some((title) => link.contains(title));
+    expect(visible()).toBe(true);
+    if (position === "offscreen") {
+      window.scrollBy(0, 1500);
+      await new Promise(requestAnimationFrame);
+      expect(link.getBoundingClientRect().bottom).toBeLessThan(0);
+    }
+
+    // Apply a real viewport resize and commit the parent in the same task,
+    // before Chromium delivers resize or ResizeObserver callbacks.
+    const resized = new Promise<Event>((resolve) => {
+      window.addEventListener("resize", resolve, { once: true });
+    });
+    frame.style.width = "568px";
+    frame.style.height = "320px";
+    expect([innerWidth, innerHeight]).toEqual([568, 320]);
+    render();
+    await resized;
+    await new Promise(requestAnimationFrame);
+    expect(link).toHaveFocus();
+    if (position === "visible") expect(visible()).toBe(true);
+    else expect(link.getBoundingClientRect().bottom).toBeLessThan(0);
+  },
+);
