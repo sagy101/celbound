@@ -152,7 +152,8 @@
   }
 }
 
-.undo-toast button:focus-visible {
+.undo-toast button:focus-visible,
+.undo-toast [role="alert"]:focus-visible {
   outline-color: var(--ink);
 }
 /* A scrolled receipt can end flush with the stack's clipping edge. */

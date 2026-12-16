@@ -327,10 +327,9 @@ it("keeps an offscreen episode unfocused after pointer Undo and keyboard Retry u
   const style = document.documentElement.style;
   const original = style.fontSize;
   style.fontSize = "200%";
-  const failures = [
-    "Could not restore.",
-    "Could not restore the watched episodes for this season. Please check your connection and try again.",
-  ];
+  const longError =
+    "Could not restore the watched episodes for this season. Please check your connection and try again.";
+  const failures = ["Could not restore.", longError];
   let restores = 0;
   const cleanup = mount(
     <Shell path="/show/7" date="2026-12-14">
@@ -369,6 +368,17 @@ it("keeps an offscreen episode unfocused after pointer Undo and keyboard Retry u
       expect(stack.scrollWidth).toBe(stack.clientWidth);
       const bounds = stack.getBoundingClientRect();
       expect(message.width).toBeGreaterThan(bounds.width / 2);
+      if (failure === longError) {
+        const text = alert.element();
+        expect(text.scrollHeight).toBeGreaterThan(text.clientHeight);
+        await userEvent.tab({ shift: true });
+        expect(text).toHaveFocus();
+        const focus = getComputedStyle(text);
+        expect(parseFloat(focus.outlineWidth)).toBeGreaterThanOrEqual(2);
+        expect(focus.outlineColor).toBe(focus.color);
+        await userEvent.tab();
+        expect(retry.element()).toHaveFocus();
+      }
       for (const control of [retry, page.getByRole("button", { name: "Dismiss" })]) {
         const box = control.element().getBoundingClientRect();
         expect(box.left).toBeGreaterThanOrEqual(bounds.left);
