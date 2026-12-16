@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { tmdbConfigured } from "../../integrations/tmdb/client";
 import { undoTab } from "../show/undo-tab";
+import { episodeRevision } from "../show/episode-revision";
 import { undoWatchChange } from "../show/watch-undo";
 import { watchFromHome } from "./watch-from-home";
 import { warmCatalog } from "../discover/catalog";
@@ -27,14 +28,7 @@ export const watch = createServerFn({ method: "POST" })
       z.strictObject({
         episodeId: z.int().positive(),
         expected: z
-          .strictObject({
-            showId: z.int().positive(),
-            addedAt: z.string().min(1),
-            season: z.int().positive(),
-            episode: z.int().nonnegative(),
-            changedAt: z.string().min(1).nullable(),
-            undoRevision: z.uuidv4().optional(),
-          })
+          .strictObject({ showId: z.int().positive(), ...episodeRevision.shape })
           .optional(),
       }),
     ]),

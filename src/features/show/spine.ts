@@ -2,6 +2,7 @@ import { and, desc, eq, gt, isNull, lte, or, sql } from "drizzle-orm";
 import { getDatabase } from "../../db/client";
 import { episodes, shows, watchStates } from "../../db/schema";
 import { readUndoRevision } from "./undo-revision";
+import type { EpisodeRevision } from "./episode-revision";
 import { changeEpisode } from "./tracking";
 
 // The Library and its conditional write must choose the same episode, including ties.
@@ -31,13 +32,7 @@ export function spineTarget(showId: number | typeof shows.tmdbId, watched: boole
     .limit(1);
 }
 
-export interface SpineVersion {
-  addedAt: string;
-  season: number;
-  episode: number;
-  changedAt: string | null;
-  undoRevision?: string | undefined;
-}
+export type SpineVersion = EpisodeRevision;
 
 export function changeSpine(
   showId: number,

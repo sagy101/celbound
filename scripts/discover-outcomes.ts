@@ -20,6 +20,8 @@ function report(args: string[]) {
   const asOf = Date.parse(cutoff);
   if (
     !stat.isFile() ||
+    // Another hard link can have its own WAL beside it, invisible at this path.
+    stat.nlink !== 1 ||
     (stat.mode & 0o077) !== 0 ||
     ["-wal", "-shm", "-journal"].some((suffix) => existsSync(file + suffix)) ||
     new Date(asOf).toISOString() !== cutoff ||

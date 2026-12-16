@@ -6,6 +6,8 @@ import type { ViewingTarget } from "./viewing-target";
 import { providers as registry } from "../../integrations/wikidata/providers";
 import { providerSearch } from "./provider-search";
 
+const viewingLink = { ref: restoreViewingFocus, target: "_blank", rel: "noreferrer" };
+
 function searchFor(service: Pick<Service, "id" | "name">, { title, episode }: ViewingTarget) {
   return providerSearch(
     service,
@@ -49,14 +51,7 @@ function Providers({
         return (
           <div className="viewing-service" key={id}>
             {url ? (
-              <a
-                ref={restoreViewingFocus}
-                key={url}
-                href={url}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={"Open series on " + name}
-              >
+              <a key={url} href={url} {...viewingLink} aria-label={"Open series on " + name}>
                 {service}
                 <b>Open series ↗</b>
               </a>
@@ -65,12 +60,10 @@ function Providers({
             )}
             {search && (
               <a
-                ref={restoreViewingFocus}
                 key={search.href}
                 className="viewing-search"
                 href={search.href}
-                target="_blank"
-                rel="noreferrer"
+                {...viewingLink}
                 aria-label={search.label}
               >
                 <Icon name="search" />
@@ -107,14 +100,7 @@ function UnconfirmedSearches({
       const search = searchFor({ id, name }, target);
       return (
         search && (
-          <a
-            ref={restoreViewingFocus}
-            key={search.href}
-            href={search.href}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={search.label}
-          >
+          <a key={search.href} href={search.href} {...viewingLink} aria-label={search.label}>
             <Icon name="search" /> {name} ↗
           </a>
         )
@@ -199,13 +185,7 @@ export function RegionalOffers({
         {message && <small>{message}</small>}
       </div>
       {choice && (
-        <a
-          ref={restoreViewingFocus}
-          key={choice.link}
-          href={choice.link}
-          target="_blank"
-          rel="noreferrer"
-        >
+        <a key={choice.link} href={choice.link} {...viewingLink}>
           Open TMDB guide <Icon name="next" />
         </a>
       )}

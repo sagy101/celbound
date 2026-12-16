@@ -1,5 +1,6 @@
 import { tmdbAvailability, tmdbConfigured } from "../../integrations/tmdb/client";
 import { changeSpine } from "./spine";
+import { episodeRevision } from "./episode-revision";
 import { changeEpisode } from "./tracking";
 import { editShow, readEditor } from "./edit-revision";
 import { setFinishVote } from "./finish-votes";
@@ -54,13 +55,7 @@ export const changeSpineEpisode = createServerFn({ method: "POST" })
       showId: id,
       episodeId: id,
       watched: z.boolean(),
-      expected: z.strictObject({
-        addedAt: z.string().min(1),
-        season: id,
-        episode: z.int().nonnegative(),
-        changedAt: z.string().min(1).nullable(),
-        undoRevision: z.uuidv4().optional(),
-      }),
+      expected: episodeRevision,
     }),
   )
   .handler(({ data }) => changeSpine(data.showId, data.episodeId, data.watched, data.expected));

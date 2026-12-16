@@ -4,10 +4,12 @@ import { outcomes } from "./outcomes";
 import { spawnSync } from "node:child_process";
 import {
   chmodSync,
+  linkSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  unlinkSync,
   utimesSync,
   writeFileSync,
 } from "node:fs";
@@ -392,6 +394,35 @@ it("keeps past-retention receipts out and makes an empty denominator explicit", 
     ]);
     for (const cell of delivery.placements) expect(cell).toMatchObject(missing);
   }
+});
+
+it("rejects hard links that can hide committed views in another name’s WAL", () => {
+  const { root, db, view, close } = fixture();
+  const path = db.$client.name;
+  const alias = join(root, "alias.sqlite");
+  function rejected(file: string) {
+    const result = run(file, iso(asOf));
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toContain("Cannot validate the snapshot");
+    expect(result.stderr).not.toContain(file);
+  }
+  try {
+    view(1, asOf - day);
+    db.$client.pragma("wal_checkpoint(TRUNCATE)");
+    chmodSync(path, 0o600);
+    linkSync(path, alias);
+    view(2, asOf);
+    rejected(alias);
+  } finally {
+    close();
+  }
+  rejected(path);
+  rejected(alias);
+  unlinkSync(alias);
+  const result = run(path, iso(asOf));
+  expect(result.status, result.stderr).toBe(0);
+  expect(JSON.parse(result.stdout)).toMatchObject({ coverage: { titles: 2 } });
 });
 
 it("rejects misdated, uncheckpointed or malformed input without echoing private records or paths", () => {
