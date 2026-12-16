@@ -5,6 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import { DiscoverPage } from "../discover/DiscoverPage";
 import type { DiscoverCard } from "../discover/types";
 import type { Rating } from "../../integrations/mal/client";
+import { deferred } from "../../tests/deferred";
 import "../../ui/tokens.css";
 
 const pick: DiscoverCard = {
@@ -276,3 +277,74 @@ it.each(["correct", "withdraw", "keep Plan", "tab away"])(
     await expect.element(titleLink).toHaveFocus();
   },
 );
+
+it.each([
+  [100, 82],
+  [200, 82],
+  [200, null],
+] as const)(
+  "keeps Plan in place when eligibility is withdrawn at %i percent text with score %s",
+  async (scale, score) => {
+    await page.viewport(360, 800);
+    const pending = deferred<Rating>();
+    const card = { ...pick, score };
+    const { render, add } = mount(() => pending.promise, card);
+    const style = document.documentElement.style;
+    const original = style.fontSize;
+    style.fontSize = String(scale) + "%";
+    try {
+      await titleLink.click();
+      await expect.element(story.getByText("Checking edition…")).toBeVisible();
+      await document.fonts.ready;
+      await userEvent.tab();
+      const plan = story.getByRole("button", { name: "Plan series" });
+      await expect.element(plan).toHaveFocus();
+      const { x, y, width, height } = plan.element().getBoundingClientRect();
+      const updated = { ...card };
+      delete updated.ratingKey;
+      render(updated);
+      pending.resolve({ id: 52, mean: 8.03, votes: 21 });
+      await new Promise(requestAnimationFrame);
+      const button = plan.element();
+      expect(button).toHaveFocus();
+      expect(story.element().textContent).not.toMatch(/MyAnimeList|Checking edition|votes/);
+      expect(story.element().textContent.includes("82% on AniList")).toBe(Boolean(score));
+      expect(button.getBoundingClientRect().y).toBeCloseTo(y);
+      expect(document.elementFromPoint(x + width / 2, y + height / 2)).toBe(button);
+      expect(add).not.toHaveBeenCalled();
+      await userEvent.keyboard("{Enter}");
+      expect(add).toHaveBeenCalledExactlyOnceWith(37, 13);
+    } finally {
+      style.fontSize = original;
+    }
+  },
+);
+
+it("keeps a late rating slot only until the story closes", async () => {
+  await page.viewport(360, 800);
+  const compact = { ...pick, score: null };
+  delete compact.ratingKey;
+  const read = vi.fn().mockResolvedValue({ id: 52, mean: 8.03, votes: 21 });
+  const { render } = mount(read, compact);
+  await titleLink.click();
+  await expect.element(story).toBeVisible();
+  await document.fonts.ready;
+  const plan = story.getByRole("button", { name: "Plan series" });
+  const top = () => plan.element().getBoundingClientRect().top;
+  const initial = top();
+  expect(read).not.toHaveBeenCalled();
+  render({ ...pick, score: null });
+  const link = story.getByRole("link", { name: /8.03.*MyAnimeList/ });
+  await expect.element(link).toBeVisible();
+  const eligible = top();
+  expect(eligible).toBeGreaterThan(initial);
+  render(compact);
+  expect(top()).toBeCloseTo(eligible);
+  expect(link.all()).toHaveLength(0);
+  await userEvent.keyboard("{Escape}");
+  await expect.element(titleLink).toHaveFocus();
+  await titleLink.click();
+  await expect.element(story).toBeVisible();
+  expect(top()).toBeCloseTo(initial);
+  expect(read).toHaveBeenCalledOnce();
+});

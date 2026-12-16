@@ -1,4 +1,4 @@
-import { coordinates, hiddenPicks } from "./release";
+import { hiddenPicks, matchesCoordinates } from "./release";
 import { randomUUID } from "node:crypto";
 import { firstEntries } from "./archive-pool";
 import { recordReaction } from "./measurement/record-reaction";
@@ -132,7 +132,8 @@ function actionTarget(id: number): z.infer<typeof pointer> | undefined {
       (!verified
         ? seasonal.localMatch
         : seasonal.tmdbId === verified.tmdbId &&
-          (seasonal.coordinates === undefined || seasonal.coordinates === coordinates(verified)))
+          (seasonal.coordinates === undefined ||
+            matchesCoordinates(seasonal.coordinates, verified)))
     )
       return seasonal;
   }

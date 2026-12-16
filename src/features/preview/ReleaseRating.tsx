@@ -17,12 +17,23 @@ interface Props {
 
 // A refreshed edition can correct a mapping or revoke eligibility in an open story.
 export function ReleaseRating(props: Props) {
+  // The spread resets on a story change. Keep its space, never its withdrawn score.
+  const lookup = Boolean(props.read && props.ratingKey);
+  const [reserved, setReserved] = useState(lookup);
+  if (lookup && !reserved) setReserved(true);
   const identity = [props.animeId, props.tmdbId, props.ratingKey, Boolean(props.read)].join("/");
-  return <RatingLine key={identity} {...props} />;
+  return <RatingLine key={identity} {...props} reserved={reserved} />;
 }
 
 // Keep the original catalog score available while the optional edition check runs.
-function RatingLine({ animeId, tmdbId, read, score, ratingKey }: Props) {
+function RatingLine({
+  animeId,
+  tmdbId,
+  read,
+  score,
+  ratingKey,
+  reserved,
+}: Props & { reserved: boolean }) {
   const [result, setResult] = useState<Rating | null | undefined>(undefined);
   useEffect(() => {
     if (!read || !ratingKey) return;
@@ -41,9 +52,10 @@ function RatingLine({ animeId, tmdbId, read, score, ratingKey }: Props) {
   }, [animeId, tmdbId, read, ratingKey]);
   const lookup = Boolean(read && ratingKey);
   const pending = lookup && result === undefined;
-  if (!lookup && !score) return null;
+  if (!lookup && !score)
+    return reserved ? <div className="release-rating" data-lookup="true" /> : null;
   return (
-    <div className="release-rating" data-lookup={lookup} role="status">
+    <div className="release-rating" data-lookup={reserved} role="status">
       {result ? (
         <>
           <a

@@ -118,14 +118,22 @@ it("keeps inherited live opt-ins out of both pre-push test runs", () => {
   expectOffline(config.cwd);
 });
 
-function runHealthChecks(hostExit: 0 | 28) {
+function runHealthChecks(hostExit: 0 | 28, start = true) {
   const config = fixture();
   writeFileSync(
     join(config.cwd, "probe.mjs"),
     `
     import {writeFileSync} from "node:fs";
+    import {createServer} from "node:net";
     const { APP_PASSPHRASE_HASH, SESSION_SECRET, NITRO_HOST, NITRO_PORT, TMDB_API_TOKEN,
       DISCOVER_MEASUREMENT, DATA_DIR, PORT, APP_VERSION } = process.env;
+    if (!${String(start)}) process.exit(1);
+    const server = createServer().listen(Number(PORT), NITRO_HOST, () => {
+      const { port } = server.address();
+      writeFileSync("../port", String(port));
+      writeFileSync("../pid", String(process.pid));
+      console.log("➜ Listening on: http://127.0.0.1:" + port + "/");
+    });
     writeFileSync("../host", JSON.stringify({
       APP_PASSPHRASE_HASH, SESSION_SECRET, NITRO_HOST, NITRO_PORT, TMDB_API_TOKEN,
       DISCOVER_MEASUREMENT, disposable: DATA_DIR === process.cwd() + "/data", PORT, APP_VERSION,
@@ -150,15 +158,15 @@ esac
     join(bin, "curl"),
     `#!/bin/sh
 case "$*" in
-  *"http://127.0.0.1:40000/health")
-    if [ "$HOST_EXIT" = 0 ]; then test -f "$HOME/host" || exit 1; fi
-    echo attempt >> "$HOME/attempts"
-    printf '%s\\n' "$@" > "$HOME/host-curl"
-    echo '{"status":"ok","version":"0000abc"}'
-    exit "$HOST_EXIT" ;;
-  *"http://127.0.0.1:40001/health")
+  *"--retry "*"http://127.0.0.1:40001/health")
     printf '%s\\n' "$@" > "$HOME/container-curl"
     exit 1 ;;
+  *"http://127.0.0.1:"*"/health")
+    echo attempt >> "$HOME/attempts"
+    printf '%s\\n' "$@" > "$HOME/host-curl"
+    printf '%s' '{"status":"ok","version":"0000abc"}'
+    case "$*" in *"%{http_code}"*) printf ' 200' ;; esac
+    exit "$HOST_EXIT" ;;
   *) exit 1 ;;
 esac
 `,
@@ -173,7 +181,11 @@ esac
       case "$2" in --verify) echo 0000abc ;; --show-toplevel) pwd ;; esac
     }
     export PATH="$HOME/.local/bin:$PATH"
-    if [[ "$HOST_EXIT" == 28 ]]; then sleep() { :; }; fi
+    if [[ "$HOST_EXIT" == 28 ]]; then
+      sleep() {
+        if [[ ! -e "$HOME/attempts" ]]; then command sleep 0.05; fi
+      }
+    fi
     source scripts/local-ci.sh
   `,
     ],
@@ -184,6 +196,13 @@ esac
   expect(child.status).toBe(1);
   return { cwd: config.cwd, child };
 }
+
+it("never accepts a matching health response when the smoke server failed to bind", () => {
+  const { cwd, child } = runHealthChecks(0, false);
+  expect(child.stderr).toContain("FAILED /health smoke");
+  expect(child.stdout).not.toContain("Docker build");
+  expect(() => statSync(join(cwd, "host-curl"))).toThrow(/ENOENT/);
+});
 
 it("rejects a timed-out host transfer even when curl printed the expected body", () => {
   const { cwd, child } = runHealthChecks(28);
@@ -201,12 +220,17 @@ it("isolates the CI host environment and bounds both loopback health checks", ()
     expect.soft(args, probe).toContain("--noproxy\n*\n");
     expect.soft(args, probe).toContain("--max-time\n3\n");
   }
+  const port = readFileSync(join(cwd, "port"), "utf8");
+  expect(readFileSync(join(cwd, "host-curl"), "utf8")).toContain(
+    "http://127.0.0.1:" + port + "/health",
+  );
+  expect(() => process.kill(Number(readFileSync(join(cwd, "pid"), "utf8")), 0)).toThrow(/ESRCH/);
   expect.soft(JSON.parse(readFileSync(join(cwd, "host"), "utf8"))).toEqual({
     APP_PASSPHRASE_HASH: "generated",
     SESSION_SECRET: "generated",
     NITRO_HOST: "127.0.0.1",
     disposable: true,
-    PORT: "40000",
+    PORT: "0",
     APP_VERSION: "0000abc",
   });
   expectOffline(cwd);

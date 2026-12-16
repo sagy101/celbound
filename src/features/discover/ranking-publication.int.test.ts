@@ -7,6 +7,9 @@ import { z } from "zod";
 import { getDatabase } from "../../db/client";
 import { kv } from "../../db/schema";
 import { hashPassphrase } from "../../lib/passphrase";
+import { buildIdMap } from "../../integrations/idmap/client";
+import { coordinates } from "./release";
+import { dismissedIds, rememberCard } from "./state";
 import { getDiscover, dismissPick } from "./server";
 import fall from "../../../tests/fixtures/discover/fall.json";
 import winter from "../../../tests/fixtures/discover/winter.json";
@@ -38,11 +41,15 @@ it.each([
   "season",
   "offset",
   "disputed starts",
+  "reversed before cutoff",
+  "reversed during ranking",
   "MAL",
   "before cutoff",
 ])(
   "checks the full release before publishing when the map refreshes during a visit (%s)",
   async (field) => {
+    const reverse = field.startsWith("reversed");
+    const beforeCutoff = field.endsWith("before cutoff");
     const start = Date.now() + 2 * 86_400_000;
     vi.setSystemTime(start);
     let survivor: number | null = null;
@@ -66,13 +73,17 @@ it.each([
               },
               episode_offset: { tmdb: refreshed && field === "offset" ? 13 : 0 },
             };
+            if (reverse) {
+              const starts = [link, { ...link, episode_offset: { tmdb: 12 } }];
+              return refreshed ? starts.toReversed() : starts;
+            }
             if (field !== "disputed starts") return [link];
             return [link, { ...link, season: { tmdb: refreshed ? 3 : 2 } }];
           }),
         );
       }
       if (request.url === "https://graphql.anilist.co/") {
-        if (field === "before cutoff" && Date.now() > start) vi.setSystemTime(start + 86_401_000);
+        if (beforeCutoff && Date.now() > start) vi.setSystemTime(start + 86_401_000);
         const { variables } = z
           .object({ variables: z.object({ season: z.string() }) })
           .parse(await request.json());
@@ -101,7 +112,7 @@ it.each([
     vi.setSystemTime(start + 86_399_000);
     const edition = await getDiscover();
     expect(reads).toBe(2);
-    if (field === "unchanged") {
+    if (field === "unchanged" || reverse) {
       expect(edition.picks.length).toBeGreaterThan(1);
       expect(edition.ranking).toBe("claude");
     } else {
@@ -114,7 +125,43 @@ it.each([
     }
     const revisit = await getDiscover();
     expect(revisit.picks.length).toBeGreaterThan(1);
-    expect(revisit.ranking).toBe(edition.ranking);
+    expect(revisit.ranking).toBe(field === "reversed during ranking" ? "local" : edition.ranking);
     expect(attempts).toBe(1);
   },
 );
+
+it.each([
+  "reversed",
+  "offset",
+  "season zero",
+  "duplicate",
+  "TV change",
+  "malformed",
+  "extra field",
+] as const)("rechecks a persisted disputed dismissal after restart (%s)", async (change) => {
+  const row = (season: number | null, offset: number) => ({
+    anilist_id: 880107,
+    mal_id: 881107,
+    themoviedb_id: { tv: 882107 },
+    season: { tmdb: season },
+    episode_offset: { tmdb: offset },
+  });
+  const rows = [row(2, 12), row(null, 8), row(0, 8), row(2, 0), row(2, 0)];
+  const link = buildIdMap(rows).get(880107);
+  if (!link?.disputedStarts) throw Error("Missing disputed starts");
+  let saved = coordinates(link);
+  if (change === "malformed") saved = "{";
+  if (change === "extra field") saved = saved?.replace("{", '{"future":1,');
+  rememberCard(880107, 882107, {}, undefined, false, saved);
+  if (change === "offset") rows[0] = row(2, 13);
+  if (change === "season zero") rows[1] = row(0, 8);
+  if (change === "duplicate") rows.pop();
+  if (change === "TV change") for (const entry of rows) entry.themoviedb_id.tv++;
+  vi.stubGlobal("fetch", () => Promise.resolve(Response.json(rows.toReversed())));
+  vi.resetModules();
+  const server = await import("./server");
+  const action = server.dismissPick(880107, 882107);
+  if (change === "reversed") await action;
+  else await expect(action).rejects.toThrow(/reload/i);
+  expect([...dismissedIds()]).toEqual(change === "reversed" ? [880107] : []);
+});
