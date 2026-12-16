@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { afterEach, it, expect, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { deferred } from "../../tests/deferred";
 import { mount, series } from "../show/components/catalog-fixture";
 import { showFacts } from "../show/components/show-print";
 import { Library } from "./Library";
@@ -17,7 +18,7 @@ let cleanup: () => void;
 afterEach(() => {
   cleanup();
 });
-function setup() {
+function setup(another = false) {
   let resolve!: () => void;
   const saved = new Promise<void>((done) => {
     resolve = done;
@@ -27,7 +28,9 @@ function setup() {
     return { undoToken: "proof", milestone: null };
   });
   const restore = vi.fn(() => Promise.resolve({ restored: 1, skipped: 0 }));
-  cleanup = mount(<Library shows={[{ show, facts, spine }]} actions={{ save, restore }} />);
+  const shows = [{ show, facts, spine }];
+  if (another) shows.push({ show: { ...show, tmdbId: 18, name: "Sunrise Reader" }, facts, spine });
+  cleanup = mount(<Library shows={shows} actions={{ save, restore }} />);
   return { save, restore, resolve };
 }
 const watch = page.getByRole("button", { name: "Watch S01E02 · Midnight Reader" });
@@ -137,6 +140,105 @@ it.each([false, true])(
     await expect.element(moved ? spines : watch, { timeout: 500 }).toHaveFocus();
   },
 );
+
+async function failedUndo(undoBy: "keyboard" | "pointer", another: boolean) {
+  const { save, restore, resolve } = setup(another);
+  save.mockResolvedValueOnce({ undoToken: "midnight", milestone: null });
+  const held = deferred<{ restored: number; skipped: number }>();
+  restore.mockRejectedValueOnce(Error("offline")).mockReturnValueOnce(held.promise);
+  await spines.click();
+  await expect.element(watch).toBeEnabled();
+  watch.element().focus();
+  await userEvent.keyboard("{Enter}");
+  const undo = page.getByRole("button", { name: "Undo", exact: true });
+  await expect.element(undo).toBeEnabled();
+  if (undoBy === "keyboard") {
+    undo.element().focus();
+    await userEvent.keyboard("{Enter}");
+  } else await undo.click();
+
+  const retry = page.getByRole("button", { name: "Retry undo" });
+  await expect.element(retry).toHaveFocus();
+  return { save, restore, resolve, held, retry };
+}
+
+it.each([
+  ["pointer", "keyboard", "none"],
+  ["keyboard", "pointer", "none"],
+  ["pointer", "pointer", "none"],
+  ["pointer", "pointer", "status"],
+  ["pointer", "keyboard", "status"],
+  ["pointer", "keyboard", "repeat"],
+  ["pointer", "keyboard", "focus"],
+  ["keyboard", "keyboard", "blur"],
+] as const)(
+  "respects %s Undo followed by %s Retry undo and later input (%s)",
+  async (undoBy, retryBy, movement) => {
+    await page.viewport(390, 844);
+    const moved = movement === "focus" || movement === "blur";
+    const { save, restore, held, retry } = await failedUndo(undoBy, moved);
+    if (retryBy === "pointer") await retry.click();
+    else await userEvent.keyboard(movement === "repeat" ? "{Enter>3/}" : "{Enter}");
+    await expect.element(watch).toBeDisabled();
+    const other = page.getByRole("button", { name: "Watch S01E02 · Sunrise Reader" });
+    if (movement === "status") {
+      const top = window.scrollY;
+      await page.getByText("Restoring watch history…").click();
+      expect(document.activeElement).toBe(document.body);
+      expect(window.scrollY).toBe(top);
+    }
+    if (moved) {
+      other.element().focus();
+      expect(other.element()).toHaveFocus();
+      if (movement === "blur") {
+        other.element().blur();
+        expect(document.activeElement).toBe(document.body);
+      }
+    }
+    held.resolve({ restored: 1, skipped: 0 });
+    await expect.element(page.getByText("Watch history restored")).toBeVisible();
+    await expect.element(watch).toBeEnabled();
+    expect(save).toHaveBeenCalledOnce();
+    expect(restore.mock.calls).toEqual([["midnight"], ["midnight"]]);
+
+    const receipt = retryBy === "pointer" || movement === "status";
+    if (receipt || movement === "blur")
+      expect.soft(document.activeElement === document.body).toBe(true);
+    else expect.soft(moved ? other.element() : watch.element()).toHaveFocus();
+    await userEvent.tab();
+    const next = receipt
+      ? page.getByRole("button", { name: "Dismiss" })
+      : moved
+        ? page.getByRole("button", { name: "Unwatch S01E01 · Sunrise Reader" })
+        : unwatch;
+    await expect.element(next, { timeout: 500 }).toHaveFocus();
+  },
+);
+
+it("keeps an earlier keyboard save from reclaiming focus after pointer Retry undo", async () => {
+  await page.viewport(390, 844);
+  const { save, restore, resolve, held, retry } = await failedUndo("keyboard", true);
+  const other = page.getByRole("button", { name: "Watch S01E02 · Sunrise Reader" });
+  other.element().focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(other).toBeDisabled();
+  await retry.click();
+  await expect.element(watch).toBeDisabled();
+  expect(restore.mock.calls).toEqual([["midnight"], ["midnight"]]);
+
+  // Finish the earlier save while Retry undo still owns the newer action.
+  resolve();
+  await expect.element(other).toBeEnabled();
+  expect(watch.element()).toBeDisabled();
+  expect.soft(document.activeElement?.closest("[data-volume]")).toBeNull();
+  held.resolve({ restored: 1, skipped: 0 });
+  await expect.element(watch).toBeEnabled();
+  expect.soft(document.activeElement?.closest("[data-volume]")).toBeNull();
+  expect(save.mock.calls).toEqual([
+    [expect.objectContaining({ showId: 17, watched: true })],
+    [expect.objectContaining({ showId: 18, watched: true })],
+  ]);
+});
 
 it("keeps the row on a rejected write, and retries the same episode", async () => {
   const { save, resolve } = setup();

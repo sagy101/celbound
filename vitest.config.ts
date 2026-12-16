@@ -1,6 +1,12 @@
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
+// Keep operator capture settings out of Vitest workers. Tests opt in with disposable fixtures.
+delete process.env.DISCOVER_MEASUREMENT;
+delete process.env.DISCOVER_ARCHIVE_MEASUREMENT;
+delete process.env.DISCOVER_PILOT_DIR;
+delete process.env.DISCOVER_PILOT_FAMILIES;
+
 export default defineConfig({
   test: {
     projects: [

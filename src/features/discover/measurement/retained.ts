@@ -1,10 +1,28 @@
-import type { DatabaseSync } from "node:sqlite";
+import type { DatabaseSync, SQLOutputValue } from "node:sqlite";
 import { z } from "zod";
 import { feedbackFor, type Feedback } from "./follow-up.ts";
 import { conflict, receiptKey, view, type View } from "./receipt.ts";
 
 const day = 86400000;
 const date = (at: number) => new Date(at).toISOString().slice(0, 10);
+
+function readView(row: Record<string, SQLOutputValue>, asOf: number) {
+  const entry = view.parse(JSON.parse(z.string().parse(row.value)));
+  const published = entry.issue.slice(0, 10);
+  if (
+    row.key !== "discover/view/" + receiptKey(entry) ||
+    entry.at > asOf ||
+    (published !== date(entry.at) && published !== date(entry.at - day)) ||
+    entry.position > entry.publishedPosition ||
+    (entry.lead && entry.position !== 1) ||
+    (entry.fallback
+      ? entry.requested !== "claude" || entry.served !== "local"
+      : entry.served !== entry.requested)
+  )
+    throw Error("Invalid view");
+  return { entry, published };
+}
+
 // These receipts have no randomized assignment. A later view cannot reset either clock.
 export function retained(db: DatabaseSync, asOf: number, continuousSince?: number) {
   const rows = db.prepare(
@@ -12,21 +30,12 @@ export function retained(db: DatabaseSync, asOf: number, continuousSince?: numbe
   );
   const picks: View[] = [];
   const archive: View[] = [];
+  const firstPublicationDay = date(asOf - 89 * day);
   const expired = { picks: 0, archive: 0 };
   for (const row of rows.iterate()) {
-    const v = view.parse(JSON.parse(z.string().parse(row.value)));
-    const published = v.issue.slice(0, 10);
-    if (
-      row.key !== "discover/view/" + receiptKey(v) ||
-      v.at > asOf ||
-      (published !== date(v.at) && published !== date(v.at - day)) ||
-      v.position > v.publishedPosition ||
-      (v.lead && v.position !== 1) ||
-      (v.fallback ? v.requested !== "claude" || v.served !== "local" : v.served !== v.requested)
-    )
-      throw Error("Invalid view");
-    if (published < date(asOf - 89 * day)) expired[v.section]++;
-    else (v.section === "picks" ? picks : archive).push(v);
+    const { entry, published } = readView(row, asOf);
+    if (published < firstPublicationDay) expired[entry.section]++;
+    else (entry.section === "picks" ? picks : archive).push(entry);
   }
   const lookup = feedbackFor(db, asOf);
   const seasonal = firstViews(picks, lookup, expired.picks);
@@ -54,7 +63,7 @@ export function retained(db: DatabaseSync, asOf: number, continuousSince?: numbe
     seasonal: withhold(seasonal, continuousSince),
     archive: withhold(earlier, continuousSince),
   };
-  return { seasonal, earlier, shared: { titles, tied }, withheld };
+  return { seasonal, earlier, shared: { titles, tied }, withheld, firstPublicationDay };
 }
 
 type Section = ReturnType<typeof firstViews>;
@@ -81,7 +90,10 @@ function mergeMembership(first: Membership, other: Membership) {
 }
 
 function firstViews(views: View[], lookup: ReturnType<typeof feedbackFor>, expired: number) {
-  const titles = new Map<number, { view: View; feedback: Feedback } & Membership>();
+  const titles = new Map<
+    number,
+    { view: View; feedback: Feedback; mixedReceipts: boolean } & Membership
+  >();
   const repeated = new Set<number>();
   const known = new Map<number, View["requested"]>();
   const changed = new Set<number>();
@@ -99,6 +111,7 @@ function firstViews(views: View[], lookup: ReturnType<typeof feedbackFor>, expir
       titles.set(v.tmdbId, {
         view: v,
         feedback,
+        mixedReceipts: false,
         memberAt: feedback?.memberAt,
         readded: feedback?.readded ?? false,
       });
@@ -109,8 +122,10 @@ function firstViews(views: View[], lookup: ReturnType<typeof feedbackFor>, expir
       // follow-up collection. Never backfill feedback or restart its clock.
       if (feedback) mergeMembership(first, feedback);
       // A tie may also straddle two publication dates around midnight.
-      if (first.view.at === v.at && (v.ambiguous || conflict(first.view, v)))
-        ambiguous.add(v.tmdbId);
+      if (first.view.at === v.at) {
+        if ((first.feedback === null) !== (feedback === null)) first.mixedReceipts = true;
+        if (v.ambiguous || conflict(first.view, v)) ambiguous.add(v.tmdbId);
+      }
     }
   }
   return { first: titles, ambiguous, expired, repeated, changed };

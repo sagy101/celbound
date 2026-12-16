@@ -1,5 +1,11 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffectEvent, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { canAnimate, observeMotion } from "../../ui/effects/motion-policy";
+import { useEntryText } from "../../ui/entry-memory";
+import {
+  cancelOnInput,
+  cancelOnScrollAfterRestore,
+  restoreReadingPosition,
+} from "../../ui/focus-visible";
 import type { SearchHit } from "../show/types";
 
 export const rowId = (id: number) => "search-result-" + String(id);
@@ -33,10 +39,13 @@ function revealControl(target: Element, top?: number) {
 export function useSearchInsert(
   input: RefObject<HTMLInputElement | null>,
   openPreview: (id: number) => void,
+  ready: boolean,
 ) {
   const origin = useRef<{ link: HTMLAnchorElement; top: number } | null>(null);
   const [picked, setPicked] = useState<SearchHit | null>(null);
-  const bookmark = useRef<{ id: string; top: number } | null>(null);
+  const bookmark = useRef<{ id: string; top: number; linkTop: number } | null>(null);
+  const [savedResult, saveResult] = useEntryText("opened-result", "");
+  const arrival = useRef(savedResult);
   const fromPreview = useRef<SearchHit | null>(null);
 
   // The router restores scroll after popstate. Wait for hashchange before
@@ -70,8 +79,13 @@ export function useSearchInsert(
 
   function pick(hit: SearchHit, closePreview?: () => void) {
     const id = rowId(hit.tmdbId);
-    const button = document.getElementById(id)?.querySelector("button");
-    bookmark.current = button ? { id, top: button.getBoundingClientRect().top } : null;
+    const row = document.getElementById(id);
+    const button = row?.querySelector("button");
+    const link = row?.querySelector("a");
+    bookmark.current =
+      button && link
+        ? { id, top: button.getBoundingClientRect().top, linkTop: link.getBoundingClientRect().top }
+        : null;
     if (!closePreview) {
       setPicked(hit);
       return;
@@ -80,8 +94,13 @@ export function useSearchInsert(
     closePreview();
   }
 
+  const consume = useEffectEvent(() => {
+    arrival.current = "";
+    if (savedResult) saveResult("");
+  });
   useLayoutEffect(() => {
-    if (picked) return;
+    if (picked || arrival.current) return;
+    consume();
     const saved = bookmark.current;
     bookmark.current = null;
     if (document.activeElement?.closest("dialog")) return;
@@ -95,12 +114,74 @@ export function useSearchInsert(
     revealControl(target, saved.top);
     return turnInsert(row.querySelector(".search-poster"), false);
   }, [input, picked]);
+
+  // Back can interrupt Show before Search unmounts. Keep native focus and
+  // discard the outgoing bookmark so it cannot affect a later return.
+  useLayoutEffect(() => {
+    if (!savedResult || arrival.current) return;
+    const discard = () => {
+      consume();
+    };
+    const stop = cancelOnInput(discard);
+    window.addEventListener("popstate", discard);
+    return () => {
+      stop();
+      window.removeEventListener("popstate", discard);
+    };
+  }, [savedResult]);
+
+  // A saved series can move to the local list immediately or reappear only
+  // after its catalogue alias arrives. Never focus another result at its slot.
+  useLayoutEffect(() => {
+    if (!arrival.current) return;
+    const [id = "", top] = arrival.current.split(":");
+    const target = document
+      .getElementById(id)
+      ?.querySelector<HTMLAnchorElement>('a[href^="/show/"]');
+    const discard = () => {
+      consume();
+    };
+    const stop = cancelOnInput(discard);
+    if (!target && !ready) {
+      const stopScroll = cancelOnScrollAfterRestore(discard);
+      return () => {
+        stopScroll();
+        stop();
+      };
+    }
+    const frame = requestAnimationFrame(() => {
+      if (!arrival.current) return;
+      stop();
+      consume();
+      if (document.activeElement !== document.body || document.querySelector("dialog[open]"))
+        return;
+      if (!target) {
+        input.current?.focus();
+        return;
+      }
+      restoreReadingPosition(target, Number(top));
+    });
+    return () => {
+      stop();
+      cancelAnimationFrame(frame);
+    };
+  }, [input, ready]);
   return {
     picked,
     pick,
-    open: (id: number, link: HTMLAnchorElement) => {
-      origin.current = { link, top: link.getBoundingClientRect().top };
-      openPreview(id);
+    open: (hit: SearchHit, link: HTMLAnchorElement) => {
+      const top = link.getBoundingClientRect().top;
+      if (hit.inLibrary) {
+        saveResult(rowId(hit.tmdbId) + ":" + String(top));
+        return;
+      }
+      origin.current = { link, top };
+      openPreview(hit.tmdbId);
+    },
+    added: () => {
+      const place = bookmark.current;
+      if (place) saveResult(place.id + ":" + String(place.linkTop));
+      setPicked(null);
     },
     back: () => {
       setPicked(null);

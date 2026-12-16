@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import Database from "better-sqlite3";
-import { basename, join } from "node:path";
+import { testDatabase, testPassphrase, unlockHome } from "./app-fixture";
 
 test.use({ viewport: { width: 360, height: 800 }, hasTouch: true, deviceScaleFactor: 3 });
 
@@ -11,11 +10,8 @@ for (const { distance, skip } of [{ distance: 0 }, { distance: 2 }, { distance: 
       : "a Month jump keeps one visit and returns to the chosen airing, months ahead " +
           String(distance),
     async ({ page }) => {
-      const dir = process.env.DATA_DIR;
-      const pass = process.env.E2E_OWNER_PASSPHRASE;
-      if (!dir || !basename(dir).startsWith("tracktv-auth-test-") || !pass)
-        throw Error("Requires isolated browser test database");
-      const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
+      const pass = testPassphrase();
+      const db = testDatabase();
       db.pragma("foreign_keys=ON");
       try {
         db.exec(
@@ -29,9 +25,7 @@ for (const { distance, skip } of [{ distance: 0 }, { distance: 2 }, { distance: 
         const prefix = month.toISOString().slice(0, 8);
         for (let i = 1; i <= 28; i++) add.run(78300 + i, i, prefix + String(i).padStart(2, "0"));
         await page.emulateMedia({ reducedMotion: distance ? "reduce" : "no-preference" });
-        await page.goto("/");
-        await page.getByLabel("Passphrase").fill(pass);
-        await page.getByRole("button", { name: "Unlock" }).click();
+        await unlockHome(page, pass);
         await page.getByRole("link", { name: "Calendar", exact: true }).tap();
         const scale = page.getByRole("button", { name: "Month", exact: true });
         await scale.tap();

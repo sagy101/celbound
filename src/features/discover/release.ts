@@ -1,3 +1,4 @@
+import { z } from "zod";
 import type { TvMapping } from "../../integrations/idmap/client";
 
 // Recheck the same coordinates at publication that bind a saved ballot to a release.
@@ -7,8 +8,38 @@ export function coordinates(link: TvMapping | undefined) {
   return JSON.stringify({ tmdbId, season, offset, malId, disputedStarts });
 }
 
+// Only comparisons ignore the order of disputed rows. Keep persisted pointers and
+// ranking fingerprints byte-for-byte compatible with earlier releases.
+const dispute = z.object({
+  disputedStarts: z.array(z.object({ season: z.int().nullable(), offset: z.int() })),
+});
+
+export function matchesCoordinates(expected: string | undefined, current: TvMapping | undefined) {
+  if (expected === coordinates(current)) return true;
+  if (!expected || !current?.disputedStarts) return false;
+  let saved: ReturnType<typeof dispute.safeParse>;
+  try {
+    saved = dispute.safeParse(JSON.parse(expected));
+  } catch (error) {
+    if (error instanceof SyntaxError) return false;
+    throw error;
+  }
+  if (!saved.success) return false;
+  // Rebuild the original bytes using only the saved order. Every other field must agree.
+  const previous = { ...current, disputedStarts: saved.data.disputedStarts };
+  return coordinates(previous) === expected && sameRelease(previous, current);
+}
+
+function comparable(link: TvMapping | undefined) {
+  if (!link?.disputedStarts) return coordinates(link);
+  const disputedStarts = link.disputedStarts.toSorted((a, b) =>
+    a.season === b.season ? a.offset - b.offset : (a.season ?? -Infinity) - (b.season ?? -Infinity),
+  );
+  return coordinates({ ...link, disputedStarts });
+}
+
 export function sameRelease(before: TvMapping | undefined, after: TvMapping | undefined) {
-  return before === after || coordinates(before) === coordinates(after);
+  return before === after || comparable(before) === comparable(after);
 }
 
 export function release(id: number, m: TvMapping) {

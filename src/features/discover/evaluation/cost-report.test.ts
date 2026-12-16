@@ -5,8 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { schedule } from "./draw-schedule";
 import { comparisonBallots, requestsFor } from "./inputs";
-import { pairedReport } from "./paired-report";
-import { recordingPlan, type CaptureRun } from "./recording";
+import { pairedReport, preparePairedReport } from "./paired-report";
+import { prepareRecording, recordingPlan, type CaptureRun } from "./recording";
 import { pairedMarkdown } from "./report-markdown";
 import { digest, freeze } from "./snapshot";
 import { sample, sampleOutcomes } from "./synthetic";
@@ -74,6 +74,35 @@ async function fixture() {
   };
   return { deployed, medium, summary };
 }
+
+it("keeps verified charges independent of previously returned reports", async () => {
+  const { deployed, medium, summary } = await fixture();
+  const score = await preparePairedReport(manifest, deployed, medium, summary);
+  const first = await score(labels);
+  if (!first.capture) throw Error("Missing capture");
+  first.capture.accounting.chargedNanoUsd = 42;
+  first.capture.incumbent.chargedNanoUsd = 42;
+  const next = await score(labels);
+  expect(next.capture?.accounting).toEqual(summary.accounting);
+  expect(next.capture?.incumbent).toEqual(summary.variants[0]);
+  const edited = structuredClone(labels);
+  const pending = score(edited);
+  edited.outcomes.length = 0;
+  await expect(pending).resolves.toEqual(next);
+});
+
+it("preserves recorded orders and failures when an attachment is edited", async () => {
+  const { deployed } = await fixture();
+  const recording = prepareRecording(manifest, deployed.receipt, deployed.recorded);
+  const first = recording.attach(labels).outcomes[0];
+  const order = first?.draws[0];
+  const timeout = first?.draws[2];
+  if (!order || !("order" in order) || !timeout || !("failure" in timeout))
+    throw Error("Missing draws");
+  order.order.reverse();
+  timeout.failure = "invalid";
+  expect(recording.attach(labels).outcomes[0]?.draws).toEqual(deployed.recorded.rows[0]?.draws);
+});
 
 it("projects only the verified pair, counting failed attempts and retained charges", async () => {
   const { deployed, medium, summary } = await fixture();

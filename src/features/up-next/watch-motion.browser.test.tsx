@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { expectStillWatch, stillModes } from "../../tests/watch-motion";
 import { episode, mount, series } from "../show/components/catalog-fixture";
 import { WatchFeedback } from "../show/components/watch-feedback";
 import { makeFeed } from "./feed";
@@ -90,6 +91,11 @@ const undo = page.getByRole("button", { name: "Undo" });
 const effects = (el: Element) =>
   el.getAnimations({ subtree: true }).filter((a) => a.id.startsWith("watch-"));
 const progress = page.getByRole("progressbar", { name: "Season progress" }).first();
+
+it.each(stillModes)("keeps receipts and focus without watch motion under %s", async (mode) => {
+  cleanup = mount(<Reader />);
+  await expectStillWatch(mode, tick(2), tick(3), /Moonlight marked watched/);
+});
 
 it("presses the saved episode in its own slot, fills progress and unwinds on Undo", async () => {
   cleanup = mount(<Reader />);

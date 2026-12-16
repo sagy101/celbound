@@ -1,15 +1,11 @@
 import { expect, test } from "@playwright/test";
-import Database from "better-sqlite3";
-import { basename, join } from "node:path";
+import { testDatabase, testPassphrase, unlockHome } from "./app-fixture";
 
 test("an open Calendar rechecks the selected month even when today's schedule is unchanged", async ({
   page,
 }) => {
-  const dir = process.env.DATA_DIR;
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-") || !pass)
-    throw Error("Requires isolated browser test database");
-  const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
+  const pass = testPassphrase();
+  const db = testDatabase();
   db.pragma("foreign_keys=ON");
   try {
     db.exec(`INSERT INTO show VALUES(682,'Moon Train','Moon Train','A rail journey.',NULL,NULL,'Ended','2020-01-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
@@ -17,9 +13,7 @@ test("an open Calendar rechecks the selected month even when today's schedule is
       VALUES(6821,682,1,1,'Station','2026-10-08')`);
     await page.clock.install({ time: new Date("2026-12-14T12:00:00Z") });
     await page.setViewportSize({ width: 360, height: 800 });
-    await page.goto("/");
-    await page.getByLabel("Passphrase").fill(pass);
-    await page.getByRole("button", { name: "Unlock" }).click();
+    await unlockHome(page, pass);
     await page.getByRole("link", { name: "Calendar", exact: true }).click();
     await page.getByRole("button", { name: "Month", exact: true }).click();
     const previous = page.getByRole("button", { name: "Previous month" });

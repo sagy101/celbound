@@ -6,14 +6,16 @@ Use Bash, Docker Compose 2.30 or newer and GNU coreutils including `sha256sum` a
 
 ## Save a checkpoint
 
-1. Note a recent episode and its watched state. Export `CELBOUND_ENV` with the absolute path of the private file this installation uses, including any replacement login. If you chose a custom project name or port, export `COMPOSE_PROJECT_NAME` and `CELBOUND_PORT` with those same values. Check the file path and project before stopping the service. Keep these settings through any upgrade.
+1. Check **Library** before the backup. If it’s empty, write that down. Otherwise, note a title and its status. If you’ve marked or corrected an episode, record its number and watched state.
+
+   Export `CELBOUND_ENV` with the absolute path of the private file this installation uses, including any replacement login. If you chose a custom project name or port, export `COMPOSE_PROJECT_NAME` and `CELBOUND_PORT` with those same values. Check the file path and project before stopping the service. Keep these settings through any upgrade.
 
 ```bash
 : "${CELBOUND_ENV:?Export the private file for this installation first}"
 docker compose ps -a
 ```
 
-2. Use a private directory outside the release tree. The last command prints a SHA-256 digest. Save it separately with the checkpoint date, matching release, image ID and your known episode. Stop on any error.
+2. Use a private directory outside the release tree. The last command prints a SHA-256 digest. Save it separately with the checkpoint date, matching release, image ID and your library notes. Stop on any error.
 
 ```bash
 umask 077
@@ -42,7 +44,14 @@ Use the matching release directory and [select the Compose file](compose.md#sele
 Stop the original service first if it still exists. If its instance file is missing, identify the original container by project and volume in Docker and stop it there. If unsure, stop here. Keep the original volume intact and its writers stopped while testing.
 
 1. If you have a complete private instance file with only local sign-in settings and its matching passphrase, export `CELBOUND_ENV` with that file’s absolute path. Otherwise [generate credentials only](compose.md#generate-credentials-only) and wait for confirmation before continuing to step 2. Keep optional providers and replication disabled. Do not run first install or start the replacement.
-2. Set `checkpoint` to the absolute directory holding the two saved files. Set `image` to the recorded `sha256:…` image ID and `expected` to the 64-character database digest from your separate record. If the image is absent, run `docker image load --input "$checkpoint/image.tar"` on a compatible host. Confirm the image ID before continuing.
+2. Set `checkpoint` to the absolute directory holding the two saved files. Set `image` to the recorded `sha256:…` image ID and `expected` to the 64-character database digest from your separate record. If the image is absent, run `docker image load --input "$checkpoint/image.tar"` on a compatible host. Run this check against the recorded ID. **Stop unless it prints `Image ID matches.`**
+
+```bash
+actual=$(docker image inspect --format '{{.Id}}' "$image") &&
+  test -n "$image" && test "$actual" = "$image" &&
+  echo 'Image ID matches.'
+```
+
 3. Choose an unused project name. Check for existing containers, the data volume and the image tag before using it. Run each command separately. Stop on any error.
 
 ```bash
@@ -68,7 +77,13 @@ docker compose up -d --wait --no-build --pull never celbound
 docker compose ps
 ```
 
-Sign in on the displayed loopback port. Check your known episode, a recent correction and the show's status. Restart with `docker compose restart celbound` and check them again. Record the new project name, instance file path and port. Export the same settings for future Compose commands. Keep the original stopped until you decide whether to retain the replacement. Never point a test restore at an existing replica.
+Sign in at `localhost` on the displayed port. Compare **Library** with your notes from backup. **Accept an empty library only if you recorded that it was empty.** Otherwise, open the saved title and check its status and any recorded episode state. A new air date can change **Caught up** to **Watching**. Stop if you can’t account for a difference.
+
+Restart with `docker compose restart celbound`, wait for the service to become healthy, reload and repeat the checks.
+
+An empty-library drill cannot confirm that watch history survives a restore. Repeat it with a new checkpoint once you’ve recorded progress.
+
+Record the new project name, instance file path and port. Export the same settings for future Compose commands. Keep the original stopped until you decide whether to retain the replacement. Never point a test restore at an existing replica.
 
 ## Upgrade or troubleshoot
 

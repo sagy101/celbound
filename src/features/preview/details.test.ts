@@ -38,6 +38,8 @@ it("retains real TMDB season numbers without specials or episode lookups", async
   const details = await seriesDetails(show.id);
   expect(read).toHaveBeenCalledExactlyOnceWith(show.id);
   expect(details).toMatchObject({
+    poster: "https://image.tmdb.org/t/p/w500/fen-poster.jpg",
+    backdrop: "https://image.tmdb.org/t/p/w780/fen-sluice.jpg",
     seasons: 2,
     seasonCounts: [
       { season: 1, episodes: 12 },

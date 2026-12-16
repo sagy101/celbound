@@ -1,3 +1,4 @@
+import { swipeAtScale, zoomGestures } from "../../tests/swipe-zoom";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
@@ -50,6 +51,7 @@ async function turn(scale: string) {
     root.style.fontSize = previous;
     window.scrollTo(0, 0);
   });
+  await page.getByLabelText("Show status").selectOptions("all");
   await frame();
   await document.fonts.ready;
   const first = page.getByRole("heading", { name: "Rail 000" }).element();
@@ -191,4 +193,19 @@ it("refreshes the same book's jacket, progress, bookmark and episode independent
   expect(watch?.getAttribute("aria-label")).toBe("Watch S01E03 · Wind Station");
   watch?.click();
   expect(mark).toHaveBeenCalledExactlyOnceWith(7, "Wind Station", target(3), true, undefined);
+});
+
+it.each(zoomGestures)("respects $name on a spine swipe", async (gesture) => {
+  const { save } = await turn("100%");
+  const link = page.getByRole("link", { name: /Rail 159/ }).element();
+  const y = link.getBoundingClientRect().top + 30;
+  swipeAtScale(link, 90, 195, y, gesture);
+  if (gesture.allowed)
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ showId: 160, episodeId: 161, watched: true }),
+    );
+  else {
+    swipeAtScale(link, 195, 90, y, gesture);
+    expect(save).not.toHaveBeenCalled();
+  }
 });

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { trackViewportZoom } from "./viewport-zoom";
 import { revealAfterFonts } from "./focus-visible";
 import { Icon } from "./primitives/icon";
 import { destinations } from "./destinations";
@@ -42,6 +43,7 @@ export function Shell({
           : "Celbound");
   return (
     <div
+      ref={trackViewportZoom}
       className="press"
       onKeyDownCapture={(event) => {
         // A command can move focus to another episode, title or destination.

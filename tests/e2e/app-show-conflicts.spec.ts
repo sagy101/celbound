@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { collection } from "./library-fixture";
+import { markThroughSecondEpisode } from "./mark-through";
 
 function seed(db: ReturnType<typeof collection>, added: string) {
   db.prepare(
@@ -29,7 +30,6 @@ async function remove(page: Page) {
 const watch = {
   episode: "Mark S01E02 watched",
   season: "Mark all watched · Season 1",
-  through: "Mark through S01E02",
   hero: "Next episode · S01E02 Departure Mark watched",
   spine: "Watch S01E02 · Night Train",
 };
@@ -102,6 +102,7 @@ for (const action of [
         const removing = action === "remove after re-add" || action === "remove after edit";
         if (action === "Undo after Undo") await button(phone, "Undo").tap();
         else if (removing) await remove(phone);
+        else if (action === "through") await markThroughSecondEpisode(phone, "tap");
         else await button(phone, watch[action === "episode after Undo" ? "episode" : action]).tap();
         const pending = await outgoing;
         if (action === "Undo after Undo") {
@@ -158,10 +159,16 @@ for (const action of [
   );
 }
 
-test("releasing Space after a foreground update cannot reverse another tab’s episode mark", async ({
-  page,
-  context,
-}) => {
+for (const scope of ["episode", "season"] as const) {
+  test(
+    "releasing Space after a foreground update preserves another tab’s mark · " + scope,
+    async ({ page }) => {
+      await heldSpace(page, scope);
+    },
+  );
+}
+
+async function heldSpace(page: Page, scope: "episode" | "season") {
   const pass = process.env.E2E_OWNER_PASSPHRASE;
   if (!pass) throw Error("Requires the test server");
   const db = collection();
@@ -173,16 +180,20 @@ test("releasing Space after a foreground update cannot reverse another tab’s e
     await button(page, "Unlock").click();
     await expect(page.locator("button").filter({ hasText: "Shortcuts" })).toBeEnabled();
     await openShow(page);
-    const second = await context.newPage();
+    const second = await page.context().newPage();
     await openShow(second);
     const watched = "Mark S01E02 unwatched";
     let writes = 0;
-    await button(page, watch.episode).focus();
+    const season = "Mark all unwatched · Season 1";
+    const target = button(page, scope === "season" ? season : watch.episode);
+    await target.focus();
     await page.keyboard.down("Space");
     await button(second, watch.episode).click();
     await expect(button(second, watched)).toBeEnabled();
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await expect(button(page, watched)).toBeFocused();
+    await expect(button(page, watched)).toBeEnabled();
+    const held = button(page, scope === "season" ? season : watched);
+    await expect(held).toBeFocused();
     page.on("request", (request) => {
       if (request.method() === "POST" && request.url().includes("/_serverFn/")) writes++;
     });
@@ -196,20 +207,32 @@ test("releasing Space after a foreground update cannot reverse another tab’s e
           }),
         ),
     );
-    await expect(button(page, watched)).toBeFocused();
-    expect(writes).toBe(0);
+    expect.soft(writes).toBe(0);
+    await expect(held).toBeFocused();
     expect(db.prepare("SELECT watched FROM watch_state WHERE episode_id=6832").pluck().get()).toBe(
       1,
     );
-    // A fresh key press must still reach the same row and submit exactly once.
+    // A fresh key press must still reach the same control and submit exactly once.
     await page.keyboard.press("Space");
     await expect(button(page, watch.episode)).toBeEnabled();
     expect(writes).toBe(1);
     expect(db.prepare("SELECT watched FROM watch_state WHERE episode_id=6832").pluck().get()).toBe(
       0,
     );
+    if (scope === "season") {
+      await button(page, "Undo").click();
+      await expect(page.getByText("2 / 3 watched", { exact: true })).toBeVisible();
+      expect(
+        db
+          .prepare(
+            "SELECT episode_id FROM watch_state WHERE episode_id BETWEEN 6831 AND 6833 AND watched = 1 ORDER BY episode_id",
+          )
+          .pluck()
+          .all(),
+      ).toEqual([6831, 6832]);
+    }
   } finally {
     db.prepare("DELETE FROM show WHERE tmdb_id=683").run();
     db.close();
   }
-});
+}

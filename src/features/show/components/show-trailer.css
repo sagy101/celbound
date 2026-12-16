@@ -1,26 +1,3 @@
-.show-heading-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space-3);
-}
-.show-trailer-open {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  gap: var(--space-1);
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: 900 0.9rem/1.1 var(--ui);
-  padding-inline: var(--space-2);
-  border-radius: var(--radius-sm);
-  box-shadow: inset 0 0 0 1px currentColor;
-}
-.show-trailer-open:is(:hover, :focus-visible) {
-  background: var(--ink);
-  color: var(--paper);
-}
 .story.show-trailer {
   width: min(94vw, 44rem);
   margin: auto;
@@ -30,4 +7,10 @@
 }
 .show-trailer .story-header small {
   line-height: 1.2;
+}
+/* Leave room for Play beneath the sticky close control at large text sizes. */
+.show-trailer .story-leaf h2 {
+  font: 900 clamp(1.5rem, 4vw, 3rem)/1.05 var(--ui);
+  letter-spacing: -0.04em;
+  margin: var(--space-2) 0;
 }

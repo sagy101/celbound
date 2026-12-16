@@ -17,31 +17,133 @@ if (typeof window !== "undefined") {
   });
 }
 
-function focusRetry(button: HTMLButtonElement | null) {
-  if (!button || document.activeElement !== document.body) return;
-  button.focus();
-  const receipt = button.closest("main")?.querySelector(".undo-toast:has(> [role=group])");
-  if (!receipt) return;
-  // Saving can become a taller Undo while Retry still has focus.
-  let top = window.scrollY;
-  function reveal() {
-    if (!button || document.activeElement !== button || Math.abs(window.scrollY - top) > 2) return;
-    button.scrollIntoView({ block: "nearest" });
-    top = window.scrollY;
+// A rotation can deliver resize before the first scroll of a pan. A passive
+// wheel listener can already see the new offset. During a touch drag,
+// check again at resize, before accepting the shift as reflow.
+function trackRetryPan(signal: AbortSignal, checkPan: (deltaY: number) => void) {
+  const options = { signal, passive: true };
+  let start: Touch | null = null;
+  let deltaY = 0;
+  function reset() {
+    start = null;
+    deltaY = 0;
   }
+  function begin(event: TouchEvent) {
+    reset();
+    if (event.touches.length === 1) start = event.touches.item(0);
+  }
+  function move(event: TouchEvent) {
+    const finger = event.touches.item(0);
+    if (!start || !finger) return;
+    // Diagonal drags can scroll unless they are horizontal page turns.
+    const y = start.clientY - finger.clientY;
+    deltaY = Math.abs(finger.clientX - start.clientX) < 1.5 * Math.abs(y) ? y : 0;
+  }
+  function wheel(event: WheelEvent) {
+    if (!event.ctrlKey) checkPan(event.deltaY);
+  }
+  window.addEventListener("wheel", wheel, options);
+  window.addEventListener("touchstart", begin, options);
+  window.addEventListener("touchmove", move, options);
+  window.addEventListener("touchend", reset, options);
+  window.addEventListener("touchcancel", reset, options);
+  return () => {
+    checkPan(deltaY);
+  };
+}
+
+// Keep following Retry until the reader scrolls away or leaves the button.
+// A fresh focus starts from the new position.
+function trackRetryScroll(button: HTMLButtonElement, signal: AbortSignal) {
+  let top: number | undefined;
+  let bottom: number;
+  let width: number;
+  const checkTouch = trackRetryPan(signal, checkPan);
+  remember();
+  function remember() {
+    top = window.scrollY;
+    bottom = document.documentElement.scrollHeight - innerHeight - top;
+    width = innerWidth;
+  }
+  function checkPan(deltaY: number) {
+    // A gesture against the old scroll boundary cannot have moved the page.
+    if (top === undefined || !deltaY) return;
+    if ((deltaY < 0 ? top : bottom) > 2) checkScroll();
+  }
+  function checkScroll() {
+    if (top === undefined) return;
+    const reachable = Math.min(top, document.documentElement.scrollHeight - innerHeight);
+    if (Math.abs(window.scrollY - reachable) > 2) top = undefined;
+  }
+  function canReveal() {
+    // Mobile rotation can shift the offset before resize reports the new width.
+    // Otherwise check even a scroll still waiting for its event.
+    if (width === innerWidth) checkScroll();
+    else checkTouch();
+    return top !== undefined;
+  }
+  button.addEventListener("focus", remember, { signal });
+  window.addEventListener("scroll", checkScroll, { signal });
+  return { remember, canReveal };
+}
+
+// After rotation a browser can send the touch's click to the button now
+// under the finger, even when the press began on the explanation.
+function guardRetryTap(button: HTMLButtonElement, signal: AbortSignal) {
+  let outside: { id: number; width: number } | undefined;
+  function start(event: PointerEvent) {
+    if (!event.isPrimary || event.pointerType !== "touch") return;
+    outside = event.composedPath().includes(button)
+      ? undefined
+      : { id: event.pointerId, width: innerWidth };
+  }
+  function click(event: PointerEvent) {
+    if (!outside || event.pointerType !== "touch" || event.pointerId !== outside.id) return;
+    if (innerWidth !== outside.width) event.stopPropagation();
+    outside = undefined;
+  }
+  window.addEventListener("pointerdown", start, { signal, capture: true });
+  button.addEventListener("click", click, { signal });
+}
+
+function focusRetry(button: HTMLButtonElement | null) {
+  if (!button) return;
+  const events = new AbortController();
+  function stop() {
+    events.abort();
+  }
+  guardRetryTap(button, events.signal);
+  // Search can keep focus after a missing asset. Track a later Tab into recovery too.
+  if (document.activeElement === document.body) button.focus();
+  const receipt = button.closest("main")?.querySelector(".undo-toast:has(> [role=group])");
+  const position = trackRetryScroll(button, events.signal);
+  let measured = 0;
+  function reveal() {
+    if (!button || document.activeElement !== button || !position.canReveal()) return;
+    // Let the receipt observer update the scroll margin before revealing Retry.
+    if (!receipt?.isConnected || receipt.getBoundingClientRect().height === measured)
+      button.scrollIntoView({ block: "nearest" });
+    position.remember();
+  }
+  function resize() {
+    if (button?.matches(":focus-visible")) reveal();
+  }
+  window.addEventListener("resize", resize, { signal: events.signal });
+  if (!receipt) return stop;
   // Keep the largest receipt's space until recovery finishes. Otherwise
   // expiry can clamp the scroll position between pointer down and release.
   let reserved = 0;
   const observer = new ResizeObserver(() => {
-    const height = receipt.getBoundingClientRect().height;
-    if (button.parentElement && height > reserved) {
-      reserved = height;
-      button.parentElement.style.marginBlockEnd = String(Math.ceil(height)) + "px";
+    measured = receipt.getBoundingClientRect().height;
+    if (button.parentElement && measured > reserved) {
+      reserved = measured;
+      button.parentElement.style.marginBlockEnd = String(Math.ceil(measured)) + "px";
     }
     reveal();
   });
   observer.observe(receipt);
   return () => {
+    stop();
     observer.disconnect();
   };
 }

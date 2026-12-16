@@ -92,7 +92,53 @@
   letter-spacing: -0.035em;
   text-wrap: balance;
 }
+.calendar-bookmark {
+  position: fixed;
+  z-index: 3;
+  top: env(safe-area-inset-top);
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 48px;
+  padding: 0 0 8px;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.calendar-bookmark:disabled {
+  pointer-events: none;
+  translate: 0 calc(-100% - env(safe-area-inset-top));
+  opacity: 0;
+}
+.calendar-bookmark::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 6px;
+  background: var(--canary);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+}
+.calendar-bookmark:is(:hover, :focus-visible)::before {
+  background: var(--paper);
+}
+.calendar-bookmark:focus-visible {
+  outline-offset: -3px;
+}
+.calendar-bookmark svg {
+  rotate: -90deg;
+  stroke-width: 2.5;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .calendar-bookmark {
+    transition:
+      translate 170ms ease-out,
+      opacity 170ms ease-out;
+  }
+}
 .calendar-day {
+  /* Leave the edge free for the bookmark without reflowing links on scroll. */
+  margin-inline-end: max(0px, 44px - var(--gutter));
   display: grid;
   grid-template-columns: minmax(6.4rem, 20%) minmax(0, 1fr);
   background: var(--pulp);

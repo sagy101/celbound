@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
-import Database from "better-sqlite3";
-import { basename, join } from "node:path";
+import { testDatabase, testPassphrase, unlockHome } from "./app-fixture";
 
 test.use({ hasTouch: true, isMobile: true, viewport: { width: 390, height: 844 } });
 
@@ -8,11 +7,8 @@ test("Back restores the original season while a fresh Show entry and Jump follow
   page,
   baseURL,
 }) => {
-  const dir = process.env.DATA_DIR;
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-") || !pass)
-    throw Error("Requires isolated browser test database");
-  const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
+  const pass = testPassphrase();
+  const db = testDatabase();
   db.pragma("foreign_keys=ON");
   try {
     db.exec(`INSERT INTO show VALUES(3111,'Midnight Ferry','Midnight Ferry','A ferry crosses at midnight.',NULL,NULL,'Ended','2020-01-01','["Adventure"]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
@@ -22,9 +18,7 @@ test("Back restores the original season while a fresh Show entry and Jump follow
     await page.route("**/*", (route) =>
       new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort(),
     );
-    await page.goto("/");
-    await page.getByLabel("Passphrase").fill(pass);
-    await page.getByRole("button", { name: "Unlock" }).click();
+    await unlockHome(page, pass);
     await expect(page.locator(".key-guide:enabled")).toBeAttached();
 
     const library = page.getByRole("link", { name: "Library", exact: true });

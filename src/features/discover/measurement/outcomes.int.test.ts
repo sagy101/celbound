@@ -560,6 +560,12 @@ it("withholds interrupted first views before scoring without promoting repeats o
   expect(JSON.parse(result.stdout)).toMatchObject({
     continuousSince: iso(since),
     withheld: { seasonal: 2, archive: 1 },
+    observation: {
+      cleanOutcomes: null,
+      resumptionMayHaveExpired: false,
+      seasonal: { withReceipt: { titles: 2 }, withoutReceipt: { titles: 0 } },
+      archive: { withReceipt: { titles: 1 }, withoutReceipt: { titles: 0 } },
+    },
     coverage: {
       titles: 2,
       ambiguousTitles: 1,
@@ -580,6 +586,9 @@ it("withholds interrupted first views before scoring without promoting repeats o
       later: { titles: 1 },
     },
   });
+  expect(result.stdout).not.toMatch(
+    /tmdbId|private title|discover\/view|[a-f0-9]{64}|tracktv.sqlite/,
+  );
   expect(readFileSync(path)).toEqual(saved);
   expect(readdirSync(root)).toEqual(["tracktv.sqlite"]);
 });

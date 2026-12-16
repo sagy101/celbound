@@ -1,3 +1,5 @@
+import { useHydrated } from "@tanstack/react-router";
+import { canAnimate } from "../../ui/effects/motion-policy";
 import { useEntryText } from "../../ui/entry-memory";
 import { useRef } from "react";
 import { useAiringReturn } from "./use-airing-return";
@@ -13,6 +15,7 @@ import {
   type CalendarShow,
   type View,
 } from "./dates";
+import { CalendarBookmark } from "./CalendarBookmark";
 import { DateIndex } from "./DateIndex";
 import { useCalendarTurn } from "./use-calendar-turn";
 import "./calendar.css";
@@ -47,6 +50,7 @@ export function Calendar({
     if (selected === "next") setDay(day);
   }
   const marked = day === next;
+  const hydrated = useHydrated();
   const range = period(day, view);
   const { start, end } = range;
   const heading = useRef<HTMLHeadingElement>(null);
@@ -93,7 +97,7 @@ export function Calendar({
     <div
       className="calendar-page"
       data-next={marked}
-      data-arriving={marked && selected === "next"}
+      data-arriving={marked && selected === "next" && hydrated && canAnimate()}
       ref={page}
       onFocus={(event) => {
         // Focus sent to the agenda or heading must not overwrite a just-selected date.
@@ -208,6 +212,7 @@ export function Calendar({
           }}
         />
       )}
+      {days.size > 0 && <CalendarBookmark page={page} />}
       {shows && days.size === 0 && (
         <p className="calendar-empty calendar-break" role="status" aria-busy={refreshing}>
           No episodes this {view}.

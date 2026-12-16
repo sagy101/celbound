@@ -37,6 +37,7 @@ async function browse(width: number) {
       <Library shows={shows} />
     </Shell>,
   );
+  await status.selectOptions("all");
   await document.fonts.ready;
   const grid = document.querySelector(".library-grid");
   if (!grid) throw Error("Missing collection");

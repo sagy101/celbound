@@ -85,9 +85,11 @@
   inset-block: var(--space-2);
 }
 @media (max-width: 480px) {
-  .undo-toast:has(.watch-milestone) {
+  .undo-toast:has(.watch-milestone, [role="alert"] + button:not(.compact-close, .notice-reload)) {
     width: 100%;
     container: receipt / inline-size;
+  }
+  .undo-toast:has(.watch-milestone) {
     gap: var(--space-2);
   }
   .undo-toast [role="status"]:has(.watch-milestone) {
@@ -100,6 +102,21 @@
 /* With enlarged type, align Undo with the heading. The series name can
    use the whole second row without crowding the next cover. */
 @container receipt (max-width: 15.5rem) {
+  /* Scroll a long error above the actions so Retry keeps its visible focus. */
+  [role="group"]:has(> [role="alert"] + button:not(.compact-close, .notice-reload)) {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+    justify-items: start;
+    row-gap: var(--space-2);
+    &:only-child {
+      min-height: 0;
+    }
+    > [role="alert"] {
+      align-self: stretch;
+      grid-column: 1 / -1;
+      overflow-y: auto;
+    }
+  }
   [role="group"]:only-child:has(.watch-milestone) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -135,8 +152,14 @@
   }
 }
 
-.undo-toast button:focus-visible {
+.undo-toast button:focus-visible,
+.undo-toast [role="alert"]:focus-visible {
   outline-color: var(--ink);
+}
+/* A scrolled receipt can end flush with the stack's clipping edge. */
+.undo-toast .watch-undo:focus-visible {
+  scroll-margin-block: var(--space-2);
+  outline-offset: -4px;
 }
 .watch-undo kbd {
   display: none;

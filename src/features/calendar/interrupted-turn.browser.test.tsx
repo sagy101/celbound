@@ -141,13 +141,17 @@ it("settles an active fold immediately when reduced motion is enabled", async ()
   const midway = hold();
   const host = fold.closest(".calendar-page");
   if (!host) throw Error("Missing calendar");
-  const motions = () => host.getAnimations({ subtree: true });
+  const independent = host.animate([{ opacity: 0.9 }, { opacity: 1 }], 5000);
+  const motions = () =>
+    host.getAnimations({ subtree: true }).filter((motion) => motion !== independent);
   for (const motion of motions()) motion.pause();
   expect(motions().length).toBeGreaterThan(0);
   await cdp().send("Emulation.setEmulatedMedia", {
     features: [{ name: "prefers-reduced-motion", value: "reduce" }],
   });
   await expect.poll(() => motions().length, { timeout: 750 }).toBe(0);
+  expect(independent.playState).toBe("running");
+  independent.cancel();
   expect(height()).toBeGreaterThan(midway);
   press("Next month");
   expect(motions()).toHaveLength(0);
@@ -195,3 +199,48 @@ it("leaves the period heading and visible episode readable while the dates unfol
     expect(getComputedStyle(item).opacity).toBe("1");
   }
 });
+
+it.each(["Save Data", "2 GB of memory"])(
+  "switches periods, views and dates without animation under %s",
+  async (policy) => {
+    const { fold } = await open();
+    const host = fold.closest(".calendar-page");
+    const selector = host?.querySelector(".calendar-views");
+    if (!host || !selector) throw Error("Missing calendar controls");
+    if (policy === "Save Data")
+      await cdp().send("Emulation.setDataSaverOverride", { dataSaverEnabled: true });
+    else Object.defineProperty(navigator, "deviceMemory", { configurable: true, value: 2 });
+    try {
+      for (const label of ["Month", "Previous month", "Next month", "Week", "Next week"]) {
+        press(label);
+        const control = page.getByRole("button", { name: label, exact: true }).element();
+        expect(document.activeElement).toBe(control);
+        if (label === "Month" || label === "Week")
+          expect(control.getAttribute("aria-pressed")).toBe("true");
+        expect.soft(selector.getAnimations({ subtree: true }), label).toHaveLength(0);
+        expect.soft(host.getAnimations({ subtree: true }), label).toHaveLength(0);
+      }
+      expect(host.querySelector(".calendar-pager time")?.getAttribute("datetime")).toBe(
+        "2026-04-22",
+      );
+      await expect.element(page.getByRole("button", { name: "Back to today" })).toBeVisible();
+      press("Back to today");
+      expect(document.activeElement).toBe(host.querySelector(".calendar-title"));
+      expect.soft(host.getAnimations({ subtree: true })).toHaveLength(0);
+      press("Month");
+      const date = fold.querySelector<HTMLAnchorElement>('a[href="#airing-2026-04-22"]');
+      if (!date) throw Error("Missing April 22 link");
+      for (let visit = 0; visit < 2; visit++) {
+        date.focus();
+        flushSync(() => {
+          date.click();
+        });
+        expect(document.activeElement).toBe(host.querySelector("#airing-2026-04-22"));
+        expect.soft(host.getAnimations({ subtree: true }), "date").toHaveLength(0);
+      }
+    } finally {
+      if (policy === "Save Data") await cdp().send("Emulation.setDataSaverOverride", {});
+      else Reflect.deleteProperty(navigator, "deviceMemory");
+    }
+  },
+);

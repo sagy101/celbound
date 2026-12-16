@@ -1,6 +1,6 @@
 # Run Celbound on one computer
 
-Use a clean release directory, a local Docker engine, Docker Compose 2.30 or newer and Node 24.24.0. The first-install command uses Bash. The initial build downloads dependencies. You can sign in, reopen a saved library and record progress offline with a built image. Remote catalogs require internet access.
+Use a clean release directory, a local Docker engine with BuildKit enabled, Docker Compose 2.30 or newer and Node 24.24.0. The first-install command uses Bash. The initial build downloads dependencies. You can sign in, reopen a saved library and record progress offline with a built image. Remote catalogs require internet access.
 
 If you received a source archive, compare its SHA-256 digest with the release record when available. Stop on a mismatch. Unpack it into a new empty directory, keeping hidden files. Open the directory containing `compose.yaml` and `Dockerfile`. The included `SHA256SUMS` covers third-party notices and licenses only.
 
@@ -76,6 +76,17 @@ Secure the passphrase file at the printed path and the new instance file. The ne
 - **Lost login for an existing library.** Confirm the original project, volume, port and matching local image. Use the new `CELBOUND_ENV` on that same project. Run `docker compose up --force-recreate --detach --wait --no-build --pull never celbound`. Old sessions expire. Unlock with the new passphrase and verify known progress before re-enabling optional services. A working library needs no checkpoint restore.
 - **Restoring a checkpoint.** Stop the original writer first. If its env file is missing, use `docker stop` with the verified original container ID. Leave providers and replication off. Resume at **step 2** of [Restore to an empty project](recovery.md#restore-to-an-empty-project). Create the new target without starting the service. Start it only after verified restoration succeeds.
 
+## Check the installed image
+
+Before changing settings on an existing installation, [prepare your shell](#select-the-compose-file) and confirm the project, volume, port and private file. Compare the image used by the existing container with the local image Compose will use to replace it.
+
+```bash
+docker inspect --type container --format '{{.Image}}' "$(docker compose ps -aq celbound)"
+docker image inspect --format '{{.Id}}' "${COMPOSE_PROJECT_NAME:?}-celbound:latest"
+```
+
+**Continue only if both commands succeed and print the same full image ID.** If the container or image is missing, the IDs differ or you are unsure, stop and see [recovery or upgrade](recovery.md#upgrade-or-troubleshoot).
+
 ## Configuration and costs
 
 The generated `instance.env` contains the two required settings, `APP_PASSPHRASE_HASH` and `SESSION_SECRET`. Compose reads the file literally. **Do not source it**, add quotes or escape the dollar signs. The app uses a single project volume named `data` mounted at `/data`. Run only one writer.
@@ -101,15 +112,26 @@ TMDB_API_TOKEN=replace-with-your-read-access-token
 
 Leave private measurement and evaluation options unset on a normal installation. See [variables and secrets](../README.md#variables-and-secrets).
 
-After changes, run `docker compose up --detach --force-recreate --wait`. After confirming permission to use TMDB and the anime ID map, use **Search** to add a show with at least two aired episodes. Select **Nothing watched** and confirm **Add to library**. In **Library**, select **All anime**, choose **Spines** and select **Watch S01E01** for that title. Open **Up Next** to check the following episode.
+After the [image check](#check-the-installed-image) and your edits, run `docker compose up --detach --force-recreate --wait --no-build --pull never celbound`. Check health, sign in and verify your library.
+
+After confirming permission to use TMDB and the anime ID map, use **Search** to find a show whose first two regular episodes have already aired. Choose **Add**, select **Nothing watched** and confirm **Add to library**.
+
+After watching episode one, open **Library**, select **All anime** and choose **Spines**. Select **Watch S01E01** beside the title. If both episodes have past air dates in **Episode guide**, look for episode two in **Up Next**.
+
+If the watch button is missing or shows another episode, open the show’s **Episode guide**. Under **Season 1**, use the checkmark for episode **01** (**Mark S01E01 watched**).
+
+- If episode 1 isn’t listed, leave the other episodes unchanged and try another title.
+- If episode 1 says **Air date TBA**, verify the checkmark there. With only that mark, the show stays in **Plan to watch** and out of the **Up Next** queue.
+
+If **Search** says **No shows found**, try another spelling or title. Use **Retry search** if the catalog is unavailable.
 
 ## Check and restart
 
 In a new shell, [select the Compose file](#select-the-compose-file) and restore your installation settings. Run `docker compose ps` and open [the health check](http://localhost:3000/health). Use the port you selected. Expect a healthy container and JSON with `status` set to `ok`. The default local build reports `dev` as its version, so record the release and matching image ID with your [backup](recovery.md#save-a-checkpoint). Check your actual progress after sign-in too.
 
-Use `docker compose stop` to pause and `docker compose start` to resume. With a previously built local image, `docker compose up --detach --wait --no-build --pull never` recreates the container offline. The named volume survives replacement. Removing that volume erases the library. Follow [backup, recovery and upgrades](recovery.md) before changing releases.
+Use `docker compose stop` to pause and `docker compose start` to resume. To start or update the service using a local image, run `docker compose up --detach --wait --no-build --pull never`. Compose can reuse an unchanged container. It skips image builds and downloads. Configured catalog and backup services can still connect at startup. The named volume survives replacement. Removing that volume erases the library. Follow [backup, recovery and upgrades](recovery.md) before changing releases.
 
-- **Missing configuration or invalid hash** — Check the absolute path, file permissions and Compose version. Use `docker compose config --quiet` to validate without displaying credentials. Keep the original hash intact.
+- **Missing configuration or invalid hash** — Check the absolute path, file permissions and Compose version. Use `docker compose config --quiet` to check the Compose file without displaying credentials. This check can pass with missing or invalid sign-in values or an incomplete R2 configuration. Check the startup error for the affected settings. Preserve every literal `$` in the generated hash.
 - **Port in use** — For a failed first launch, [resume with the existing credential pair](#resume-an-interrupted-first-install). For an existing installation, export a free `CELBOUND_PORT`, run `docker compose up --detach --wait --no-build --pull never celbound` and use the selected port in both links.
 - **Cannot unlock** — Use the passphrase file belonging to this instance, allow cookies and use the same hostname throughout. After repeated mistakes, wait for the retry interval. For a lost passphrase, [generate credentials only](#generate-credentials-only) and follow the existing-library instructions.
 - **Unexpectedly empty library** — Stop and check the project name and volume before writing. A different project gets its own volume. Keep logs private when diagnosing startup with `docker compose logs --tail 50 celbound`.

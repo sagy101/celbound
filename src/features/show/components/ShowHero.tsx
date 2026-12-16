@@ -1,3 +1,4 @@
+import { tmdbImageUrl } from "../../../integrations/tmdb/image";
 import { ShowTrailer, type ReadTrailer } from "./ShowTrailer";
 import type { ReactNode } from "react";
 import { useEpisodePress } from "./use-episode-press";
@@ -30,17 +31,18 @@ export function ShowHero({
   readTrailer?: ReadTrailer | undefined;
 }) {
   const bind = useEpisodePress(pending, next && [next], show);
+  const hasMedia = Boolean(streaming) || Boolean(readTrailer);
   const hasAbout = Boolean(show.overview || show.networks.length);
   const facts = showFacts(show, today);
+  const caption = next
+    ? `Next episode · ${episodeCode(next.seasonNumber, next.episodeNumber)}`
+    : "";
   const metadata = [show.firstAirDate?.slice(0, 4), ...show.genres].filter(Boolean).join(" · ");
   return (
     <header className="show-hero">
       {show.backdropPath && (
         <div className="show-backdrop" aria-hidden="true">
-          <CatalogImage
-            loading="eager"
-            src={`https://image.tmdb.org/t/p/w1280${show.backdropPath}`}
-          />
+          <CatalogImage loading="eager" src={tmdbImageUrl("w1280", show.backdropPath)} />
         </div>
       )}
       <div className="show-cover">
@@ -49,32 +51,24 @@ export function ShowHero({
             <ArtPrint
               key={show.posterPath}
               title={show.name}
-              src={`https://image.tmdb.org/t/p/w780${show.posterPath}`}
+              src={tmdbImageUrl("w780", show.posterPath)}
             />
           )}
         </Poster>
         <div className="show-title">
-          <div className="show-heading-actions">
-            <span className="show-kicker">{statusLabels[show.status]}</span>
-            {readTrailer && (
-              <ShowTrailer
-                key={show.tmdbId}
-                id={show.tmdbId}
-                title={show.name}
-                read={readTrailer}
-              />
-            )}
-          </div>
+          <span className="show-kicker" data-quiet={show.status === "watching" || undefined}>
+            {statusLabels[show.status]}
+          </span>
           <h2 tabIndex={-1}>{show.name}</h2>
           {metadata && <p className="show-metadata">{metadata}</p>}
         </div>
-        {(hasAbout || streaming) && (
+        {(hasAbout || hasMedia) && (
           <div className="show-info">
             {hasAbout && (
               <ReadingInsert
                 className="show-overview"
                 icon="book"
-                label={streaming ? "About" : "About this series"}
+                label={hasMedia ? "About" : "About this series"}
                 accessibleLabel="About this series"
               >
                 {show.overview && <p>{show.overview}</p>}
@@ -84,6 +78,14 @@ export function ShowHero({
               </ReadingInsert>
             )}
             {streaming}
+            {readTrailer && (
+              <ShowTrailer
+                key={show.tmdbId}
+                id={show.tmdbId}
+                title={show.name}
+                read={readTrailer}
+              />
+            )}
           </div>
         )}
         <div className="show-readout">
@@ -110,20 +112,20 @@ export function ShowHero({
       {next && (
         <button
           className="show-next"
+          aria-label={`${caption} ${next.name} ${saving ? "Saving…" : "Mark watched"}`}
           data-saving={saving || undefined}
           {...bind(next, onWatch)}
           disabled={pending}
         >
+          <span className="show-next-window">
+            <span className="show-next-copy">
+              <small>{caption}</small> <strong>{next.name}</strong>
+            </span>
+          </span>
           <span className="show-next-tick">
             <Icon name="check" />
           </span>
-          <span className="show-next-window">
-            <span className="show-next-copy">
-              <small>Next episode · {episodeCode(next.seasonNumber, next.episodeNumber)}</small>
-              <strong>{next.name}</strong>
-            </span>
-          </span>
-          <span className="show-next-label">{saving ? "Saving…" : "Mark watched"}</span>
+          <span className="show-next-saving">Saving…</span>
         </button>
       )}
     </header>

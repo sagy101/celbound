@@ -269,17 +269,22 @@ export function pair(frozen: Frozen, source: object) {
         shows.add(tmdbId);
       }
     }
-    const slots = frozen.slots[i];
-    if (!slots) throw Error("Missing shortlist");
-    const count = slots.length;
-    for (const d of row.draws) {
-      if ("order" in d) {
-        const order = d.order;
-        if (order.length !== count || order.some((slot) => slot > order.length))
-          throw Error("Order does not match slots");
-        unique(order, "slot");
-      }
-    }
+    const slots = checkDraws(frozen, i, row.draws);
     return { s, row, slots };
   });
+}
+
+export function checkDraws(frozen: Frozen, i: number, draws: Outcome["draws"]) {
+  const slots = frozen.slots[i];
+  if (!slots) throw Error("Missing shortlist");
+  const count = slots.length;
+  for (const d of draws) {
+    if ("order" in d) {
+      const order = d.order;
+      if (order.length !== count || order.some((slot) => slot > order.length))
+        throw Error("Order does not match slots");
+      unique(order, "slot");
+    }
+  }
+  return slots;
 }

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { deferred } from "../../src/tests/deferred";
 import { clearCollection, collection, openCollection } from "./library-fixture";
 
 test.afterEach(clearCollection);
@@ -389,3 +390,54 @@ test("Back while Show is still loading preserves the selected poster across view
   }
   await expect(page).toHaveURL(/\/library$/);
 });
+
+for (const via of ["G L", "Back"]) {
+  test(
+    "Enter during a warm Library return cannot toggle an episode via " + via,
+    async ({ page }) => {
+      await openCollection(page, (db) => {
+        db.exec(`INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
+        (750001,75000,1,1,'Arrival','2020-01-01'),(750002,75000,1,2,'Search','2020-01-02')`);
+      });
+      await page.locator('a[href="/show/75000"]').press("Enter");
+      const tick = page.getByRole("button", { name: /^Mark S01E01 / });
+      await tick.press("Enter");
+      await expect(page.getByRole("button", { name: "Undo", exact: true })).toBeEnabled();
+      await expect(tick).toBeFocused();
+
+      const pending = deferred<undefined>();
+      const release = deferred<undefined>();
+      let writes = 0;
+      await page.route("**/_serverFn/**", async (route) => {
+        const request = route.request();
+        if (request.method() === "POST") writes++;
+        if (!request.headers()["x-celbound-shelf"]) return route.continue();
+        const response = await route.fetch();
+        pending.resolve(undefined);
+        await release.promise;
+        await route.fulfill({ response });
+      });
+      const db = collection();
+      try {
+        const watched = db
+          .prepare("SELECT watched FROM watch_state WHERE episode_id=750001")
+          .pluck();
+        expect(watched.get()).toBe(1);
+        if (via === "Back") await page.goBack();
+        else {
+          await page.keyboard.press("g");
+          await page.keyboard.press("l");
+        }
+        await pending.promise;
+        await expect(page).toHaveURL(/\/library$/);
+        await page.keyboard.press("Enter");
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        expect({ writes, watched: watched.get() }).toEqual({ writes: 0, watched: 1 });
+      } finally {
+        release.resolve(undefined);
+        db.close();
+        await page.unrouteAll({ behavior: "wait" });
+      }
+    },
+  );
+}

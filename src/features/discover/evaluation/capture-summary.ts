@@ -3,8 +3,8 @@ import { z } from "zod";
 import { arm, comparisonAttemptLimit, savedOptions, type Arm } from "./budget";
 import { schedule } from "./draw-schedule";
 import { requestsFor, type comparisonBallots } from "./inputs";
-import type { CaptureRun } from "./recording";
-import { digest, type Frozen, type Outcome } from "./snapshot";
+import type { CaptureRun, prepareRecording } from "./recording";
+import { digest, type Frozen } from "./snapshot";
 
 const count = z.int().nonnegative();
 const hash = z.hash("sha256");
@@ -47,7 +47,7 @@ interface Replay {
   run: CaptureRun | undefined;
   draws: number;
   summary: { arm: Arm; receipt: string };
-  outcomes: Pick<Outcome, "draws">[];
+  failures: ReturnType<typeof prepareRecording>["failures"];
 }
 
 function checkUsage(row: Measurement, ballots: Ballots, draws: number) {
@@ -66,9 +66,7 @@ function checkUsage(row: Measurement, ballots: Ballots, draws: number) {
 
 function selected(rows: Measurement[], replay: Replay) {
   const row = rows.find((r) => r.arm === replay.summary.arm);
-  const failures = replay.outcomes.flatMap((o) =>
-    o.draws.flatMap((d) => ("failure" in d ? [d.failure] : [])),
-  );
+  const { failures } = replay;
   if (
     row?.receipt !== replay.summary.receipt ||
     row.valid !== row.attempts - failures.length ||

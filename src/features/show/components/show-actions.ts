@@ -1,4 +1,4 @@
-import { clearReceipt } from "../../../ui/focus-visible";
+import { cancelOnInput, clearReceipt, exposed } from "../../../ui/focus-visible";
 import { previousServer } from "../previous-server";
 import type { EpisodeReceipt } from "../tracking";
 import { useWatchFeedback } from "./watch-feedback";
@@ -17,7 +17,8 @@ export type ShowAction =
   | { kind: "status"; status: LibraryShow["manualStatus"] }
   | { kind: "refresh" }
   | { kind: "remove" };
-export type ShowChangeResult = (Partial<EpisodeReceipt> & { undo?: UndoOutcome }) | undefined;
+export type ShowChangeResult =
+  (Partial<EpisodeReceipt> & { undo?: UndoOutcome; refresh?: Promise<void> }) | undefined;
 const messages = {
   season: "Season updated",
   upTo: "Episodes marked watched",
@@ -28,8 +29,20 @@ const messages = {
 };
 interface Submitter {
   showId: number;
+  addedAt: string;
   button: HTMLButtonElement;
   hero: Element | null;
+}
+
+// A differently sized cover can change the document offset while the
+// browser keeps this exact episode anchored under the reader.
+function moved(origin: Submitter & { top: number; scrollY: number; undoEnd: number | null }) {
+  return (
+    origin.scrollY !== window.scrollY &&
+    Math.abs(origin.button.getBoundingClientRect().top - origin.top) > 2 &&
+    // Undo can resize the cover while the browser keeps the document end in place.
+    origin.undoEnd !== document.documentElement.scrollHeight - window.scrollY
+  );
 }
 
 export function useShowActions(
@@ -41,19 +54,50 @@ export function useShowActions(
   const pending = pendingFor(target);
   // Native disabling blurs the submitting button while a request is in flight.
   const submitter = useRef<
-    (Submitter & { top: number; scrollY: number; awaitingRefresh?: LibraryShow }) | null
+    | (Submitter & {
+        top: number;
+        scrollY: number;
+        rangeUndo: boolean;
+        undoEnd: number | null;
+        guideSave: boolean;
+        awaitingRefresh?: LibraryShow;
+      })
+    | null
   >(null);
   const latestShow = useRef(show);
   useLayoutEffect(() => {
     latestShow.current = show;
-    if (pending) return;
     const origin = submitter.current;
+    if (pending) {
+      if (!origin?.button.closest(".show-guide")) return;
+      const stop = cancelOnInput(() => {
+        submitter.current = null;
+      });
+      if (!origin.guideSave && origin.undoEnd === null) return stop;
+      // Rotation can reflow the list and re-anchor the page while Watch is disabled.
+      const resize = () => {
+        origin.top = origin.button.getBoundingClientRect().top;
+        origin.scrollY = window.scrollY;
+      };
+      // Remember a separate scroll even if the viewport resizes again.
+      const scroll = () => {
+        if (moved(origin)) submitter.current = null;
+      };
+      window.addEventListener("scroll", scroll);
+      if (origin.guideSave) window.addEventListener("resize", resize);
+      return () => {
+        window.removeEventListener("scroll", scroll);
+        window.removeEventListener("resize", resize);
+        stop();
+      };
+    }
     // Navigation can resolve before the refreshed show is rendered. Avoid moving
     // focus to a stale Next button that will disappear on the next render.
     if (origin?.awaitingRefresh === show) return;
     submitter.current = null;
     if (
       origin?.showId !== show.tmdbId ||
+      origin.addedAt !== show.addedAt ||
       document.activeElement !== document.body ||
       document.visibilityState !== "visible"
     )
@@ -65,18 +109,17 @@ export function useShowActions(
       : origin.hero?.querySelector<HTMLElement>(".show-next, .show-finish, .show-current");
     if (!destination?.isConnected) return;
     const guide = destination.closest(".show-guide");
-    // A differently sized cover can change the document offset while the
-    // browser keeps this exact episode anchored under the reader.
-    if (
-      guide &&
-      origin.scrollY !== window.scrollY &&
-      Math.abs(destination.getBoundingClientRect().top - origin.top) > 2
-    )
-      return;
+    if (guide && !origin.rangeUndo && moved(origin)) return;
     destination.focus({ preventScroll: true });
-    if (guide && destination.matches(":focus-visible")) clearReceipt(destination);
+    if (guide && destination.matches(":focus-visible")) {
+      clearReceipt(destination);
+      // After rotation the old receipt margin can exceed the viewport. Align a hidden
+      // command to the top so that margin cannot push it offscreen again.
+      if (!exposed(destination))
+        destination.scrollIntoView({ block: "start", behavior: "instant" });
+    }
   }, [pending, show]);
-  async function apply(action: ShowAction, source: Submitter | null = null) {
+  async function apply(action: ShowAction, source: Submitter | null = null, keyboardUndo = false) {
     const isUndo = action.kind === "restore";
     if (
       !begin(
@@ -89,17 +132,28 @@ export function useShowActions(
       return;
     const button = document.activeElement;
     const before = latestShow.current;
+    const rangeUndo = isUndo && source?.button.matches(".show-range") === true;
     const origin = isUndo
-      ? source
+      ? keyboardUndo
+        ? source
+        : null
       : button instanceof HTMLButtonElement
         ? {
             showId: show.tmdbId,
+            addedAt: show.addedAt,
             button,
             hero: button.matches(".show-next") ? button.closest(".show-hero") : null,
           }
         : null;
     submitter.current = origin && {
       ...origin,
+      rangeUndo,
+      undoEnd:
+        isUndo && origin.button.matches(".show-episode-tick")
+          ? document.documentElement.scrollHeight - window.scrollY
+          : null,
+      guideSave:
+        action.kind === "episode" && origin.button.matches(".show-episode-tick:focus-visible"),
       top: origin.button.getBoundingClientRect().top,
       scrollY: window.scrollY,
     };
@@ -116,6 +170,7 @@ export function useShowActions(
       const token = result?.undoToken;
       finish(target, {
         kind: "saved",
+        refresh: result?.refresh,
         ...(result?.undo
           ? undoNotice(result.undo)
           : { message: token === null ? "Watch status unchanged." : message }),
@@ -127,7 +182,7 @@ export function useShowActions(
                 action.kind === "upTo" ||
                 ((action.kind === "episode" || action.kind === "season") && action.watched),
               undo: (keyboard) => {
-                void apply({ kind: "restore", token }, keyboard ? origin : null);
+                void apply({ kind: "restore", token }, origin, keyboard);
               },
             }
           : {}),
@@ -141,13 +196,15 @@ export function useShowActions(
         });
         return;
       }
+      // Leave focus on Retry undo while the range is still unchanged.
+      if (submitter.current?.rangeUndo) submitter.current = null;
       finish(target, {
         kind: "error",
         message: error instanceof Error ? error.message : "Could not save this change.",
         ...(isUndo
           ? {
-              retry: () => {
-                void apply(action, origin);
+              retry: (keyboard) => {
+                void apply(action, source, rangeUndo ? keyboard : keyboardUndo);
               },
               undo: true,
             }

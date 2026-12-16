@@ -92,6 +92,56 @@ it("keeps short pages followed by an empty terminal page", () => {
   expect(releaseCoverage(JSON.stringify(data))).toEqual(expected);
 });
 
+it("accepts matching query evidence without relying on estimated counts", () => {
+  const data = catalog();
+  const expected = releaseCoverage(JSON.stringify(data));
+  for (const [i, page] of data.pages.entries()) {
+    const { media, pageInfo } = page.data.Page;
+    Object.assign(pageInfo, { currentPage: i + 1, total: 5000, lastPage: 1 });
+    for (const item of media) Object.assign(item, { type: "ANIME", isAdult: false });
+  }
+  expect(releaseCoverage(JSON.stringify(data))).toEqual(expected);
+});
+
+it.each([
+  { index: 0, currentPage: 3, empty: false },
+  { index: 1, currentPage: 3, empty: false },
+  { index: 1, currentPage: 1, empty: true },
+])("rejects a conflicting page ordinal %j", ({ index, currentPage, empty }) => {
+  const data = catalog();
+  const page = data.pages[index]?.data.Page;
+  if (!page) throw Error("Missing page");
+  Object.assign(page.pageInfo, { currentPage });
+  if (empty) page.media.length = 0;
+  const input = { ...data, observations: [] };
+  expect(() => releaseCoverage(JSON.stringify(input))).toThrow(/pagination/);
+});
+
+it.each([false, true])("limits each seasonal page to 50 releases, continuing %s", (more) => {
+  const data = catalog();
+  const media = data.pages.flatMap((page) => page.data.Page.media);
+  const sample = media[0];
+  if (!sample) throw Error("Missing release");
+  const pages = [{ data: { Page: { pageInfo: { hasNextPage: more }, media } } }];
+  if (more) pages.push(emptyPage(false));
+  const input = { ...data, pages };
+  for (let i = media.length; i < 50; i++) media.push({ ...sample, id: 100 + i, idMal: 50 + i });
+  expect(releaseCoverage(JSON.stringify(input)).releases).toBe(50);
+  media.push({ ...sample, id: 150, idMal: 100 });
+  expect(() => releaseCoverage(JSON.stringify(input))).toThrow(/seasonal/);
+});
+
+it.each([{ type: "MANGA" }, { isAdult: true }])(
+  "rejects a verified candidate that contradicts the query %j",
+  (metadata) => {
+    const data = catalog();
+    const verified = data.pages[0]?.data.Page.media[2];
+    if (!verified) throw Error("Missing verified candidate");
+    Object.assign(verified, metadata);
+    expect(() => releaseCoverage(JSON.stringify(data))).toThrow(/seasonal/);
+  },
+);
+
 it("refuses repeated or unaccounted observations and incomplete or repeated pages", () => {
   const data = catalog();
   const [first, last] = data.pages;

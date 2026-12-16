@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from "react";
+import { canAnimate, observeMotion } from "../../ui/effects/motion-policy";
 import type { View } from "./dates";
 
 interface Sheet {
@@ -112,6 +113,17 @@ function turnPanels(fold: Element, scale: boolean, sign: number) {
   );
 }
 
+// CSS owns the view selector, Today tab and focused date impression.
+function settleControls(host: HTMLElement) {
+  for (const control of host.querySelectorAll(
+    ".calendar-views, .calendar-return, .calendar-day:focus h3 time",
+  )) {
+    for (const motion of control.getAnimations({ subtree: true })) {
+      if (motion instanceof CSSTransition || motion instanceof CSSAnimation) motion.cancel();
+    }
+  }
+}
+
 // The toolbar stays pinned. One leading edge travels across the date, print and agenda.
 // A late issue gets its own reveal without replaying the reader's original arrow press.
 export function useCalendarTurn(
@@ -123,7 +135,7 @@ export function useCalendarTurn(
   const page = useRef<HTMLDivElement>(null);
   const before = useRef<Sheet | null>(null);
   function prepareFold() {
-    before.current = captureFold(page.current);
+    before.current = canAnimate() ? captureFold(page.current) : null;
   }
   const previous = useRef({ day, view, start, state });
   useLayoutEffect(() => {
@@ -132,8 +144,11 @@ export function useCalendarTurn(
     const from = previous.current;
     previous.current = { day, view, start, state };
     const host = page.current;
-    const motionAllowed = matchMedia("(prefers-reduced-motion: no-preference)");
-    if (!host || !motionAllowed.matches) return;
+    if (!host) return;
+    if (!canAnimate()) {
+      settleControls(host);
+      return;
+    }
     const scale = view !== from.view;
     const turned = start !== from.start || scale;
     const arrived = state !== from.state;
@@ -175,14 +190,16 @@ export function useCalendarTurn(
         }
       }
     }
-    // A live preference change also settles the selector and return tab's CSS transitions.
     const settle = () => {
-      for (const motion of host.getAnimations({ subtree: true })) motion.cancel();
-    };
-    motionAllowed.addEventListener("change", settle, { once: true });
-    return () => {
-      motionAllowed.removeEventListener("change", settle);
       for (const motion of motions) motion.cancel();
+    };
+    const stop = observeMotion(() => {
+      settle();
+      settleControls(host);
+    });
+    return () => {
+      stop();
+      settle();
     };
   }, [day, view, start, state]);
   function jumpToDate(date: string) {
@@ -193,6 +210,8 @@ export function useCalendarTurn(
     for (const motion of host.querySelector(".calendar-fold")?.getAnimations() ?? [])
       motion.cancel();
     section.focus({ preventScroll: true });
+    // Re-selecting a date can move focus without triggering a new turn.
+    if (!canAnimate()) settleControls(host);
     section.scrollIntoView({ block: "start", behavior: "instant" });
   }
   return { page, prepareFold, jumpToDate };

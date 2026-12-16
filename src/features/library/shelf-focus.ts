@@ -1,12 +1,6 @@
-// Tall spines stretch a button around its two lines. Reveal the verb and
-// episode together when the entire hit area no longer fits.
-function readingArea(control: HTMLElement) {
-  if (!(control instanceof HTMLButtonElement))
-    return (control.querySelector("h3") ?? control).getBoundingClientRect();
-  const contents = document.createRange();
-  contents.selectNodeContents(control);
-  return contents.getBoundingClientRect();
-}
+import { exposedArea } from "../../ui/focus-visible";
+import { shelfReadingArea } from "../../ui/shelf-reading-area";
+import { viewportZoomed } from "../../ui/viewport-zoom";
 
 // Native Tab scrolling sees the viewport, but the toolbar and tabs can both
 // wrap over the focused row. On keyboard return keep any readable crop.
@@ -27,8 +21,12 @@ export function revealShelfFocus(
   const room = bottom - top;
   if (room <= 0) return;
   const box = control.getBoundingClientRect();
-  const target = reason === "return" || box.height + 12 > room ? readingArea(control) : box;
-  if (reason === "return" && target.top >= top && target.bottom <= bottom) return;
+  const target = reason === "return" || box.height + 12 > room ? shelfReadingArea(control) : box;
+  if (reason === "return") {
+    if (target.top >= top && target.bottom <= bottom) return;
+    // A spine action can be readable beside the receipt even below its top edge.
+    if (control instanceof HTMLButtonElement && exposedArea(control, target)) return;
+  }
   const pad = Math.max(0, Math.min(7, (room - target.height) / 2));
   const y = Math.max(top + pad, Math.min(target.top, bottom - pad - target.height));
   const delta = Math.round(target.top - y);
@@ -39,9 +37,11 @@ export type FollowTab = (from: EventTarget, control: HTMLElement, before: number
 
 // The latest watch can re-sort a volume away from the keyboard. Follow its
 // old slot only when the reader hasn't moved to another control in the meantime.
-export function holdSlot(button: HTMLButtonElement) {
+export function holdSlot(button: HTMLButtonElement, target: string) {
   const row = button.closest("li");
   const shelf = row?.parentElement;
+  const section = shelf?.parentElement;
+  let empty: Element | null = null;
   const divider = row?.nextElementSibling?.matches(".shelf-divider")
     ? row.nextElementSibling
     : null;
@@ -63,12 +63,33 @@ export function holdSlot(button: HTMLButtonElement) {
   function restore(): FollowTab | undefined {
     clamp();
     if (
-      !shelf?.isConnected ||
+      !shelf ||
+      !section?.isConnected ||
       document.visibilityState !== "visible" ||
       window.scrollY !== top ||
       (document.activeElement !== document.body && document.activeElement !== button)
     )
       return;
+    // The last matching book can take the whole list with it. Keep this
+    // receipt in reach until Undo remounts the original episode command.
+    if (!shelf.isConnected) {
+      if (!empty) {
+        empty = section.querySelector(".library-no-results");
+        if (empty)
+          section
+            .closest("main")
+            ?.querySelector<HTMLButtonElement>(`[data-watch-target="${target}"]`)
+            ?.focus({ preventScroll: !viewportZoomed() });
+        return;
+      }
+      const action = button.hasAttribute("data-watch") ? "data-watch" : "data-unwatch";
+      const next = section.querySelector<HTMLButtonElement>(
+        `[data-volume="${String(row.dataset.volume)}"] [${action}]`,
+      );
+      if (!next || next.disabled || next.ariaLabel !== button.ariaLabel) return;
+      next.focus({ preventScroll: !viewportZoomed() });
+      return;
+    }
     // Only look through our own save receipt. A different overlay owns focus.
     const hit = document
       .elementsFromPoint(box.left + box.width / 2, center - top)
@@ -127,9 +148,9 @@ export function holdSlot(button: HTMLButtonElement) {
       top = window.scrollY;
       // On a tall book the first button can now be behind the sticky toolbar.
       tabbedSlot ??= Array.from(shelf.querySelectorAll("[data-volume]")).indexOf(slot);
-      box = readingArea(control);
+      box = shelfReadingArea(control);
       center = top + box.top + box.height / 2;
     };
   }
-  return { clamp, restore };
+  return { clamp, restore, isCurrent: () => (empty ?? shelf)?.isConnected };
 }

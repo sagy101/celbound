@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { expectStillWatch, stillModes } from "../../../tests/watch-motion";
 import { episode, mount, series } from "./catalog-fixture";
 import { ShowPage, type ShowAction } from "./ShowPage";
 import "../../../ui/tokens.css";
@@ -69,6 +70,16 @@ function Reader({
     </>
   );
 }
+it.each(stillModes)("keeps receipts and focus without watch motion under %s", async (mode) => {
+  cleanup = mount(<Reader />);
+  await expectStillWatch(
+    mode,
+    button(/Next episode .*Chapter 2/),
+    button(/Next episode .*Chapter 3/),
+    /Episode marked watched/,
+  );
+});
+
 it("links the confirmed tick to progress and the next title, and reverses all three on Undo", async () => {
   cleanup = mount(<Reader />);
   expect(effects(document.body)).toHaveLength(0);

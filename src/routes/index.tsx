@@ -19,15 +19,18 @@ function HomeRoute() {
           const entry = feed.queue.find(({ current }) => current.id === String(episodeId));
           if (!entry) throw Error("Missing watch target");
           const receipt = await watch({ data: { episodeId, expected: entry.expected } });
+          const result =
+            typeof receipt === "string" || receipt === null
+              ? { undoToken: receipt, milestone: null }
+              : receipt;
+          if ("undoToken" in result && result.undoToken)
+            return { ...result, refresh: refreshChapter(router, { sync: true }) };
           await refreshChapter(router);
-          return typeof receipt === "string" || receipt === null
-            ? { undoToken: receipt, milestone: null }
-            : receipt;
+          return result;
         }}
         restore={async (token) => {
           const result = await undoHomeWatch({ data: token, headers: undoHeaders() });
-          await refreshChapter(router);
-          return result;
+          return { ...result, refresh: refreshChapter(router, { sync: true }) };
         }}
       />
     </>

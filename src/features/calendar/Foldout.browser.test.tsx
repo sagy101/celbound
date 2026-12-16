@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { episode, mount, series } from "../show/components/catalog-fixture";
 import { cancelNextClick, expectNativeClick } from "../../tests/compact-target";
 import { Shell } from "../../ui/shell";
@@ -54,6 +54,44 @@ it.each(["Today", "another date"])("respects %s activated without prior focus", 
     .element(page.getByRole("button", { name: "Back to today" }), { timeout: 600 })
     .not.toBeInTheDocument();
 });
+
+it.each(["normal motion", "Save Data", "2 GB", "reduced motion"])(
+  "keeps the Next Airing impression consistent on the strip and pager with %s",
+  async (mode) => {
+    const browser = cdp();
+    if (mode === "Save Data")
+      await browser.send("Emulation.setDataSaverOverride", { dataSaverEnabled: true });
+    if (mode === "2 GB")
+      Object.defineProperty(navigator, "deviceMemory", { configurable: true, value: 2 });
+    if (mode === "reduced motion")
+      await browser.send("Emulation.setEmulatedMedia", {
+        features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+      });
+    try {
+      await page.viewport(360, 800);
+      open(true);
+      const chosen = page.getByRole("button", { name: /Fri Jan 1 2 ep/ });
+      const date = chosen.element().querySelector("strong");
+      const stamp = document.querySelector(".calendar-pager time");
+      if (!date || !stamp) throw Error("Missing next date");
+      const effect = mode === "normal motion" ? "airing-impression" : "none";
+      expect.soft(getComputedStyle(date).animationName).toBe(effect);
+      expect(getComputedStyle(stamp).animationName).toBe("none");
+      await page.viewport(800, 360);
+      expect.soft(getComputedStyle(stamp).animationName).toBe(effect);
+      expect(getComputedStyle(date).animationName).toBe("none");
+      expect(stamp.getAttribute("datetime")).toBe(newYear);
+      await expect
+        .element(chosen)
+        .toHaveAccessibleDescription("Next airing · Friday 1 January, 2 episodes");
+    } finally {
+      if (mode === "Save Data") await browser.send("Emulation.setDataSaverOverride", {});
+      if (mode === "2 GB") Reflect.deleteProperty(navigator, "deviceMemory");
+      if (mode === "reduced motion")
+        await browser.send("Emulation.setEmulatedMedia", { features: [] });
+    }
+  },
+);
 
 it("presses the next date into the strip without moving Today or the airing count", async () => {
   await page.viewport(360, 800);

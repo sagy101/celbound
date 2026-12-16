@@ -1,4 +1,6 @@
+import { expectZoomPan } from "./zoom-pan";
 import { expect, test } from "@playwright/test";
+import { unlockHome } from "./app-fixture";
 
 test.use({
   viewport: { width: 390, height: 844 },
@@ -101,6 +103,9 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       if (!pass) throw Error("Requires isolated browser test");
       await page.setViewportSize({ width: 360, height: 800 });
       await page.emulateMedia({ reducedMotion });
+      await page.route("**/*", (route) =>
+        new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort(),
+      );
       await page.goto("/");
       await page.getByLabel("Passphrase").fill(pass);
       await page.getByRole("button", { name: "Unlock" }).tap();
@@ -142,6 +147,20 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect(page).toHaveURL(/\/discover$/);
       await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expectZoomPan(volume);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page).toHaveURL(/\/discover$/);
+      const box = await volume.boundingBox();
+      if (!box) throw Error("Missing cover");
+      for (let dx = 0; dx <= 90; dx += 15) {
+        await session.send("Input.dispatchTouchEvent", {
+          type: dx ? "touchMove" : "touchStart",
+          touchPoints: [{ x: box.x + box.width / 2 - dx, y: box.y + box.height / 2 }],
+        });
+      }
+      expect(await ink()).not.toBe(resting);
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+      await expect(page.getByRole("dialog")).toHaveCount(0);
       for (const distance of [35, 50, 70, 90, 110, 130]) {
         await session.send("Input.dispatchTouchEvent", {
           type: distance === 35 ? "touchStart" : "touchMove",
@@ -177,11 +196,7 @@ test.describe("desktop Discover covers", () => {
     test(
       "opens " + (tracked ? "Show" : "a story") + " in a new tab without leaving the issue",
       async ({ page, context }) => {
-        const pass = process.env.E2E_OWNER_PASSPHRASE;
-        if (!pass) throw Error("Requires isolated browser test");
-        await page.goto("/");
-        await page.getByLabel("Passphrase").fill(pass);
-        await page.getByRole("button", { name: "Unlock" }).click();
+        await unlockHome(page);
         await page.locator(".key-guide:enabled").waitFor({ state: "attached" });
         const picks = issue.picks.map((card) => ({
           ...card,

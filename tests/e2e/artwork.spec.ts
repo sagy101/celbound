@@ -1,6 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
-import Database from "better-sqlite3";
-import { basename, join } from "node:path";
+import { testDatabase, testPassphrase, unlockHome } from "./app-fixture";
 
 const title = "The Wind and the Long Way Home Through the Forest and Across the Sea";
 const next = "An unexpected detour through the hills";
@@ -11,15 +10,8 @@ const touch = {
   reducedMotion: "reduce",
 } as const;
 
-function openArtworkDatabase() {
-  const dir = process.env.DATA_DIR;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-"))
-    throw Error("Requires isolated browser test database");
-  return new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
-}
-
 test.afterEach(() => {
-  const db = openArtworkDatabase();
+  const db = testDatabase();
   try {
     db.pragma("foreign_keys = ON");
     db.prepare("DELETE FROM show WHERE tmdb_id=40").run();
@@ -29,9 +21,8 @@ test.afterEach(() => {
 });
 
 async function openReader(page: Page, artworkAvailable = true) {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test credentials");
-  const db = openArtworkDatabase();
+  const pass = testPassphrase();
+  const db = testDatabase();
   try {
     db.pragma("foreign_keys = ON");
     db.prepare("DELETE FROM show WHERE tmdb_id=40").run();
@@ -57,9 +48,7 @@ async function openReader(page: Page, artworkAvailable = true) {
       });
     else await route.fulfill({ status: 404 });
   });
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page, pass);
   await expect(page.getByText(next)).toBeVisible();
 }
 

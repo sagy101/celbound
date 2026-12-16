@@ -1,7 +1,7 @@
 import { flushSync } from "react-dom";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { page, userEvent } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
 import { EntryMemory } from "../../../ui/entry-memory";
 import "../../../ui/tokens.css";
 import { episode, series } from "./catalog-fixture";
@@ -110,3 +110,57 @@ it("jumping after Back focuses the episode and restores automatic progress on la
   await expect.element(seasonTwo, { timeout: 500 }).toHaveAttribute("aria-expanded", "true");
   expect(change).not.toHaveBeenCalled();
 });
+
+it.each([
+  { episodeState: "unchecked", motion: "no-preference", scale: 0.8 },
+  { episodeState: "checked", motion: "no-preference", scale: 0.8 },
+  { episodeState: "unchecked", motion: "reduce", scale: 1 },
+])(
+  "highlights the episode check and presses only its icon ($episodeState, $motion)",
+  async ({ episodeState, motion, scale }) => {
+    const browser = cdp();
+    await browser.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: motion }],
+    });
+    try {
+      visit("press", [episode(1, { watched: true }), episode(2)]);
+      await document.fonts.ready;
+      const checked = page.getByRole("button", { name: "Mark S01E01 unwatched", exact: true });
+      const stock = getComputedStyle(checked.element()).backgroundColor;
+      const target =
+        episodeState === "checked"
+          ? checked
+          : page.getByRole("button", { name: "Mark S01E02 watched", exact: true });
+      const button = target.element();
+      const icon = button.querySelector("svg");
+      if (!icon) throw Error("Missing episode check");
+      const settle = () =>
+        Promise.all(button.getAnimations({ subtree: true }).map((a) => a.finished));
+      await target.hover();
+      await settle();
+      expect.soft(getComputedStyle(button).borderTopColor).toBe(stock);
+      expect(getComputedStyle(icon).opacity).toBe("1");
+      const width = icon.getBoundingClientRect().width;
+      const box = button.getBoundingClientRect();
+      await userEvent.pointer({ target, keys: "[MouseLeft>]" });
+      try {
+        await settle();
+        expect(button.matches(":hover:active")).toBe(true);
+        expect(getComputedStyle(icon).opacity).toBe("1");
+        expect(icon.getBoundingClientRect().width / width).toBeCloseTo(scale);
+        expect(button.getBoundingClientRect().toJSON()).toEqual(box.toJSON());
+      } finally {
+        const coords = { x: 1, y: box.top + box.height / 2 };
+        await userEvent.pointer({ coords, keys: "[/MouseLeft]" });
+      }
+      await settle();
+      if (episodeState === "unchecked") {
+        expect(getComputedStyle(icon).opacity).toBe("0");
+        expect(getComputedStyle(button).borderTopColor).not.toBe(stock);
+      }
+      expect(change).not.toHaveBeenCalled();
+    } finally {
+      await browser.send("Emulation.setEmulatedMedia", { features: [] });
+    }
+  },
+);

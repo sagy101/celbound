@@ -83,7 +83,7 @@ function visit() {
     });
   };
   refresh();
-  return { refresh, readTarget };
+  return { refresh, readTarget, loadSeason };
 }
 
 it.each(["series title", "season episode"])(
@@ -233,14 +233,15 @@ it("keeps the automatic bookmark until refresh when the final aired option disap
 });
 
 it("keeps a failed explicit check separate from listings and retries only that choice", async () => {
-  const { refresh, readTarget } = visit();
+  const { refresh, readTarget, loadSeason } = visit();
   refresh(guide);
   await seasonButton.click();
   await expect.element(search).toBeVisible();
   readTarget.mockRejectedValueOnce(Error("unavailable"));
   await picker.selectOptions("3");
   await expect.element(sheet.getByRole("alert")).toBeVisible();
-  await expect.element(sheet.getByRole("link")).not.toBeInTheDocument();
+  expect(loadSeason).toHaveBeenCalledOnce();
+  expect(sheet.getByRole("link").elements()).toHaveLength(0);
   await sheet.getByRole("button", { name: "Retry progress" }).click();
   await expect.element(search).toHaveAccessibleName(/season 1 episode 3/i);
 });

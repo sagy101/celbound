@@ -74,10 +74,12 @@
     ),
     var(--stock, var(--pulp));
 }
+:where([data-unzoomed]) :is(a, button).key-visual {
+  touch-action: pan-y pinch-zoom;
+}
 :is(a, button).key-visual {
   text-decoration: none;
   cursor: pointer;
-  touch-action: pan-y pinch-zoom;
   /* Keep the press on the jacket. Native tap tint can linger over the open story. */
   -webkit-tap-highlight-color: transparent;
 }

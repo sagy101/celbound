@@ -1,3 +1,4 @@
+import { canAnimate } from "../../../ui/effects/motion-policy";
 import { stampWatch, rollWatch, fillWatch, stopWatch } from "../../../ui/watch-motion";
 import { useLayoutEffect, useRef } from "react";
 import { inWatchRange } from "../../../domain/watch-range";
@@ -76,17 +77,15 @@ export function useWatchMotion(
     const change = ready.current;
     if (!change || change.before.show === show) return;
     ready.current = null;
-    if (
-      article.current &&
-      change.before.show.tmdbId === show.tmdbId &&
-      matchMedia("(prefers-reduced-motion: no-preference)").matches
-    )
+    if (article.current && change.before.show.tmdbId === show.tmdbId && canAnimate())
       printChange(article.current, change, frame.current, today);
   });
   async function change(action: ShowAction) {
     ready.current = null;
     if (article.current) stopWatch(article.current);
-    const title = article.current?.querySelector(".show-next-copy")?.cloneNode(true);
+    const title = canAnimate()
+      ? article.current?.querySelector(".show-next-copy")?.cloneNode(true)
+      : undefined;
     const before = frame.current;
     const result = await save(action);
     if (

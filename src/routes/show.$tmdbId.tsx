@@ -97,6 +97,8 @@ function ShowRoute() {
           await refreshChapter(router);
           throw new Error("This show changed. Review the updated guide and try again.");
         }
+        if (result && ("undo" in result || ("undoToken" in result && result.undoToken)))
+          return { ...result, refresh: refreshChapter(router, { sync: true }) };
         if (action.kind === "remove" && router.history.location.state.__TSR_key === origin)
           await router.navigate({ to: "/library", replace: true });
         else await refreshChapter(router);

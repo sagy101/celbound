@@ -37,7 +37,7 @@ function openStory() {
       }),
     );
   };
-  return { turn, touch, curl };
+  return { turn, touch, curl, plate };
 }
 
 it.each(["blur", "visibilitychange", "pagehide"])(
@@ -54,6 +54,38 @@ it.each(["blur", "visibilitychange", "pagehide"])(
     touch("touchmove", 140);
     touch("touchend", 140);
     expect(turn.mock.calls).toEqual([[2, false]]);
+  },
+);
+
+it.each(["before", "after"])(
+  "cancels a turn when a second finger touches outside the plate %s the pull",
+  async (when) => {
+    await page.viewport(360, 800);
+    const { touch, turn, plate } = openStory();
+    const outside = plate.closest("dialog");
+    if (!outside) throw Error("Missing preview");
+    touch("touchstart", 232);
+    if (when === "after") touch("touchmove", 96);
+    const first = new Touch({ target: plate, identifier: 1, clientX: when === "after" ? 96 : 232 });
+    const second = new Touch({ target: outside, identifier: 2, clientX: 180, clientY: 420 });
+    // Both events target the second finger's original element, outside StoryPlate.
+    outside.dispatchEvent(
+      new TouchEvent("touchstart", {
+        bubbles: true,
+        touches: [first, second],
+        changedTouches: [second],
+      }),
+    );
+    outside.dispatchEvent(
+      new TouchEvent("touchend", { bubbles: true, touches: [first], changedTouches: [second] }),
+    );
+    if (when === "before") touch("touchmove", 96);
+    touch("touchend", 96);
+    expect(turn).not.toHaveBeenCalled();
+    touch("touchstart", 232);
+    touch("touchmove", 96);
+    touch("touchend", 96);
+    expect(turn).toHaveBeenCalledExactlyOnceWith(2, false);
   },
 );
 

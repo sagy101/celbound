@@ -2,7 +2,7 @@
 # Exercise the real Git and Docker ignore rules with disposable placeholders only.
 set -euo pipefail
 # Check the files that survived Git staging and checkout.
-sha256sum --check --quiet SHA256SUMS
+node scripts/verify-notices.ts
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/source/nested"

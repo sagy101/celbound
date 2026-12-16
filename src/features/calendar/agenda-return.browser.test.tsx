@@ -160,3 +160,57 @@ it.each(["refresh", "Back"])(
       .toHaveAccessibleDescription("Monday 21 December, 1 episode");
   },
 );
+
+it.each(["pointer", "keyboard"])(
+  "restores the airing under a new header after %s activation",
+  async (method) => {
+    function Reader() {
+      const [visit, setVisit] = useState("calendar");
+      return (
+        <EntryMemory entry="calendar">
+          {visit === "show" ? (
+            <button
+              onClick={() => {
+                setVisit("back");
+              }}
+            >
+              Return
+            </button>
+          ) : (
+            <div
+              style={{ paddingBlock: "100vh" }}
+              onClick={(event) => {
+                event.preventDefault();
+                setVisit("show");
+              }}
+            >
+              {visit === "back" && (
+                <div style={{ position: "fixed", inset: "0 0 auto", height: 48, zIndex: 10 }} />
+              )}
+              <Calendar today={date} shows={schedule} load={() => Promise.resolve([])} />
+            </div>
+          )}
+        </EntryMemory>
+      );
+    }
+    onTestFinished(mount(<Reader />));
+    const opening = page.getByRole("link", { name: /Chapter 2/ });
+    await document.fonts.ready;
+    // The calendar reserves extra scroll margin for the tab bar.
+    opening.element().scrollIntoView({ block: "center", behavior: "instant" });
+    const centered = opening.element().getBoundingClientRect().top;
+    expect(centered).toBeGreaterThan(48);
+    window.scrollBy({ top: centered - 12, behavior: "instant" });
+    const top = opening.element().getBoundingClientRect().top;
+    expect(top).toBeCloseTo(12, 0);
+    if (method === "pointer") await opening.click();
+    else {
+      opening.element().focus({ preventScroll: true });
+      await userEvent.keyboard("{Enter}");
+    }
+    await button("Return").click();
+    await expect.element(opening).toHaveFocus();
+    const restored = opening.element().getBoundingClientRect().top;
+    expect(restored).toBeCloseTo(method === "pointer" ? top : centered, 0);
+  },
+);

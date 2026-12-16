@@ -231,3 +231,24 @@
   padding-inline: var(--space-2);
   font: inherit;
 }
+
+.viewing-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.viewing-suggestions :is(strong, span) {
+  flex-basis: 100%;
+}
+.viewing-suggestions span {
+  font: 500 var(--caption)/1.4 var(--mono);
+}
+.watch-listings .viewing-suggestions a {
+  margin: 0;
+  gap: var(--space-2);
+  border-radius: var(--radius-sm);
+}
+.viewing-suggestions svg {
+  flex: none;
+  width: 18px;
+}

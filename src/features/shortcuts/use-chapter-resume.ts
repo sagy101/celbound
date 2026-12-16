@@ -36,11 +36,10 @@ export function useChapterResume(initialDate: string) {
         queued = true;
         return;
       }
-      // Leave failed chapters on their explicit Retry path.
-      if (router.state.matches.some((match) => match.status !== "success")) return;
-      // The issue date belongs to the shell. Leave the Search draft and
-      // any in-flight season lookup alone, even if the date has changed.
+      // The shell date advances even while a failed chapter waits for Retry.
       setDate(new Date().toISOString().slice(0, 10));
+      if (router.state.matches.some((match) => match.status !== "success")) return;
+      // Leave the Search draft and any in-flight season lookup alone.
       if (router.state.location.pathname === "/search") return;
       const current = generation;
       const before = router.state.matches.at(-1);

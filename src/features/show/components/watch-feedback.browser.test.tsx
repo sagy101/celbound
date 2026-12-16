@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { undoNotice } from "../undo-message";
 import { afterEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { cdp, page, userEvent } from "vitest/browser";
+import { Shell } from "../../../ui/shell";
 import { mount, series } from "./catalog-fixture";
 import { ShowPage } from "./ShowPage";
 import type { ShowAction, ShowChangeResult } from "./show-actions";
@@ -350,5 +351,110 @@ it.each([
     await page.getByRole("button", { name: "Save again" }).click();
     await page.getByRole("button", { name: "Undo", exact: true }).click();
     expect(page.getByText("3 changes undone").query()).toBeInTheDocument();
+  },
+);
+
+it.each([
+  [360, 800, "rotation"],
+  [390, 844, "rotation"],
+  [360, 800, "small resize"],
+  [390, 844, "small resize"],
+] as const)(
+  "keeps the selected Undo caption in place at double text at %i × %i after %s",
+  async (w, h, action) => {
+    await page.viewport(w, h);
+    const style = document.documentElement.style;
+    const original = style.fontSize;
+    style.fontSize = "200%";
+    function Receipts() {
+      const { finish } = useWatchFeedback();
+      function save() {
+        for (const title of [
+          "The Last Overnight Train to the City Beyond the Endless Sea and Home Again",
+          "Sugar Station",
+          ...(action === "small resize"
+            ? ["The Last Train to the City Beyond the Endless Sea"]
+            : []),
+        ])
+          finish(title, {
+            kind: "saved",
+            message: title + " · Episode marked watched",
+            markedWatched: true,
+            undo: vi.fn(),
+          });
+      }
+      return <button onClick={save}>Save</button>;
+    }
+    cleanup = mount(
+      <Shell path="/show/7" date="2026-12-14">
+        <WatchFeedback>
+          <Receipts />
+        </WatchFeedback>
+      </Shell>,
+    );
+    try {
+      await page.getByRole("button", { name: "Save" }).click();
+      await document.fonts.ready;
+      await userEvent.tab();
+      await userEvent.tab();
+      const button = page.getByRole("button", { name: "Undo" }).nth(1).element();
+      const caption = page.getByRole("status").nth(1).element();
+      const stack = button.closest(".undo-toast");
+      if (!stack) throw Error("Missing receipt stack");
+      const check = (clipped = false) => {
+        expect(button).toHaveFocus();
+        expect(button).toHaveAccessibleDescription("Sugar Station · Episode marked watched");
+        const bounds = stack.getBoundingClientRect();
+        for (const item of [button, caption]) {
+          const box = item.getBoundingClientRect();
+          expect(box.top).toBeGreaterThanOrEqual(bounds.top);
+          if (clipped && item === caption) expect(box.bottom).toBeGreaterThan(bounds.bottom);
+          else expect(box.bottom).toBeLessThanOrEqual(bounds.bottom);
+        }
+      };
+      async function afterPaint() {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+      }
+      async function resize(width: number, height: number) {
+        await page.viewport(width, height);
+        await afterPaint();
+      }
+      if (action === "rotation") {
+        check();
+        await resize(h, w);
+        check();
+        await resize(w, h);
+        check();
+      } else {
+        // Keep the middle Undo in sight while reading some of the previous receipt.
+        for (const [distance, height] of [
+          [22, h - 5],
+          [90, h],
+        ] as const) {
+          caption.scrollIntoView({ block: "center", behavior: "instant" });
+          await afterPaint();
+          const place = stack.scrollTop - distance;
+          const bounds = stack.getBoundingClientRect();
+          const frame = window.frameElement?.getBoundingClientRect();
+          await cdp().send("Input.dispatchMouseEvent", {
+            type: "mouseWheel",
+            x: (frame?.x ?? 0) + (bounds.left + 24) * (frame ? frame.width / innerWidth : 1),
+            y:
+              (frame?.y ?? 0) +
+              (bounds.top + bounds.height / 2) * (frame ? frame.height / innerHeight : 1),
+            deltaX: 0,
+            deltaY: -distance,
+          });
+          await expect.poll(() => stack.scrollTop).toBe(place);
+          check(distance === 90);
+          await resize(w, height);
+          expect(stack.scrollTop).toBe(place);
+          check(distance === 90);
+        }
+      }
+    } finally {
+      style.fontSize = original;
+    }
   },
 );

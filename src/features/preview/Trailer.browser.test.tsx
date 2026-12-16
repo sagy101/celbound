@@ -146,7 +146,7 @@ it("ends a screening when a nested service lookup opens and leaves that lookup f
   await page.viewport(1440, 900);
   open();
   await play.click();
-  expect(player()).not.toBeNull();
+  await expect.poll(player, { timeout: 650 }).not.toBeNull();
   await page.getByRole("button", { name: /Where to watch/ }).click();
   const listings = page
     .getByRole("dialog", { name: "Last Train to the City Beyond the Sea" })
@@ -181,7 +181,7 @@ it("does not start a hidden request or start again after the tab is restored", a
   await new Promise(requestAnimationFrame);
   expect(player()).toBeNull();
   await play.click();
-  expect(player()).not.toBeNull();
+  await expect.poll(player, { timeout: 650 }).not.toBeNull();
   hidden.mockReturnValue(true);
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(player).toBeNull();

@@ -271,7 +271,7 @@ it("reserves the streaming dialog's keys and holds the story under it", async ()
   await first.click();
   await story.getByRole("button", { name: "Where to watch Volume 1" }).click();
   await expect
-    .element(page.getByText("No listings in your region. Check again later."))
+    .element(page.getByText("Availability unconfirmed. No listings in your region."))
     .toBeVisible();
   await userEvent.keyboard("{ArrowRight}{Escape}");
   await expect.element(next, { timeout: 700 }).toBeVisible();
@@ -385,6 +385,77 @@ function gesture(type: string, x: number, y = 115, fingers = 1) {
   expect(target.dispatchEvent(event)).toBe(true);
 }
 
+it("reserves browser edges and measures a story turn against the art on a wide screen", async () => {
+  await page.viewport(800, 844);
+  mount();
+  await page.getByRole("link", { name: "Volume 2", exact: true }).click();
+  await expect.element(next).toBeVisible();
+  function pull(from: number, dx: number, dy = 0) {
+    gesture("touchstart", from);
+    gesture("touchmove", from + dx);
+    gesture("touchend", from + dx, 115 + dy);
+  }
+  pull(31, 120);
+  pull(32, 120, -80);
+  expect(location.hash).toBe("#anime-2");
+  pull(32, 80);
+  expect(location.hash).toBe("#anime-1");
+});
+
+it("accepts a horizontal turn after a small diagonal start but respects a vertical start", async () => {
+  await page.viewport(390, 844);
+  mount();
+  await page.getByRole("link", { name: "Volume 2", exact: true }).click();
+  await expect.element(next).toBeVisible();
+  // A short vertical move, a reversal and a sustained diagonal all cancel.
+  for (const [x, y] of [
+    [195, 132],
+    [208, 115],
+    [165, 140],
+  ] as const) {
+    gesture("touchstart", 195);
+    gesture("touchmove", x, y);
+    gesture("touchmove", 65, 125);
+    gesture("touchend", 65, 125);
+    expect(location.hash).toBe("#anime-2");
+  }
+  gesture("touchstart", 195);
+  gesture("touchmove", 182, 125);
+  gesture("touchmove", 65, 125);
+  gesture("touchend", 65, 125);
+  expect(location.hash).toBe("#anime-3");
+});
+
+it("allows scale rounding during a turn but reserves zoomed gestures for the browser", async () => {
+  await page.viewport(390, 844);
+  mount();
+  await first.click();
+  await expect.element(next).toBeVisible();
+  const view = window.visualViewport;
+  if (!view) throw Error("Missing visual viewport");
+  const scale = vi.spyOn(view, "scale", "get");
+  try {
+    for (const [start, end] of [
+      [1.01, 1],
+      [1, 1.01],
+    ] as const) {
+      scale.mockReturnValue(start);
+      gesture("touchstart", 195);
+      gesture("touchmove", 65);
+      scale.mockReturnValue(end);
+      gesture("touchend", 65);
+      expect(location.hash).toBe("#anime-1");
+    }
+    scale.mockReturnValue(1.0000001192092896);
+    gesture("touchstart", 195);
+    gesture("touchmove", 65);
+    gesture("touchend", 65);
+    expect(location.hash).toBe("#anime-2");
+  } finally {
+    scale.mockRestore();
+  }
+});
+
 it("turns only on a deliberate flick across the art and shares the arrow controls' history", async () => {
   await page.viewport(390, 844);
   const { add, dismiss } = mount();
@@ -426,7 +497,7 @@ it("returns to the story opener when browser Back closes nested viewing options"
   await first.click();
   await story.getByRole("button", { name: "Where to watch Volume 1" }).click();
   await expect
-    .element(page.getByText("No listings in your region. Check again later."))
+    .element(page.getByText("Availability unconfirmed. No listings in your region."))
     .toBeVisible();
   history.back();
   await expect.element(story).not.toBeInTheDocument();

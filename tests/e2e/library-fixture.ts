@@ -1,18 +1,12 @@
-import { expect, type Page } from "@playwright/test";
-import Database from "better-sqlite3";
-import { basename, join } from "node:path";
+import { expect, type BrowserContext, type Page } from "@playwright/test";
+import type Database from "better-sqlite3";
+import { testDatabase, testPassphrase, unlockHome } from "./app-fixture";
 
-export function collection() {
-  const dir = process.env.DATA_DIR;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-"))
-    throw Error("Requires isolated browser test database");
-  return new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
-}
+export { testDatabase as collection };
 
 export async function openCollection(page: Page, prepare?: (db: Database.Database) => void) {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
-  const db = collection();
+  const pass = testPassphrase();
+  const db = testDatabase();
   try {
     const insert = db.prepare(
       `INSERT INTO show VALUES(?,?,?,'A winter train.',NULL,NULL,'Returning Series','2020-01-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01')`,
@@ -27,9 +21,7 @@ export async function openCollection(page: Page, prepare?: (db: Database.Databas
   } finally {
     db.close();
   }
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page, pass);
   await expect(page.locator("button").filter({ hasText: "Shortcuts" })).toBeEnabled();
   await page.getByRole("link", { name: "Library", exact: true }).click();
   await page.getByLabel("Filter by title").fill("Winter volume");
@@ -39,7 +31,7 @@ export async function openCollection(page: Page, prepare?: (db: Database.Databas
 }
 
 export function clearCollection() {
-  const db = collection();
+  const db = testDatabase();
   try {
     db.prepare("DELETE FROM show WHERE tmdb_id BETWEEN 75000 AND 75119").run();
   } finally {
@@ -76,4 +68,10 @@ export async function enableCatalogFixture(page: Page) {
     const body = (await response.text()).replace('"tmdb-missing"', '"tmdb-configured"');
     await route.fulfill({ response, body });
   });
+}
+
+// A settings reload can leave a catalog response in flight on a second tab.
+// Let each page finish reading its own responses before context teardown.
+export async function drainPageRoutes({ context }: { context: BrowserContext }) {
+  await Promise.all(context.pages().map((page) => page.unrouteAll({ behavior: "wait" })));
 }

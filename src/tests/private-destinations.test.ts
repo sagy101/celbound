@@ -85,3 +85,36 @@ it("rejects the snapshot destination before reading a key or reaching a provider
   expect(result.stderr).toMatch(/outside/);
   expect(existsSync(out)).toBe(false);
 });
+
+it("keeps fictional ranking publications out of a configured pilot directory", () => {
+  const { home } = fixture();
+  const pilot = join(home, "pilot");
+  mkdirSync(pilot, { mode: 0o700 });
+  const child = spawnSync(
+    process.execPath,
+    [
+      "node_modules/vitest/vitest.mjs",
+      "run",
+      "--project",
+      "unit",
+      "--maxWorkers=1",
+      "--no-cache",
+      "src/tests/discover-environment.test.ts",
+      "src/features/discover/model-ranking.int.test.ts",
+    ],
+    {
+      env: {
+        HOME: home,
+        TMPDIR: home,
+        DISCOVER_MEASUREMENT: "1",
+        DISCOVER_ARCHIVE_MEASUREMENT: "1",
+        DISCOVER_PILOT_DIR: pilot,
+        DISCOVER_PILOT_FAMILIES: join(home, "families.json"),
+      },
+      encoding: "utf8",
+      timeout: 15000,
+    },
+  );
+  expect.soft(readdirSync(pilot)).toEqual([]);
+  expect(child.status, child.error?.message ?? child.stdout + child.stderr).toBe(0);
+}, 20000);

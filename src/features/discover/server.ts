@@ -11,7 +11,7 @@ import { publicCatalog } from "./catalog";
 import { saveAirtimes } from "./airtimes";
 import { watchProvenance } from "../show/watch-provenance";
 import { addWithReceipt } from "../show/server";
-import { coordinates, hiddenPicks, sameRelease } from "./release";
+import { coordinates, hiddenPicks, matchesCoordinates, sameRelease } from "./release";
 import { makeEdition, type EditionEvidence } from "./edition";
 import { labelCredit } from "./source-labels";
 import { observations } from "./library-taste";
@@ -147,7 +147,7 @@ export async function getDiscover(): Promise<DiscoverData> {
         expected = coordinates(mapping.get(id)),
       ) =>
         publication.get(id)?.tmdbId === tv &&
-        expected === coordinates(publication.get(id)) &&
+        matchesCoordinates(expected, publication.get(id)) &&
         !hidden.has(id) &&
         (parentId === undefined
           ? !known.has(tv)

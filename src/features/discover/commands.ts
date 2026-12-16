@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { measurementStatus } from "./measurement/status.server";
 import { aniListEnabled } from "../../integrations/anilist/client";
+import { tmdbConfigured } from "../../integrations/tmdb/client";
 import { getDatabase } from "../../db/client";
 import { registerIssue, recordView, viewInput } from "./measurement/exposure";
 import { z } from "zod";
@@ -26,7 +27,7 @@ export const discover = createServerFn({ method: "GET" }).handler(async () => {
       console.warn("Discover measurement unavailable for this issue");
     }
   }
-  return { ...data, issue, catalogConfigured: Boolean(process.env.TMDB_API_TOKEN?.trim()) };
+  return { ...data, issue, catalogConfigured: tmdbConfigured() };
 });
 export const archive = createServerFn({ method: "GET" }).handler(async () => {
   const cards = await getArchive();

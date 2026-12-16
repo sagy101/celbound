@@ -11,6 +11,7 @@ import { usePreview } from "../preview/use-preview";
 import { Story } from "../preview/Story";
 import type { Details } from "../preview/details";
 import { useEntryText } from "../../ui/entry-memory";
+import { useCreditReturn } from "./use-credit-return";
 import { usePickLimit } from "./use-pick-limit";
 import { useMemo, useState, type ReactNode } from "react";
 import { Icon } from "../../ui/primitives/icon";
@@ -104,6 +105,7 @@ export function DiscoverPage({
 }) {
   const { hidden: hiddenHere, added, notices, run, clear } = usePickActions(add, dismiss);
   const archive = useArchive(loadArchive, data, initialArchive);
+  const rememberCredit = useCreditReturn(archive.status === "loading");
   const archiveIssue = archive.all[0]?.archiveIssue;
   const measureSeason = useMemo(() => onView && distinctViews(onView), [onView]);
   const measureArchive = useMemo(
@@ -214,6 +216,7 @@ export function DiscoverPage({
   return (
     <div
       className="discover-page"
+      onClick={rememberCredit}
       data-jacket={card && pickStock(card)}
       data-unfold={card && canAnimate() ? "" : undefined}
     >

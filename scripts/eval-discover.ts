@@ -18,7 +18,7 @@ import { storyExperiment } from "../src/features/discover/evaluation/story-exper
 import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { z } from "zod";
-import { digest, freeze, readFrozen } from "../src/features/discover/evaluation/snapshot";
+import { digest, freeze } from "../src/features/discover/evaluation/snapshot";
 import { simulate } from "../src/features/discover/evaluation/simulate";
 import { audience, audiencePreview } from "../src/features/discover/evaluation/audience";
 import { syntheticTrial } from "../src/features/discover/evaluation/synthetic-trial";
@@ -45,13 +45,21 @@ function paired(mode: string | undefined) {
   return mode === "--paired" || mode === "--paired-json";
 }
 
-function read(file: string) {
-  return z.record(z.string(), z.json()).parse(JSON.parse(readFileSync(file, "utf8")));
+function parseObject(text: string) {
+  return z.record(z.string(), z.json()).parse(JSON.parse(text));
+}
+
+function syntheticObject(file: string) {
+  return parseObject(readFileSync(file, "utf8"));
+}
+
+function privateObject(path: string) {
+  return parseObject(privateInput(path));
 }
 
 function evidence(files: string[]) {
   const [arm, receipt, recording] = z.tuple([z.string(), z.string(), z.string()]).parse(files);
-  return { arm, receipt: read(receipt), recorded: read(recording) };
+  return { arm, receipt: privateObject(receipt), recorded: privateObject(recording) };
 }
 
 function reporting(mode: string | undefined) {
@@ -71,12 +79,12 @@ function assignment(mode: string | undefined) {
 }
 
 function rehearse(mode: string, path: string, output?: string) {
-  const calendar = output ? read(path) : syntheticCalendar();
+  const calendar = output ? syntheticObject(path) : syntheticCalendar();
   const destination = output ?? path;
   const schedule =
     mode === "--assign-synthetic"
       ? assign(calendar)
-      : verifyAssignment(calendar, read(destination));
+      : verifyAssignment(calendar, syntheticObject(destination));
   if (mode === "--assign-synthetic") save(destination, schedule);
   const { version, source, pairs, skipped } = schedule;
   const editions = pairs.flat();
@@ -94,166 +102,208 @@ function rehearse(mode: string, path: string, output?: string) {
   };
 }
 
-async function evaluate([mode, path, output, ...extra]: string[]) {
-  if (mode === "--verify-tradeoff-pilot" && path && output && !extra.length)
-    return verifyTradeoffPilot(path, output);
-  if (mode === "--rival-swaps" && path === undefined)
-    return { scope: "fictional", apiCalls: 0, costUsd: 0, ...(await rivalSwaps()) };
-  if (mode === "--order-stability" && path && output && !extra.length)
-    return verifyOrderStability(path, output);
-  if (mode === "--verify-order-pilot" && path && output && !extra.length)
-    return verifyOrderPilot(path, output);
-  if (mode === "--pool-screen" && path && output === undefined) {
-    const { manifest, labels, references } = poolScreen();
-    save(path, manifest);
+function usage(): never {
+  throw Error(
+    "Usage: eval:discover --offline | --rival-swaps | --verify-tradeoff-pilot <directory> <result-sha256> | --order-stability <directory> <result-sha256> | --pool-screen <manifest> | --verify-pool-screen <directory> | --verify-order-pilot <directory> <result-sha256> | --release-coverage | --simulate | --stories-synthetic | --verify-stories <directory> | --archive-synthetic | --wildcard-synthetic | --assign-synthetic or --verify-assignment-synthetic [calendar] <schedule> | --trial-synthetic [file [calendar schedule]] | --derive-starts <development> <actions> <output> | --check-split <development> <confirmation> [families] | --check-confirmation <development> <confirmation> <families> <challenger> <deployed-token-count> <challenger-token-count> | --confirm or --confirm-json <development> <confirmation> <families> <challenger> <capture-directory> (--actions <actions> or <legacy-labels>) | --pilot-readiness <originals...> | --adaptive-sample or --verify-adaptive-sample <directory> <originals...> | --pilot <output> <manifest> [more manifests...] | --inputs <manifest> [more manifests...] | --freeze <cases> <manifest> | --replay <manifest> [outcomes] | --audience-preview <manifest> | --audience <manifest> [outcomes] | --feedback <manifest> [outcomes] | --finished <manifest> <completions> | --report <manifest> [outcomes [receipt recording]] | --report-json <manifest> [outcomes [receipt recording]] | --paired or --paired-json <manifest> <labels> --run <directory> <incumbent> <challenger> | --paired or --paired-json <manifest> <labels> <incumbent> <receipt> <recording> <challenger> <receipt> <recording> [--summary <file>]",
+  );
+}
+
+function pairedResults(path: string, labels: string, extra: string[]) {
+  if (extra[0] === "--run") {
+    const [, directory, incumbent, challenger] = z
+      .tuple([z.literal("--run"), z.string().min(1), arm, arm])
+      .parse(extra);
+    const run = readPairedRun(directory, incumbent, challenger);
+    return pairedReport(
+      privateManifest(path),
+      privateObject(labels),
+      run.incumbent,
+      run.challenger,
+      run.summary,
+    );
+  }
+  const summary = extra.length === 8 && extra[6] === "--summary" && extra[7];
+  if (!summary && extra.length !== 6) throw Error("Invalid paired report options");
+  return pairedReport(
+    privateManifest(path),
+    privateObject(labels),
+    evidence(extra.slice(0, 3)),
+    evidence(extra.slice(3, 6)),
+    summary ? privateObject(summary) : undefined,
+  );
+}
+
+async function replayResults(
+  mode: string,
+  path: string,
+  output: string | undefined,
+  extra: string[],
+) {
+  if (extra.length && !(reporting(mode) && extra.length === 2)) usage();
+  const input = privateManifest(path);
+  const outcomes = privateObject(output ?? path + ".outcomes.json");
+  if (reporting(mode)) {
+    const [receipt, recording] = extra;
+    const summary =
+      receipt !== undefined && recording !== undefined
+        ? await recordedReport(input, outcomes, privateObject(receipt), privateObject(recording))
+        : await report(input, outcomes);
+    return mode === "--report" ? markdown(summary) : summary;
+  }
+  if (mode === "--feedback") return feedback(input, outcomes);
+  if (mode === "--audience")
     return {
-      scope: "fictional",
+      source: "local",
       apiCalls: 0,
       costUsd: 0,
-      sha256: manifest.sha256,
-      labelsHash: digest(labels),
-      references,
+      audience: await audience(input, outcomes),
     };
-  }
-  if (mode === "--verify-pool-screen" && path && output === undefined) return poolReport(path);
-  if (mode === "--derive-starts" && path && output && extra.length === 1 && extra[0]) {
-    const input = privateManifest(path);
-    const source = z.record(z.string(), z.json()).parse(JSON.parse(privateInput(output)));
-    const { labels, evidenceHash } = await deriveStarts(input, source, Date.now());
-    save(extra[0], labels);
-    return {
-      evidenceHash,
-      labelsHash: digest(labels),
-      editions: labels.outcomes.length,
-      starts: labels.outcomes.filter((row) => row.start).length,
-    };
-  }
-  if (mode === "--confirm" || mode === "--confirm-json")
-    return confirmation(mode, [path, output, ...extra]);
-  if (mode && assignment(mode) && path && !extra.length) return rehearse(mode, path, output);
-  if (paired(mode) && path && output) {
-    if (extra[0] === "--run") {
-      const [, directory, incumbent, challenger] = z
-        .tuple([z.literal("--run"), z.string().min(1), arm, arm])
-        .parse(extra);
-      const run = readPairedRun(directory, incumbent, challenger);
-      const result = await pairedReport(
-        privateManifest(path),
-        z.record(z.string(), z.json()).parse(JSON.parse(privateInput(output))),
-        run.incumbent,
-        run.challenger,
-        run.summary,
-      );
-      return mode === "--paired" ? pairedMarkdown(result) : result;
-    }
-    const summary = extra.length === 8 && extra[6] === "--summary" && extra[7];
-    if (!summary && extra.length !== 6) throw Error("Invalid paired report options");
-    const result = await pairedReport(
-      readFrozen(readFileSync(path, "utf8")),
-      read(output),
-      evidence(extra.slice(0, 3)),
-      evidence(extra.slice(3, 6)),
-      summary ? read(summary) : undefined,
-    );
-    return mode === "--paired" ? pairedMarkdown(result) : result;
-  }
-  if (mode === "--release-coverage" && path === undefined)
-    return releaseCoverage(readFileSync(0, "utf8"));
-  if (mode === "--archive-synthetic" && path === undefined) return archiveExperiment();
-  if (mode === "--wildcard-synthetic" && path === undefined) return wildcardExperiment();
-  if (mode === "--verify-stories" && path && output === undefined) {
-    const { reservation, recording, summary } = readPilotRun(path, "story");
-    return verifyStories(reservation, recording, summary);
-  }
-  if (mode === "--stories-synthetic" && path === undefined) return storyExperiment();
-  if (mode === "--trial-synthetic" && path === undefined) return trial(syntheticTrial());
-  if (mode === "--trial-synthetic" && path && !output && !extra.length) return trial(read(path));
-  if (mode === "--trial-synthetic" && path && output && extra.length === 1 && extra[0])
-    return verifiedTrial(read(path), read(output), read(extra[0]));
-  if (mode === "--finished" && path && output && !extra.length)
-    return finished(readFrozen(readFileSync(path, "utf8")), read(output));
-  if (mode === "--audience-preview" && path && !output && !extra.length)
-    return audiencePreview(readFrozen(readFileSync(path, "utf8")));
-  if (mode === "--check-confirmation" && path && output) {
-    const count = z
-      .string()
-      .regex(/^[1-9]\d*$/)
-      .transform(Number);
-    const [families, variant, deployed, challenger] = z
-      .tuple([z.string().min(1), arm, count, count])
-      .parse(extra);
-    const split = await inspectSplit(
-      privateManifest(path),
-      privateManifest(output),
-      privateInput(families),
-    );
-    return confirmationReadiness(split, variant, deployed, challenger);
-  }
-  if (mode === "--check-split" && path && output && extra.length <= 1)
-    return checkSplit(
-      privateManifest(path),
-      privateManifest(output),
-      extra[0] === undefined ? undefined : privateInput(extra[0]),
-    );
-  if (mode === "--pilot-readiness" && path) {
-    const inputs = pilotInputs(output === undefined ? [path] : [path, output, ...extra]);
-    return pilotReadiness((await pilot(inputs)).manifest);
-  }
-  if ((mode === "--adaptive-sample" || mode === "--verify-adaptive-sample") && path && output) {
-    const { manifest } = await pilot(pilotInputs([output, ...extra], path));
-    return adaptiveSample(manifest, path, mode === "--verify-adaptive-sample");
-  }
-  if (mode === "--pilot" && path && output) {
-    const { manifest, counts } = await pilot(pilotInputs([output, ...extra], path));
+  return { source: "replay", ...(await replay(input, outcomes)) };
+}
+
+function setupPool(path: string) {
+  const { manifest, labels, references } = poolScreen();
+  save(path, manifest);
+  return {
+    scope: "fictional",
+    apiCalls: 0,
+    costUsd: 0,
+    sha256: manifest.sha256,
+    labelsHash: digest(labels),
+    references,
+  };
+}
+
+async function deriveLabels(path: string, actions: string, destination: string) {
+  const input = privateManifest(path);
+  const source = privateObject(actions);
+  const { labels, evidenceHash } = await deriveStarts(input, source, Date.now());
+  save(destination, labels);
+  return {
+    evidenceHash,
+    labelsHash: digest(labels),
+    editions: labels.outcomes.length,
+    starts: labels.outcomes.filter((row) => row.start).length,
+  };
+}
+
+async function checkConfirmation(development: string, holdout: string, extra: string[]) {
+  const count = z
+    .string()
+    .regex(/^[1-9]\d*$/)
+    .transform(Number);
+  const [families, variant, deployed, challenger] = z
+    .tuple([z.string().min(1), arm, count, count])
+    .parse(extra);
+  const split = await inspectSplit(
+    privateManifest(development),
+    privateManifest(holdout),
+    privateInput(families),
+  );
+  return confirmationReadiness(split, variant, deployed, challenger);
+}
+
+async function pilotCommand(mode: string, files: string[]) {
+  if (!files[0]) usage();
+  if (mode === "--pilot-readiness")
+    return pilotReadiness((await pilot(pilotInputs(files))).manifest);
+  const [path, ...originals] = files;
+  if (!originals[0]) usage();
+  const { manifest, counts } = await pilot(pilotInputs(originals, path));
+  if (mode === "--pilot") {
     save(path, manifest);
     return counts;
   }
-  if (mode === "--inputs" && path) {
-    const manifests = output === undefined ? [] : [output, ...extra];
-    const load = (file: string) => readFrozen(readFileSync(file, "utf8"));
-    return compareInputs(load(path), ...manifests.map(load));
+  return adaptiveSample(manifest, path, mode === "--verify-adaptive-sample");
+}
+
+function trialCommand([path, calendar, ...extra]: string[]) {
+  if (path === undefined) return trial(syntheticTrial());
+  if (!path) usage();
+  if (!calendar && !extra.length) return trial(syntheticObject(path));
+  if (!calendar || extra.length !== 1 || !extra[0]) usage();
+  return verifiedTrial(syntheticObject(path), syntheticObject(calendar), syntheticObject(extra[0]));
+}
+
+async function standalone(mode: string, [path, output, ...extra]: string[]) {
+  // Offline and simulation accept empty paths. Simulation still rejects extra arguments.
+  if (!path && !output) {
+    if (mode === "--simulate" && !extra.length) return simulate();
+    if (mode === "--offline") {
+      const input = freeze(examples());
+      return { source: "synthetic", ...(await replay(input, examplesOutcomes(input))) };
+    }
   }
-  if (mode === "--simulate" && !path && !output && !extra.length) return simulate();
-  if (mode === "--offline" && !path && !output) {
-    const input = freeze(examples());
-    return { source: "synthetic", ...(await replay(input, examplesOutcomes(input))) };
+  if (path !== undefined) usage();
+  if (mode === "--rival-swaps")
+    return { scope: "fictional", apiCalls: 0, costUsd: 0, ...(await rivalSwaps()) };
+  if (mode === "--release-coverage") return releaseCoverage(readFileSync(0, "utf8"));
+  if (mode === "--archive-synthetic") return archiveExperiment();
+  if (mode === "--wildcard-synthetic") return wildcardExperiment();
+  if (mode === "--stories-synthetic") return storyExperiment();
+  usage();
+}
+
+async function evidenceCommand(mode: string, path: string, second: string, extra: string[]) {
+  if (paired(mode)) {
+    const result = await pairedResults(path, second, extra);
+    return mode === "--paired" ? pairedMarkdown(result) : result;
   }
-  if (mode === "--freeze" && path && output && !extra.length) {
+  if (mode === "--check-confirmation") return checkConfirmation(path, second, extra);
+  if (mode === "--check-split" && extra.length <= 1)
+    return checkSplit(
+      privateManifest(path),
+      privateManifest(second),
+      extra[0] === undefined ? undefined : privateInput(extra[0]),
+    );
+  if (mode === "--derive-starts" && extra.length === 1 && extra[0])
+    return deriveLabels(path, second, extra[0]);
+  if (extra.length) usage();
+  if (mode === "--verify-tradeoff-pilot") return verifyTradeoffPilot(path, second);
+  if (mode === "--order-stability") return verifyOrderStability(path, second);
+  if (mode === "--verify-order-pilot") return verifyOrderPilot(path, second);
+  if (mode === "--finished") return finished(privateManifest(path), privateObject(second));
+  if (mode === "--freeze") {
     const input = freeze(z.array(z.json()).parse(JSON.parse(privateInput(path))));
-    save(output, input);
+    save(second, input);
     return { sha256: input.sha256, cases: input.cases.length };
   }
-  if (
-    (mode === "--feedback" || mode === "--audience" || mode === "--replay" || reporting(mode)) &&
-    path &&
-    (!extra.length || (reporting(mode) && extra.length === 2))
-  ) {
-    const input = readFrozen(readFileSync(path, "utf8"));
-    const outcomes = z
-      .record(z.string(), z.json())
-      .parse(JSON.parse(readFileSync(output ?? path + ".outcomes.json", "utf8")));
-    if (reporting(mode)) {
-      const [receipt, recording] = extra;
-      const summary =
-        receipt !== undefined && recording !== undefined
-          ? await recordedReport(input, outcomes, read(receipt), read(recording))
-          : await report(input, outcomes);
-      return mode === "--report" ? markdown(summary) : summary;
-    }
-    if (mode === "--feedback") return feedback(input, outcomes);
-    if (mode === "--audience")
-      return {
-        source: "local",
-        apiCalls: 0,
-        costUsd: 0,
-        audience: await audience(input, outcomes),
-      };
-    return { source: "replay", ...(await replay(input, outcomes)) };
-  }
-  throw Error(
-    "Usage: eval:discover --offline | --rival-swaps | --verify-tradeoff-pilot <directory> <result-sha256> | --order-stability <directory> <result-sha256> | --pool-screen <manifest> | --verify-pool-screen <directory> | --verify-order-pilot <directory> <result-sha256> | --release-coverage | --simulate | --stories-synthetic | --verify-stories <directory> | --archive-synthetic | --wildcard-synthetic | --assign-synthetic or --verify-assignment-synthetic [calendar] <schedule> | --trial-synthetic [file [calendar schedule]] | --derive-starts <development> <actions> <output> | --check-split <development> <confirmation> [families] | --pilot-readiness <originals...> | --adaptive-sample or --verify-adaptive-sample <directory> <originals...> | --pilot <output> <manifest> [more manifests...] | --inputs <manifest> [more manifests...] | --freeze <cases> <manifest> | --replay <manifest> [outcomes] | --audience-preview <manifest> | --audience <manifest> [outcomes] | --feedback <manifest> [outcomes] | --finished <manifest> <completions> | --report <manifest> [outcomes [receipt recording]] | --report-json <manifest> [outcomes [receipt recording]] | --paired or --paired-json <manifest> <labels> --run <directory> <incumbent> <challenger> | --paired or --paired-json <manifest> <labels> <incumbent> <receipt> <recording> <challenger> <receipt> <recording>",
-  );
+  usage();
 }
+
+async function evaluate([mode, ...args]: string[]) {
+  if (!mode) usage();
+  if (mode === "--confirm" || mode === "--confirm-json") return confirmation(mode, args);
+  if (mode === "--trial-synthetic") return trialCommand(args);
+  if (
+    mode === "--pilot" ||
+    mode === "--pilot-readiness" ||
+    mode === "--adaptive-sample" ||
+    mode === "--verify-adaptive-sample"
+  )
+    return pilotCommand(mode, args);
+
+  if (!args[0]) return standalone(mode, args);
+  const [path, output, ...extra] = args;
+  if (assignment(mode) && !extra.length) return rehearse(mode, path, output);
+  if (mode === "--inputs")
+    return compareInputs(privateManifest(path), ...args.slice(1).map(privateManifest));
+  if (reporting(mode) || mode === "--feedback" || mode === "--audience" || mode === "--replay")
+    return replayResults(mode, path, output, extra);
+  if (mode === "--audience-preview" && !output && !extra.length)
+    return audiencePreview(privateManifest(path));
+  if (output === undefined) {
+    if (mode === "--pool-screen") return setupPool(path);
+    if (mode === "--verify-pool-screen") return poolReport(path);
+    if (mode === "--verify-stories") {
+      const { reservation, recording, summary } = readPilotRun(path, "story");
+      return verifyStories(reservation, recording, summary);
+    }
+  }
+  if (!output) usage();
+  return evidenceCommand(mode, path, output, extra);
+}
+
 try {
   const result = await evaluate(process.argv.slice(2));
   if (result !== undefined)
@@ -261,7 +311,7 @@ try {
 } catch (error) {
   if (process.argv[2] === "--check-confirmation") {
     console.error(
-      "Use --check-confirmation <development> <confirmation> <families> <challenger> <deployed-tokens> <challenger-tokens> with private files and positive counts.",
+      "Use --check-confirmation <development> <confirmation> <families> <challenger> <deployed-token-count> <challenger-token-count> with private files and positive counts.",
     );
     process.exitCode = 1;
   } else if (process.argv[2] === "--confirm" || process.argv[2] === "--confirm-json") {

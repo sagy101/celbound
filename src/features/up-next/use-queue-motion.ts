@@ -3,6 +3,7 @@ import { canAnimate } from "../../ui/effects/motion-policy";
 import { cancelOnInput } from "../../ui/focus-visible";
 import type { ReadyEpisode } from "../../ui/episodes";
 import { fillWatch, rollWatch, stampWatch, stopWatch } from "../../ui/watch-motion";
+import type { UndoFocus } from "../show/components/watch-feedback";
 import type { QueueEntry } from "./feed";
 
 interface Turn {
@@ -118,7 +119,7 @@ function turn(root: HTMLElement, { before, forward, focus }: Turn, next: ReadyEp
 // Retry can outlive the render that made them, so read the latest confirmed queue.
 export function useQueueMotion(
   queue: QueueEntry[],
-  queueReturn: RefObject<((target: string) => void) | null>,
+  queueReturn: RefObject<((target: string, undo?: UndoFocus) => void) | null>,
   busy: (target: string) => boolean,
 ) {
   const cover = useRef<HTMLDivElement>(null);
@@ -129,15 +130,20 @@ export function useQueueMotion(
     interaction.current++;
   }
   const latest = useRef(queue);
-  // Retry removes its own button before the new Watch action is enabled.
+  // Retry and Undo remove their buttons before the new Watch action is enabled.
   // Keep only the last keyboard request and resolve it against the refreshed queue.
-  const returning = useRef<{ target: string; top: number; index: number } | null>(null);
+  const returning = useRef<{
+    target: string;
+    undo: UndoFocus | undefined;
+    top: number;
+    index: number;
+  } | null>(null);
   const ready = useRef(new Map<string, Turn>());
   useImperativeHandle(
     queueReturn,
-    () => (target: string) => {
+    () => (target: string, undo?: UndoFocus) => {
       const index = latest.current.findIndex(({ current }) => current.showHref === target);
-      returning.current = { target, top: window.scrollY, index: Math.max(0, index) };
+      returning.current = { target, undo, top: window.scrollY, index: Math.max(0, index) };
     },
     [],
   );
@@ -149,6 +155,7 @@ export function useQueueMotion(
     const change = ready.current.get(request.target);
     if (!busy(request.target) && (!change || change.before?.id !== next?.id)) {
       returning.current = null;
+      if (request.undo && (!request.undo.restored || request.undo.id !== next?.id)) return;
       if (cover.current) restoreFocus(cover.current, { ...request, move: true }, next);
       return;
     }
@@ -172,15 +179,18 @@ export function useQueueMotion(
     const entry = latest.current.find(({ current }) => current.showHref === target);
     const card = cover.current && entry && findCard(cover.current, entry.current.id);
     if (card) stopWatch(card);
-    const move =
-      keyboardUndo ||
-      (forward && !entry?.next && card?.querySelector(".tick") === document.activeElement);
+    // A receipt can outlive its original queue. Only the mounted queue can
+    // focus the restored episode once its refresh releases the Watch button.
+    const undo = keyboardUndo ? { id, restored: false } : null;
+    if (undo) queueReturn.current?.(target, undo);
+    const move = forward && !entry?.next && card?.querySelector(".tick") === document.activeElement;
     const focus =
-      move || (!forward && !entry)
+      move || (!forward && !entry && !keyboardUndo)
         ? { index: entry ? latest.current.indexOf(entry) : 0, top: window.scrollY, move }
         : null;
     return () => {
       if (forward && entry?.current.id !== id) return;
+      if (undo) undo.restored = true;
       ready.current.set(target, {
         before: entry?.current,
         expected: forward ? entry?.next?.id : id,

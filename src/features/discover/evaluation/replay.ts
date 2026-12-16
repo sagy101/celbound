@@ -142,9 +142,21 @@ export function summarizePairs(deltas: PointDelta[]) {
 }
 
 export async function replay(input: Frozen, outcomes: object, observe?: ObserveOrder) {
-  const cases = await Promise.all(
-    pair(input, outcomes).map(({ s, row, slots }) => score(s, row, slots, observe)),
-  );
+  const { scores } = await replayWithEvidence(input, outcomes, observe);
+  return scores;
+}
+
+// Keep the evidence private until scoring finishes. Pair validates and detaches the
+// labels, but its snapshots still refer to the manifest. Hash the original key order.
+export async function replayWithEvidence(
+  manifest: Frozen,
+  outcomes: object,
+  observe?: ObserveOrder,
+) {
+  const input = structuredClone(manifest);
+  const rows = pair(input, outcomes);
+  const outcomesHash = digest(outcomes);
+  const cases = await Promise.all(rows.map(({ s, row, slots }) => score(s, row, slots, observe)));
   const scored = cases.filter(eligibleStart);
   const paired = scored.filter((c) => c.draws.length);
   const draws = cases.flatMap((c) => c.draws);
@@ -153,10 +165,10 @@ export async function replay(input: Frozen, outcomes: object, observe?: ObserveO
   const usedOrders = paired
     .map((c) => c.draws.filter((d) => d.used).map((d) => d.rank))
     .filter((g) => g.length);
-  return {
+  const scores = {
     version: 1,
     sha256: input.sha256,
-    outcomesHash: digest(outcomes),
+    outcomesHash,
     cases,
     popularity: metrics(scored.map((c) => [c.popularity])),
     control: metrics(scored.map((c) => [c.control])),
@@ -175,4 +187,6 @@ export async function replay(input: Frozen, outcomes: object, observe?: ObserveO
     apiCalls: 0,
     costUsd: 0,
   };
+  const labels = { sha256: input.sha256, outcomes: rows.map(({ row }) => row) };
+  return { scores, input, labels };
 }

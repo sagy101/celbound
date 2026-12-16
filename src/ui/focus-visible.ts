@@ -1,11 +1,39 @@
 // History restores the document offset. Place focus only on an exposed target
 // so a short screen or the bottom tabs cannot hide the keyboard indicator.
 export function exposed(target: HTMLElement) {
-  const { left, width, top, bottom } = target.getBoundingClientRect();
+  return exposedArea(target, target.getBoundingClientRect());
+}
+
+export function exposedArea(target: HTMLElement, bounds: DOMRect) {
+  const { left, width, top, bottom } = bounds;
   if (top < 0 || bottom > innerHeight) return false;
   return [top + 1, bottom - 1].every((y) =>
     target.contains(document.elementFromPoint(left + width / 2, y)),
   );
+}
+
+// Preserve the row's position across a reflow, even if the router already scrolled.
+export function restoreReadingPosition(target: HTMLElement, top: number, recenter = true) {
+  target.focus({ preventScroll: true });
+  window.scrollBy({ top: target.getBoundingClientRect().top - top, behavior: "instant" });
+  if (recenter && !exposed(target)) target.scrollIntoView({ block: "center", behavior: "instant" });
+}
+
+// The router restores the offset before the first frame. While content is
+// pending, only a later change in scroll position cancels the return.
+export function cancelOnScrollAfterRestore(cancel: () => void) {
+  let start: number;
+  function moved() {
+    if (window.scrollY !== start) cancel();
+  }
+  const frame = requestAnimationFrame(() => {
+    start = window.scrollY;
+    document.addEventListener("scroll", moved);
+  });
+  return () => {
+    cancelAnimationFrame(frame);
+    document.removeEventListener("scroll", moved);
+  };
 }
 
 // A disappearing control can leave focus on the document even after the

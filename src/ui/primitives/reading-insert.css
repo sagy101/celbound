@@ -18,6 +18,8 @@ details.reading-insert > summary {
   min-height: 44px;
   cursor: pointer;
   list-style: none;
+  /* The rotating colour behind the chevron stops at the printed border. */
+  overflow: clip;
   text-decoration: none;
   font: 900 var(--body)/1.2 var(--ui);
   background:

@@ -1,6 +1,7 @@
+import { tmdbImageUrl } from "../../integrations/tmdb/image";
 import { remakeLabels } from "../show/remake-labels";
 import { isNavigationClick } from "../../ui/navigation-click";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Story } from "../preview/Story";
 import { previewHref, usePreview } from "../preview/use-preview";
 import type { Details } from "../preview/details";
@@ -45,14 +46,19 @@ function Result({
 }: {
   hit: SearchHit;
   title: string;
-  open: (id: number, link: HTMLAnchorElement) => void;
+  open: (hit: SearchHit, link: HTMLAnchorElement) => void;
   pick: (hit: SearchHit) => void;
 }) {
+  function follow(event: MouseEvent<HTMLAnchorElement>) {
+    if (!isNavigationClick(event)) return;
+    if (!hit.inLibrary) event.preventDefault();
+    open(hit, event.currentTarget);
+  }
   const content = (
     <>
       <span className="search-poster" aria-hidden="true">
         {hit.posterPath ? (
-          <CatalogImage src={`https://image.tmdb.org/t/p/w92${hit.posterPath}`}>
+          <CatalogImage src={tmdbImageUrl("w92", hit.posterPath)}>
             <i />
           </CatalogImage>
         ) : (
@@ -70,7 +76,9 @@ function Result({
   return (
     <li id={rowId(hit.tmdbId)}>
       {hit.inLibrary ? (
-        <a href={`/show/${String(hit.tmdbId)}`}>{content}</a>
+        <a href={`/show/${String(hit.tmdbId)}`} onClick={follow}>
+          {content}
+        </a>
       ) : (
         <>
           <a
@@ -87,11 +95,7 @@ function Result({
             onLostPointerCapture={(e) => {
               e.currentTarget.removeAttribute("data-pressed");
             }}
-            onClick={(e) => {
-              if (!isNavigationClick(e)) return;
-              e.preventDefault();
-              open(hit.tmdbId, e.currentTarget);
-            }}
+            onClick={follow}
           >
             {content}
           </a>
@@ -128,7 +132,13 @@ export function SearchPage({
 } & AddActions) {
   const { value, setValue, input } = useSearchInput();
   const story = usePreview();
-  const { picked, pick, back, open } = useSearchInsert(input, story.open);
+  const query = value.trim();
+  const { enough, result, retry } = useSearchResults(catalogConfigured ? query : "", search);
+  const { picked, pick, back, open, added } = useSearchInsert(
+    input,
+    story.open,
+    !enough || !!result,
+  );
   // Forward may replace an unsubmitted picker. Keep a submitted one mounted
   // behind the preview until success or explicit cancellation after a failure.
   const [submitted, setSubmitted] = useState(false);
@@ -140,14 +150,13 @@ export function SearchPage({
   }, [submitted, story.id]);
   const submit: AddActions["add"] = async (id, range) => {
     setSubmitted(true);
-    await add(id, range);
-    // Skip to content can keep this visit mounted after a successful save.
-    // Close the completed insert so it cannot submit the same series again.
-    back();
+    const outcome = await add(id, range);
+    // An older save may finish after a new visit opened another guide.
+    // Always close the picker, but only remember the series we opened.
+    if (outcome === "opened") added();
+    else back();
     setSubmitted(false);
   };
-  const query = value.trim();
-  const { enough, result, retry } = useSearchResults(catalogConfigured ? query : "", search);
   const local = libraryMatches(shows, query);
   const ids = new Set(local.map((hit) => hit.tmdbId));
   const hits =
@@ -163,7 +172,7 @@ export function SearchPage({
           key={story.id}
           id={story.id}
           fallbackFocusId={previewLinkId(story.id)}
-          poster={item?.posterPath ? "https://image.tmdb.org/t/p/w500" + item.posterPath : null}
+          poster={item?.posterPath ? tmdbImageUrl("w500", item.posterPath) : null}
           title={item?.name ?? ""}
           premiere={item?.firstAirDate?.slice(0, 4) ?? null}
           close={story.close}

@@ -22,49 +22,73 @@ An off-site copy in a private Cloudflare R2 bucket is optional for both Compose 
 
 [![Up Next offers checkmarks for Rooftop Post episode 7, The Wind Letter, and Beacon Blue episode 3, A Second Light. Three episodes air in the next seven days.](./docs/media/queue.png)](./docs/media/queue.png)
 
-**When does the next one air?** Episode 8 lands on Thursday. Pick a date in **Calendar** to see what else is airing. Switch from **Week** to **Month** to plan ahead, or choose **Today** to return.
+**When does the next one air?** Episode 8 lands on Thursday. In **Calendar**, open **Week** and choose a date with an episode count to see what’s airing. Days without episodes show a dash and Tab skips them. Switch to **Month** to plan ahead or choose **Today** to return.
 
 [![Calendar for December 14–20 highlights Wednesday. Kite Club episode 5 airs Wednesday, Rooftop Post episode 8 Thursday and Beacon Blue episode 4 Saturday.](./docs/media/weekly.png)](./docs/media/weekly.png)
 
 ## How it works
 
-Your computer and Android browser open the same web app. Each device needs a connection to your server. One Celbound instance writes to a SQLite database on a persistent volume. Replace the container and your watch history stays on the volume.
+You can open the same library in a desktop browser, an Android browser or the web app installed on Android. Each needs a connection to your Celbound server. One Celbound instance writes to a SQLite database on a persistent volume. Replace the container and your watch history stays on the volume.
 
 ```mermaid
 flowchart LR
     desktop["Desktop browser"]
-    android["Android browser"]
+    android["Android browser<br/>or installed web app"]
     desktop --> app
     android -->|HTTPS| app
     app["Celbound server<br/>Scheduled refresh"]
     app --> library[("SQLite volume<br/>/data")]
     app --> catalog["TMDB + anime-lists<br/>Search and add shows"]
     app -.-> picks["AniList<br/>Discover and airtimes"]
+    app -.-> scores["MyAnimeList<br/>Release scores"]
     app -.-> ranking["Claude<br/>Paid ranking"]
+    app -.-> links["Wikidata<br/>Direct series links"]
     library -.->|Litestream| backup["Private R2 backup"]
     classDef local fill:#F3D459,stroke:#352817,color:#201B13
     classDef service fill:#FDF6E3,stroke:#725F46,color:#201B13
     classDef device fill:#A8DDE4,stroke:#17535F,color:#201B13
     class app,library local
-    class catalog,picks,ranking,backup service
+    class catalog,picks,scores,ranking,links,backup service
     class desktop,android device
 ```
 
 You can sign in without any provider accounts. **Adding shows requires TMDB and the anime ID map.** With TMDB connected, Celbound checks for updates on startup and hourly. Ongoing shows are due for a refresh after a day. Ended or canceled shows are due after a week.
 
-Dotted lines show optional services. You can use Discover with local ranking, leave Claude off and [back up locally](./docs/recovery.md) without R2. See [Privacy](#privacy) for other connections, including artwork fetched directly by your browser.
+The dotted lines show optional connections. Discover uses AniList and the anime ID map for picks and airtimes. Ranking runs locally unless you enable paid ranking with Claude. Celbound can also look up scores on MyAnimeList and use Wikidata IDs to build direct series links.
+
+For offsite backups, Litestream copies SQLite changes to a private R2 bucket. You can also [back up locally](./docs/recovery.md). See [Privacy](#privacy) for browser connections.
 
 ## Quick start
 
-**This beta ships as source.** For a local installation, use Bash, Node.js 24.24.0 and Docker with Compose 2.30 or newer. The first build downloads dependencies and creates a local image. For hosted setup, follow the [Railway guide](./docs/railway.md) after unpacking.
+**This beta ships as source.** For a local installation, use Bash, Node.js 24.24.0 and Docker with BuildKit enabled and Compose 2.30 or newer. The first build downloads dependencies and creates a local image. For hosted setup, follow the [Railway guide](./docs/railway.md) after unpacking.
 
 ### Unpack the source
 
-Compare the archive’s SHA-256 digest with the separately supplied release record when available. Stop on a mismatch. The included `SHA256SUMS` covers third-party notices and licenses only.
+Choose one way to get [sagy101/celbound](https://github.com/sagy101/celbound). Keep the source ID below for recovery. Use the publisher’s version as your installation label if supplied. Otherwise, use the source ID.
 
-Download the source from [sagy101/celbound](https://github.com/sagy101/celbound) and extract it into a new empty directory, keeping hidden files. If you cloned the repository instead, record the exact commit with `git rev-parse HEAD` and use that as your version. Open the folder containing `compose.yaml` and `Dockerfile`. Save the archive digest for recovery. For Compose, record the matching image ID with your [first backup](./docs/recovery.md).
+**Downloaded archive.** In the download directory, run this command with your archive’s filename.
 
-**Identify the release.** Use the publisher’s version when supplied. Otherwise, record the full SHA-256 digest of the original archive as your installation label. For example, run `sha256sum source.tar` in the download directory, substituting the archive’s filename. Use the 64 hexadecimal characters only. A locally calculated digest identifies the bytes you received and does not authenticate the publisher. On Railway, set `APP_VERSION` to the version or label you recorded. The default local build reports `dev` at `/health` and `package.json` uses `0.0.0`.
+```sh
+sha256sum source.tar
+```
+
+The source ID is the full 64-character digest. Compare it with the separately supplied digest for that archive when available. **Stop on a mismatch.** A local digest alone cannot authenticate the publisher. The included `SHA256SUMS` covers third-party notices and licenses only. Keep the original archive and extract it into a new empty directory, including hidden files.
+
+**Git clone.** Check out the revision you want. From the clone’s root, run this in Bash to export only committed files, excluding local edits and untracked files.
+
+```bash
+(
+  set -eo pipefail
+  commit="$(git rev-parse --verify 'HEAD^{commit}')"
+  release="$(mktemp -d "$HOME/celbound.XXXXXXXX")"
+  git archive --format=tar "$commit" | tar -xf - -C "$release"
+  printf '%s\n' "$commit" "$release"
+)
+```
+
+Stop on any error. The first line is your source ID, the full commit hash. The second is the clean release directory. Use that directory for builds and uploads.
+
+**Both paths.** Open the release folder containing `compose.yaml` and `Dockerfile`. On Railway, set `APP_VERSION` to your installation label. For Compose, save the source ID, label and matching image ID with your [first backup](./docs/recovery.md). The default local build reports `dev` at `/health` and `package.json` uses `0.0.0`.
 
 Keep credentials outside the release and all Git repositories. For both Compose and Railway, setup rejects a private file if its directory or any parent contains a `.git` entry or a `Dockerfile`. If refused, choose a fresh private directory outside those trees and follow the recovery steps for your installation.
 
@@ -119,10 +143,10 @@ For [Compose](./docs/compose.md), keep app settings in the private `instance.env
 | Release label                   | `APP_VERSION`                                           | On Railway, use the recorded version or installation label. Local builds default to `dev`.                                                                                                      |
 | Compose shell only              | `CELBOUND_ENV`, `COMPOSE_PROJECT_NAME`, `CELBOUND_PORT` | Use an absolute path to your private file, a unique project name and an unused host port. Quick start uses `celbound` and `3000`.                                                               |
 | Catalog · required to add shows | `TMDB_API_TOKEN`                                        | **Private.** Use the TMDB API Read Access Token from your account. See [catalog setup](#connect-the-catalog).                                                                                   |
-| Discover and airing times       | `ANILIST_ENABLED`                                       | Optional. Set to `1` only after confirming permission to use AniList.                                                                                                                           |
-| Community scores                | `MAL_CLIENT_ID`                                         | Optional. Supply your MyAnimeList application’s client ID. No client secret is needed.                                                                                                          |
-| Paid Discover ranking           | `Claude_API_KEY`                                        | **Private**, optional Anthropic key. Match the capitalization exactly. Without it, enabled Discover ranks locally.                                                                              |
-| Direct series links             | `WIKIDATA_CONTACT_URL`                                  | Optional public HTTPS contact page shared with Wikidata.                                                                                                                                        |
+| Discover and airing times       | `ANILIST_ENABLED`                                       | Optional. Set to `1` only after confirming permission to use AniList. Discover also needs access to the anime ID map on `raw.githubusercontent.com`.                                            |
+| Community scores                | `MAL_CLIENT_ID`                                         | Optional. With Discover enabled, set your MyAnimeList app’s client ID on the server for scores on matching releases. No client secret is needed.                                                |
+| Paid Discover ranking           | `Claude_API_KEY`                                        | **Private.** Optional Anthropic key for paid ranking when Discover is enabled. Match the capitalization exactly. Omit it for local ranking.                                                     |
+| Direct series links             | `WIKIDATA_CONTACT_URL`                                  | Optional. With TMDB connected, supply a public HTTPS contact page for your project. Celbound shares this URL with Wikidata.                                                                     |
 | R2 backup destination           | `R2_ENDPOINT`, `R2_BUCKET`                              | Optional. Use the Cloudflare R2 S3 endpoint without a bucket suffix and the name of a dedicated empty private bucket.                                                                           |
 | R2 backup credentials           | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`              | **Private.** Create a bucket-scoped R2 key with Object Read & Write access.                                                                                                                     |
 | Private measurements            | `DISCOVER_MEASUREMENT`, `DISCOVER_ARCHIVE_MEASUREMENT`  | Leave unset. Setting the first to `1` records seasonal views, positions and follow-up actions. The archive needs both set to `1`. Turning these off leaves existing records and backups intact. |
@@ -139,34 +163,58 @@ Set **all four R2 values together** or leave all four unset. A partial set preve
 
 **Railway.** Follow [Save a first episode](./docs/railway.md#save-a-first-episode) to set the token in the service variables and deploy the change.
 
-**Compose only.** Open the private `instance.env` file named by `CELBOUND_ENV` in a text editor. On a new line, type `TMDB_API_TOKEN=` and paste the token immediately after the equals sign. Omit quotes and the word `Bearer`. Save the file.
+**Compose only.** In the [prepared shell](#prepare-your-shell), [check the installed image](./docs/compose.md#check-the-installed-image) before editing settings. Open the private `instance.env` file named by `CELBOUND_ENV` in a text editor. On a new line, type `TMDB_API_TOKEN=` and paste the token immediately after the equals sign. Omit quotes and the word `Bearer`. Save the file.
 
-In the same [prepared shell](#prepare-your-shell), run `docker compose up --detach --force-recreate --wait`. Reload Celbound and try **Search**.
+In the same shell, run `docker compose up --detach --force-recreate --wait --no-build --pull never celbound`. Check health, sign in and verify your library before trying **Search**.
 
-If the catalog is unavailable, check your connection and the settings for [Compose](./docs/compose.md) or [Railway](./docs/railway.md#save-a-first-episode). Use the **Settings** gear beside **Search** for viewing preferences and Discover privacy. Keys stay in the server configuration.
+If **Search** says **No shows found**, try another spelling or title. If the catalog is unavailable, check your connection and the settings for [Compose](./docs/compose.md) or [Railway](./docs/railway.md#save-a-first-episode). Then choose **Retry search**.
+
+Use the **Settings** gear beside **Search** for viewing preferences and Discover privacy. Keys stay in the server configuration.
 
 ## From your first pick to the next episode
 
-1. **Find a show.** In **Search**, type at least two characters. Choose a series with two or more aired regular episodes and check its year.
-2. **Add it.** In the preview, choose **Add to library**, select **Nothing watched** and confirm **Add to library** to save it in **Plan to watch**. Already started? Select **Through an episode**, choose your last watched episode, confirm and skip to **Up Next**.
-3. **Mark your first watch.** After watching episode one on your usual service, go to **Library → All anime → Spines**. Choose **Watch S01E01** beside the title or **Mark watched** on the show page. Both record progress without playing video. Use **Undo** to correct a mistake.
-4. **Check Up Next.** You should see the next aired episode. Check it off after watching. Specials stay in the show’s episode guide.
+1. **Find a show.** In **Search**, type at least two characters. Check the year. For this example, pick a series whose first two regular episodes have past air dates. If you’ve already started a series, choose one with an aired episode left to watch.
+2. **Add it.** In the preview, choose **Add to library**. Under **Watched up to**, choose your starting point, then confirm **Add to library**.
+   - **Starting fresh?** Choose **Nothing watched** to save the show in **Plan to watch**.
+   - **Watched without gaps?** Choose **Through an episode** and select the **Season** and **Episode**. This marks every regular episode through that point, including earlier seasons. You can’t undo those initial marks as a group. Skip to step 4.
+   - **Skipped episodes?** Choose **Nothing watched**. After adding the show, open its **Episode guide** and mark only the episodes you’ve seen. Skip to step 4.
+3. **Mark your first watch.** After watching episode one on your usual service, open **Library**. Set **Show status** to **All anime**. In **Library layout**, choose **Spines** (the icon with two stacked rows beside the grid). Select **Watch S01E01** beside the title. Or select the checkmark on the show page only if **Next episode** shows **S01E01**. Both record progress without playing video. Use **Undo** to reverse a single mark.
+4. **Check Up Next.** For a series marked **Watching**, the queue shows the next unwatched regular episode with an air date of today or earlier. Check it off after watching. If you’re caught up, there’s no episode ready for that show. Specials stay in the show’s episode guide.
+
+If the watch button is missing or shows another episode, open the show’s **Episode guide**. Under **Season 1**, use the checkmark for episode **01** (**Mark S01E01 watched**).
+
+- If episode 1 isn’t listed, leave the other episodes unchanged and try another title.
+- If episode 1 says **Air date TBA**, verify the checkmark there. With only that mark, the show stays in **Plan to watch** and out of the **Up Next** queue.
 
 With [Discover enabled](#privacy), you can browse seasonal picks. Once TMDB is connected, open a cover and choose **Plan series** to save it.
 
 ## Privacy
 
-Your library and watch history live in SQLite on your server. Keep backups private and use a trusted browser. Sessions can last 90 days. To sign out on a shared device, clear this site’s data. **Settings → Discover privacy** reports whether Celbound measures pick views and follow-up actions. That panel is read-only. Votes and dismissals still influence recommendations when measurement is off.
+Your library and watch history live in SQLite on your server. Keep backups private and use a trusted browser. Sessions can last 90 days. To sign out on a shared device, clear this site’s data.
 
 - **Catalogs.** With TMDB connected, Search can send text to TMDB as you type, even when you’re looking for a saved show. TMDB also receives show IDs during metadata updates. The server downloads the anime ID map from GitHub.
-- **Artwork.** Even without a TMDB token, your browser can request posters, backdrops and episode stills for saved shows from `image.tmdb.org`. External image requests can reveal the show or episode.
+- **Artwork.** Even without a TMDB token, your browser can request posters, backdrops and episode stills for saved shows from `image.tmdb.org`. When Discover is enabled, your browser can also load covers and banners directly from image hosts specified by AniList. External image requests can reveal the show or episode.
 - **Discover.** Discover is off by default. Check that AniList permits your use of a tracker before setting `ANILIST_ENABLED=1` for seasonal picks, archive suggestions and new airtime lookups. AniList can receive IDs of shows you’ve watched and their sequels. Calendar still shows regular air dates with Discover off. Optional `MAL_CLIENT_ID` enables MyAnimeList score lookups for matching releases.
-- **Viewing.** With TMDB connected, choose **Settings → Viewing country** and **Save changes** to skip device location access. TMDB receives the country for service lists. JustWatch listings via TMDB can point to a series without confirming a particular episode. Choosing to play a trailer connects to YouTube. Watch progress is independent of streaming accounts.
-- **Links.** For [direct series links](./docs/wikidata.md), configure TMDB and set `WIKIDATA_CONTACT_URL` to a public HTTPS contact page for your project. The server shares that address with Wikidata. Leave it unset to skip Wikidata requests. Guides and supported episode searches remain available. Selecting **Search Google** shares the title, episode, season and service domain with Google.
+- **Measurement.** The read-only **Settings → Discover privacy** panel shows whether Celbound measures seasonal or archive picks. Both are off by default. When enabled, Celbound records show IDs, view times, positions and follow-up actions such as adding a show. Each time it records a list of picks, it removes view and follow-up records from SQLite for lists published before the last 90 days (UTC). Turning measurement off leaves existing records and backups intact. Votes and dismissals still shape picks.
+- **Location.** With TMDB connected, choose **Settings → Viewing country** and **Save changes** to skip location access. If you choose **Use my location**, Celbound estimates your country on this device and discards the coordinates. It reuses the country code for up to 24 hours. After that, the code and timestamp can remain in browser storage until the next check. TMDB receives the country code for service lists.
+- **Viewing.** JustWatch listings via TMDB can point to a series without confirming a particular episode. Choosing to play a trailer connects to YouTube. Watch progress is independent of streaming accounts.
+- **Links.** For [direct series links](./docs/wikidata.md), configure TMDB and set `WIKIDATA_CONTACT_URL` to a public HTTPS contact page for your project. The server sends Wikidata that address and a series identifier. Leave it unset to skip Wikidata requests. Guides and supported searches remain available. Following a **Search Google** link shares the title and service domain with Google. Episode searches also include the season and episode numbers.
 
 ## Provider costs
 
-Budget for hosting, storage and backups. When Discover is enabled, your server ranks picks locally by default. Setting `Claude_API_KEY` allows paid ranking requests to Anthropic. The requests include weighted preferences and traits of suggested shows, which can reveal your tastes. Leave it unset unless you have permission to send that data and have reviewed spending limits.
+Budget for hosting, storage and backups. When Discover is enabled, your server ranks picks locally by default. Setting `Claude_API_KEY` allows paid ranking requests to Anthropic. For seasonal picks, each library gets at most one Claude ranking attempt per hour across all devices. Failed attempts count. The requests include weighted preferences and traits of suggested shows, which can reveal your tastes. Leave it unset unless you have permission to send that data and have reviewed spending limits.
+
+### Try Discover with fictional data
+
+With Node.js 24.24.0 and pnpm 12.29.0, run `pnpm install --frozen-lockfile --ignore-scripts` in the source directory. Installation may download packages. After that, you can replay recommendations, compare ranking policies and score a simulated trial offline.
+
+```sh
+pnpm eval:discover --offline
+pnpm eval:discover --simulate
+pnpm eval:discover --trial-synthetic
+```
+
+Each report should show `"apiCalls": 0` and `"costUsd": 0`. You can run these examples without starting Celbound, connecting a library or providing an API key.
 
 ## Backups and recovery
 
@@ -174,7 +222,7 @@ Budget for hosting, storage and backups. When Discover is enabled, your server r
 
 **Compose only.** Keep one writer per library and preserve the SQLite volume. Before upgrading, [prepare your shell](#prepare-your-shell), stop the Compose service and save a backup outside the project. Keep its checksum, credentials and matching image separately.
 
-[Practice recovery](./docs/recovery.md) on an empty volume with providers and replication off. For an isolated restore, block external traffic from both the browser and server while keeping the local app reachable. Check a known watch mark after restoring.
+[Practice recovery](./docs/recovery.md) on an empty volume with providers and replication off. For an isolated restore, block external traffic from both the browser and server while keeping the local app reachable. Compare the restored library with your notes from backup, including any known watch mark. If you started with an empty library, repeat the drill after recording progress.
 
 Lost your passphrase? If the library is intact, use **Generate credentials only** in the [Compose guide](./docs/compose.md). Restoring an older backup could lose recent progress.
 

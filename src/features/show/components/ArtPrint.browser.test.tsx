@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { serveCatalogMedia } from "../../../tests/catalog-media";
 import { mount, series } from "./catalog-fixture";
 import { ArtPrint } from "./ArtPrint";
 import { ShowPage } from "./ShowPage";
@@ -22,6 +23,7 @@ it.each([
   "keeps the artwork and three print treatments separate from watching at %i × %i",
   async (width, height) => {
     await page.viewport(width, height);
+    await serveCatalogMedia();
     const change = vi.fn();
     cleanup = mount(
       <ShowPage
@@ -31,10 +33,19 @@ it.each([
       />,
     );
     await expect.element(open, { timeout: 500 }).toBeVisible();
+    expect(document.querySelector(".show-print-poster img")?.getAttribute("src")).toBe(
+      "https://image.tmdb.org/t/p/w342/cover.png",
+    );
+    expect(document.querySelector(".show-backdrop img")?.getAttribute("src")).toBe(
+      "https://image.tmdb.org/t/p/w1280/wide.png",
+    );
     await document.fonts.ready;
     const position = open.element().getBoundingClientRect().top;
     await open.click();
     await expect.element(dialog).toBeVisible();
+    expect(dialog.element().querySelector("img")?.getAttribute("src")).toBe(
+      "https://image.tmdb.org/t/p/w780/cover.png",
+    );
     const close = dialog.getByRole("button", { name: "Close" });
     await expect.element(close).toHaveFocus();
     const original = dialog.getByRole("radio", { name: "Colour" });

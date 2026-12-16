@@ -1,22 +1,22 @@
+import { deferred } from "../../src/tests/deferred";
 import { test, expect, type Page, type Route } from "@playwright/test";
-import Database from "better-sqlite3";
-import { join, basename } from "node:path";
-import { enableCatalogFixture } from "./library-fixture";
+import { countryRows, detectCountry } from "./device-country";
+import { drainPageRoutes, enableCatalogFixture } from "./library-fixture";
+import { markThroughSecondEpisode } from "./mark-through";
+import { testDatabase, testPassphrase, unlockHome } from "./app-fixture";
+
+test.afterEach(drainPageRoutes);
 
 test("manual watch and undo persist through reload and navigation", async ({ page }) => {
-  const dir = process.env.DATA_DIR;
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-") || !pass)
-    throw Error("Requires isolated browser test database");
-  const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
+  const pass = testPassphrase();
+  const db = testDatabase();
   try {
+    db.pragma("foreign_keys=ON");
     db.exec(`INSERT INTO show VALUES(7,'Night train','Night train','A train on its final journey.',NULL,NULL,'Returning Series','2020-01-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
  INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
  (1,7,1,1,'Arrival','2020-01-01'),(2,7,1,2,'Departure','2020-01-02'),(3,7,1,3,'Last stop','2020-01-03'),(4,7,1,4,'Reunion','2020-01-04');
  INSERT INTO watch_state VALUES(1,1,'2020-01-01','import')`);
-    await page.goto("/");
-    await page.getByLabel("Passphrase").fill(pass);
-    await page.getByRole("button", { name: "Unlock" }).click();
+    await unlockHome(page, pass);
     const mark = page.getByRole("button", { name: /Mark Night train season 1 episode 2 watched/ });
     await mark.click({ timeout: 5000 });
     await expect(page.getByText("Last stop")).toBeVisible();
@@ -66,8 +66,7 @@ test("manual watch and undo persist through reload and navigation", async ({ pag
         .pluck()
         .all();
     expect(watched()).toEqual([]);
-    const through = page.getByRole("button", { name: "Mark through S01E02" });
-    await through.press("Enter");
+    const through = await markThroughSecondEpisode(page, "keyboard");
     await expect(through).toBeFocused();
     await expect.poll(watched).toEqual([1, 2]);
     await undo.click();
@@ -92,6 +91,7 @@ test("manual watch and undo persist through reload and navigation", async ({ pag
       "true",
     );
   } finally {
+    db.exec("DELETE FROM show WHERE tmdb_id=7 AND name='Night train'");
     db.close();
   }
 });
@@ -99,11 +99,7 @@ test("manual watch and undo persist through reload and navigation", async ({ pag
 test("Calendar hydrates without browser errors and changes views", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Missing browser test credentials");
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page);
   await page.getByRole("link", { name: "Calendar", exact: true }).click();
   await page.getByRole("button", { name: "Month", exact: true }).click();
   await expect(page.getByRole("button", { name: "Month", exact: true })).toHaveAttribute(
@@ -114,19 +110,15 @@ test("Calendar hydrates without browser errors and changes views", async ({ page
 });
 
 test("switching chapters keeps a pending Home watch and Undo alive", async ({ page }) => {
-  const dir = process.env.DATA_DIR;
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-") || !pass)
-    throw Error("Requires isolated browser test database");
-  const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
+  const pass = testPassphrase();
+  const db = testDatabase();
   try {
+    db.pragma("foreign_keys=ON");
     db.exec(`INSERT INTO show VALUES(79,'Maple','Maple','A city.',NULL,NULL,'Returning Series','2020-01-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
  INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
  (711,79,1,1,'Welcome','2020-01-01'),(712,79,1,2,'Leaves','2020-01-02');
  INSERT INTO watch_state VALUES(711,1,'2020-01-01','import')`);
-    await page.goto("/");
-    await page.getByLabel("Passphrase").fill(pass);
-    await page.getByRole("button", { name: "Unlock" }).click();
+    await unlockHome(page, pass);
     await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
     let release!: () => void;
     const blocked = new Promise<void>((resolve) => {
@@ -179,6 +171,7 @@ test("switching chapters keeps a pending Home watch and Undo alive", async ({ pa
       .poll(() => db.prepare("SELECT watched FROM watch_state WHERE episode_id=712").get())
       .toBeUndefined();
   } finally {
+    db.exec("DELETE FROM show WHERE tmdb_id=79 AND name='Maple'");
     db.close();
   }
 });
@@ -188,11 +181,7 @@ for (const short of [false, true]) {
     "internal links and shortcuts retain the document and Search on Back" +
       (short ? " in landscape" : ""),
     async ({ page }) => {
-      const pass = process.env.E2E_OWNER_PASSPHRASE;
-      if (!pass) throw Error("Requires isolated browser test");
-      await page.goto("/");
-      await page.getByLabel("Passphrase").fill(pass);
-      await page.getByRole("button", { name: "Unlock" }).click();
+      await unlockHome(page);
       await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
       const reloads: string[] = [];
       page.on("request", (request) => {
@@ -239,23 +228,87 @@ for (const short of [false, true]) {
 }
 
 test("a signed-out server response clears the signed-in document", async ({ page }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page);
   await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
+  await enableCatalogFixture(page);
+  await detectCountry(page);
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
+  await page.evaluate(() => {
+    localStorage.setItem("celbound.device-country", "JP:" + String(Date.now()));
+    localStorage.setItem("celbound.device-country.pending", "legacy");
+  });
+  // A rejected request must forget the country even if the login page cannot load.
+  const observer = await page.context().newPage();
+  await observer.goto("/login");
+  let beforeLogin: number | undefined;
+  await page.route("**/login", async (route) => {
+    if (route.request().isNavigationRequest()) beforeLogin = (await countryRows(observer)).length;
+    await route.continue();
+  });
   await page.context().clearCookies();
   await page.getByRole("link", { name: "Library", exact: true }).click();
   await expect(page).toHaveURL(/\/login$/, { timeout: 2000 });
+  expect(beforeLogin).toBe(0);
   await expect(page.getByLabel("Passphrase")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("celbound.device-country"))).toBeNull();
 });
 
-function testDatabase() {
-  const dir = process.env.DATA_DIR;
-  if (!dir || !basename(dir).startsWith("tracktv-auth-test-"))
-    throw Error("Requires isolated browser test database");
-  return new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
+for (const delayed of ["401", "401 from HEAD"]) {
+  test(`a delayed ${delayed} preserves the country detected after signing back in`, async ({
+    page,
+    context,
+  }) => {
+    const pass = testPassphrase();
+    const unlock = async (tab: Page) => {
+      await unlockHome(tab, pass);
+      await expect(tab.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
+    };
+    // A clock tick cannot prove the renewal happened after the request.
+    await page.clock.setFixedTime(new Date());
+    await unlock(page);
+    const held = await page.evaluateHandle((head) => {
+      const send = window.fetch.bind(window);
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      // Hold the actual reply after fetch resolves. The HEAD timeout must not
+      // turn a delayed negative result into a network failure on a slow runner.
+      const status = new Promise<number>((resolve) => {
+        window.fetch = async (...args) => {
+          const response = await send(...args);
+          const path = new URL(response.url).pathname;
+          if (
+            head ? path === "/login" && args[1]?.method === "HEAD" : path.startsWith("/_serverFn/")
+          ) {
+            window.fetch = send;
+            resolve(response.status);
+            await gate;
+          }
+          return response;
+        };
+      });
+      return { status, release };
+    }, delayed === "401 from HEAD");
+    await context.clearCookies();
+    const shelf = page.waitForResponse((r) => !!r.request().headers()["x-celbound-shelf"]);
+    await page.getByRole("link", { name: "Library", exact: true }).click();
+    expect((await shelf).status()).toBe(401);
+    expect(await held.evaluate(({ status }) => status)).toBe(401);
+    const renewed = await context.newPage();
+    await unlock(renewed);
+    await enableCatalogFixture(renewed);
+    const saved = await detectCountry(renewed);
+    await held.evaluate(({ release }) => {
+      release();
+    });
+    await expect(page.getByLabel("Passphrase")).toBeVisible();
+    expect(await countryRows(renewed)).toEqual(saved);
+    await renewed.reload();
+    await expect(renewed.getByRole("button", { name: "Refresh location" })).toBeVisible();
+    expect(await countryRows(renewed)).toEqual(saved);
+  });
 }
 
 function seedShow(id: number, title: string) {
@@ -276,11 +329,7 @@ function seedShow(id: number, title: string) {
 }
 
 async function blockChanges(page: Page, count: number) {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page);
   await expect(page.getByRole("button", { name: /Shortcuts/ })).toBeEnabled();
   const blocked: Route[] = [];
   await page.route("**/_serverFn/**", async (route) => {
@@ -296,6 +345,7 @@ async function blockChanges(page: Page, count: number) {
 }
 
 test.describe("Changes in flight", () => {
+  // Nested teardown runs before file-level cleanup. Finish reads before deleting fixtures.
   test.afterEach(async ({ page }) => {
     await page.unrouteAll({ behavior: "wait" });
     const db = testDatabase();
@@ -306,6 +356,129 @@ test.describe("Changes in flight", () => {
       db.close();
     }
   });
+
+  for (const chapter of ["Up Next", "Show"]) {
+    test(`a late ${chapter} refresh leaves Undo usable without replaying Watch`, async ({
+      page,
+    }) => {
+      seedShow(1001, "Sea Glass");
+      await unlockHome(page);
+      await expect(page.locator(".key-guide:enabled")).toBeAttached();
+      if (chapter === "Show") await page.locator('a[href="/show/1001"]').first().click();
+      const mark =
+        chapter === "Show"
+          ? page.getByRole("button", { name: "Mark S01E02 watched", exact: true })
+          : page.getByRole("button", { name: /Mark Sea Glass season 1 episode 2 watched/ });
+      await expect(mark).toBeEnabled();
+      const undo = page.getByRole("button", { name: "Undo", exact: true });
+      const reads: Route[] = [];
+      let writes = 0;
+      await page.route("**/_serverFn/**", async (route) => {
+        if (route.request().method() === "POST") writes++;
+        else if (route.request().method() === "GET" && writes > reads.length && writes <= 2) {
+          reads.push(route);
+          return;
+        }
+        await route.continue();
+      });
+      try {
+        await mark.click();
+        await expect.poll(() => reads.length).toBe(1);
+        await expect(undo).toBeEnabled();
+        const point = (await mark.isVisible()) ? await mark.boundingBox() : null;
+        if (point) await page.mouse.click(point.x + point.width / 2, point.y + point.height / 2);
+        await undo.click({ timeout: 1500 });
+        await expect.poll(() => reads.length).toBe(2);
+        await expect(page.getByText("Watch history restored")).toBeVisible();
+        expect(writes).toBe(2);
+        await expect(mark).toBeDisabled({ timeout: 500 });
+      } finally {
+        await Promise.all(reads.map((read) => read.continue()));
+      }
+      await expect(mark).toBeEnabled();
+      await mark.click();
+      await expect(undo).toBeEnabled();
+      expect(writes).toBe(3);
+      await page.reload();
+      await expect(
+        page.getByRole("button", {
+          name:
+            chapter === "Show"
+              ? "Mark S01E02 unwatched"
+              : /Mark Sea Glass season 1 episode 3 watched/,
+        }),
+      ).toBeEnabled();
+    });
+  }
+
+  for (const [from, to] of [
+    ["Show", "Up Next"],
+    ["Up Next", "Show"],
+    ["Show", "Library"],
+    ["Up Next", "Library"],
+    ["Mark through S01E02", "Up Next"],
+    ["Mark all watched · Season 1", "Library"],
+  ] as const) {
+    test(`a late save from ${from} keeps Undo usable in ${to}`, async ({ page }) => {
+      seedShow(1001, "Sea Glass");
+      const held = await blockChanges(page, 1);
+      const home = page.getByRole("button", { name: /Mark Sea Glass season 1 episode 2 watched/ });
+      const guide = page.getByRole("button", { name: "Mark S01E02 watched", exact: true });
+      const show = page.locator('a[href="/show/1001"]').first();
+      if (from === "Up Next") await home.click();
+      else {
+        await show.click();
+        if (from === "Mark through S01E02") await markThroughSecondEpisode(page, "click");
+        else if (from === "Show") await page.locator(".show-next").click();
+        else await page.getByRole("button", { name: from, exact: true }).click();
+      }
+      const write = await held(0);
+      const spine = page.getByRole("button", { name: "Watch S01E02 · Sea Glass", exact: true });
+      if (to === "Library") {
+        await page.getByRole("link", { name: "Library", exact: true }).click();
+        await page.getByRole("button", { name: "Spines", exact: true }).click();
+        await expect(spine).toBeDisabled();
+      } else if (to === "Up Next") {
+        await page.getByRole("link", { name: "Up Next", exact: true }).click();
+        await expect(page.locator(".weekly-cover")).toBeVisible();
+      } else {
+        await show.click();
+        await expect(page.getByRole("button", { name: "Mark S01E02 unwatched" })).toBeDisabled();
+      }
+
+      // Retain the actual pre-Undo response, even if it arrives after the correction.
+      let release!: () => void;
+      const wait = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let captured = false;
+      const stale = to === "Library" ? spine : to === "Show" ? guide : home;
+      await page.route(
+        "**/_serverFn/**",
+        async (route) => {
+          expect(route.request().method()).toBe("GET");
+          const response = await route.fetch();
+          expect(response.ok()).toBe(true);
+          captured = true;
+          await wait;
+          await route.fulfill({ response });
+        },
+        { times: 1 },
+      );
+      try {
+        await write.continue();
+        await expect.poll(() => captured).toBe(true);
+        const undo = page.getByRole("button", { name: "Undo", exact: true });
+        await expect(undo).toBeEnabled();
+        await expect(stale.and(page.locator(":enabled"))).toHaveCount(0, { timeout: 500 });
+        await undo.click();
+        await expect(page.getByText("Watch history restored")).toBeVisible();
+      } finally {
+        release();
+      }
+      await expect(stale).toBeEnabled();
+    });
+  }
 
   test("overlapping saves retain both the failed title's Retry and the other Undo", async ({
     page,
@@ -399,6 +572,95 @@ test.describe("Changes in flight", () => {
     ).toBeEnabled();
   });
 
+  for (const [first, covered] of [
+    ["older", false],
+    ["newer", false],
+    ["older", true],
+    ["newer", true],
+  ] as const) {
+    test(
+      "Back keeps the newer Add when the " +
+        first +
+        " save finishes first" +
+        (covered ? " under Settings" : ""),
+      async ({ page }) => {
+        await enableCatalogFixture(page);
+        await unlockHome(page);
+        const result = ["Rain glass", "Rain station"].map((name, i) => ({
+          name,
+          tmdbId: 1001 + i,
+          inLibrary: false,
+          posterPath: null,
+          firstAirDate: null,
+        }));
+        await page.route("**/_serverFn/**Rain**", (route) => route.fulfill({ json: { result } }));
+        await page.getByRole("link", { name: "Search", exact: true }).click();
+        await page.getByRole("searchbox").fill("Rain");
+        async function submit(name: string) {
+          await page.getByRole("button", { name: "Add " + name }).click();
+          const held = deferred<Route>();
+          await page.route("**/_serverFn/**", held.resolve, { times: 1 });
+          await page.getByRole("button", { name: "Add to library" }).click();
+          return held.promise;
+        }
+        const older = await submit("Rain glass");
+        await page.getByRole("link", { name: "Calendar", exact: true }).click();
+        await expect(page.getByRole("button", { name: "Month", exact: true })).toBeVisible();
+        await page.goBack();
+        const newer = await submit("Rain station");
+        const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+        const receipt = page.getByText("Rain station is already in your library.");
+        if (covered) {
+          await page.getByRole("button", { name: "Settings", exact: true }).click();
+          await expect(settings).toBeVisible();
+        }
+
+        // Simulate concurrent inserts so both real Add requests can succeed offline.
+        for (const hit of result) seedShow(hit.tmdbId, hit.name);
+        async function finish(save: Route) {
+          // Settings can still be loading when the sheet becomes visible.
+          let saved = false;
+          const refresh = page.waitForResponse(
+            (r) => {
+              if (r.request() === save.request()) saved = true;
+              return saved && r.url().includes("/_serverFn/") && r.request().method() === "GET";
+            },
+            { timeout: 4000 },
+          );
+          await save.continue();
+          await refresh;
+        }
+        try {
+          await finish(first === "older" ? older : newer);
+          if (covered) {
+            await expect(settings).toBeVisible();
+            await expect(page.getByText("Rain glass is already in your library.")).toHaveCount(0);
+            if (first === "newer") await expect(receipt).toBeAttached();
+          } else if (first === "older") {
+            expect(page.url()).toMatch(/\/search$/);
+            await expect(page.getByRole("button", { name: "Adding…" })).toBeDisabled();
+          } else {
+            await expect(page).toHaveURL(/\/show\/1002$/);
+          }
+        } finally {
+          await finish(first === "older" ? newer : older);
+        }
+        if (covered) {
+          await expect(receipt).toBeAttached();
+          await expect(settings).toBeVisible();
+          await page.goBack();
+          await expect(page).toHaveURL(/\/search$/);
+          await expect(receipt).toBeVisible();
+          return;
+        }
+        await expect(page).toHaveURL(/\/show\/1002$/);
+        await expect(receipt).toBeVisible();
+        await page.goBack();
+        await expect(page.getByRole("link", { name: /Rain station.*In library/ })).toBeFocused();
+      },
+    );
+  }
+
   for (const action of ["Add", "Remove"]) {
     test("late " + action + " keeps the user's Calendar history entry", async ({ page }) => {
       const add = action === "Add";
@@ -465,12 +727,9 @@ test.describe("Changes in flight", () => {
 test("unavailable show offers a reachable return to Library at both text sizes", async ({
   page,
 }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
+  const pass = testPassphrase();
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page, pass);
   await expect(page.locator(".key-guide:enabled")).toBeAttached();
   await page.goto("/show/99999999");
   const back = page.getByRole("link", { name: "Return to Library" });

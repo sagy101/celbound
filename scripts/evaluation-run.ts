@@ -1,7 +1,8 @@
-import { closeSync, constants, fstatSync, openSync, readFileSync, readdirSync } from "node:fs";
+import { readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
+import { readPrivateUtf8 } from "../src/lib/private-file";
 import type { Arm } from "../src/features/discover/evaluation/budget";
 import { pilotDirectory } from "../src/features/discover/evaluation/pilot-store";
 import { digest } from "../src/features/discover/evaluation/snapshot";
@@ -11,18 +12,8 @@ const header = z.object({
   variants: z.array(z.object({ fingerprint: z.hash("sha256") })),
 });
 
-// Check the descriptor we read. A receipt linked from another directory
-// cannot establish that these files came from one private capture.
 function readEvidence(path: string) {
-  const file = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const info = fstatSync(file);
-    if (!info.isFile() || info.nlink !== 1 || info.uid !== process.getuid?.() || info.mode & 0o077)
-      throw Error("Expected private capture evidence");
-    return readFileSync(file, "utf8");
-  } finally {
-    closeSync(file);
-  }
+  return readPrivateUtf8(path, () => Error("Expected private capture evidence"));
 }
 
 function captureFiles(directory: string) {

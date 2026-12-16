@@ -1,11 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  clearDeviceCountry,
-  deviceCountryExpiry,
-  locateCountry,
-  readDeviceCountry,
-  rememberDeviceCountry,
-} from "./location";
+import { locateCountry } from "./location";
 
 const data = new Map<string, string>();
 const request = vi.fn();
@@ -104,71 +98,4 @@ it("supports a manual choice even when browser location is unavailable or blocke
     throw new Error("sensitive coordinates");
   });
   await expect(locateCountry()).rejects.toThrow(/unavailable/i);
-});
-
-it("stores only country and time, refreshes after travel and expires exactly one day later without prompting", () => {
-  expect(readDeviceCountry()).toBeNull();
-  expect(deviceCountryExpiry()).toBe(0);
-  rememberDeviceCountry("JP");
-  expect(readDeviceCountry()).toBe("JP");
-  vi.setSystemTime(Date.now() + 3_600_000);
-  rememberDeviceCountry("HK");
-  const expires = Date.now() + 86_400_000;
-  expect([...data.values()]).toEqual([`HK:${String(Date.now())}`]);
-  expect(deviceCountryExpiry()).toBe(expires);
-  vi.setSystemTime(expires - 1);
-  expect(readDeviceCountry()).toBe("HK");
-  vi.setSystemTime(expires);
-  expect(readDeviceCountry()).toBeNull();
-  expect(deviceCountryExpiry()).toBe(0);
-  expect(data.size).toBe(0);
-  expect(request).not.toHaveBeenCalled();
-});
-
-it("rejects future and malformed data and forgets only the saved country on sign-out", () => {
-  rememberDeviceCountry("JP");
-  vi.setSystemTime(Date.now() - 60_000);
-  expect(readDeviceCountry()).toBeNull();
-  rememberDeviceCountry("JP");
-  for (const key of data.keys()) data.set(key, "corrupt");
-  expect(readDeviceCountry()).toBeNull();
-  expect(() => {
-    rememberDeviceCountry("JPN");
-  }).toThrow();
-  data.set("other", "untouched");
-  rememberDeviceCountry("HK");
-  clearDeviceCountry();
-  expect(readDeviceCountry()).toBeNull();
-  expect(data.get("other")).toBe("untouched");
-});
-
-it("keeps manual selection usable when storage is blocked or during server rendering", () => {
-  vi.stubGlobal("window", {
-    get localStorage(): Storage {
-      throw new DOMException("blocked", "SecurityError");
-    },
-  });
-  expect(readDeviceCountry()).toBeNull();
-  expect(() => {
-    rememberDeviceCountry("JP");
-  }).toThrow(/choose.*country/i);
-  expect(() => {
-    clearDeviceCountry();
-  }).not.toThrow();
-  vi.stubGlobal("window", undefined);
-  expect(readDeviceCountry()).toBeNull();
-  expect(deviceCountryExpiry()).toBe(0);
-});
-
-it("suggests a manual selection when the device is out of storage", () => {
-  vi.stubGlobal("window", {
-    localStorage: {
-      setItem() {
-        throw new DOMException("full", "QuotaExceededError");
-      },
-    },
-  });
-  expect(() => {
-    rememberDeviceCountry("HK");
-  }).toThrow(/choose.*country/i);
 });

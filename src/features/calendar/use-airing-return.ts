@@ -1,7 +1,7 @@
 import { isNavigationClick } from "../../ui/navigation-click";
 import { useLayoutEffect, useRef, type MouseEvent, type RefObject } from "react";
 import { useEntryText } from "../../ui/entry-memory";
-import { exposed } from "../../ui/focus-visible";
+import { restoreReadingPosition } from "../../ui/focus-visible";
 
 // A distant month may still be loading when the router restores the document offset.
 export function useAiringReturn(
@@ -42,13 +42,8 @@ export function useAiringReturn(
             rows[Math.min(Number(position), rows.length - 1)] ??
             host.querySelector<HTMLElement>(".calendar-title");
           if (!target) return;
-          target.focus({ preventScroll: true });
-          window.scrollBy({
-            top: target.getBoundingClientRect().top - Number(top),
-            behavior: "instant",
-          });
-          if (source === "keyboard" && !exposed(target))
-            target.scrollIntoView({ block: "center", behavior: "instant" });
+          // Pointer returns keep the original offset even when the row is partly covered.
+          restoreReadingPosition(target, Number(top), source === "keyboard");
         })
       : 0;
     return () => {

@@ -1,14 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { collection } from "./library-fixture";
+import { testPassphrase, unlockHome } from "./app-fixture";
 
 test.beforeEach(async ({ page }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test database");
+  const pass = testPassphrase();
   // A Sunday at year end changes all three labels at once.
   await page.clock.install({ time: new Date("2028-12-30T23:58:00Z") });
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page, pass);
   await page.locator(".key-guide:enabled").waitFor({ state: "attached" });
 });
 
@@ -173,6 +171,10 @@ test("midnight does not retry a failed Discover entry or start ranking", async (
     document.dispatchEvent(new Event("visibilitychange"));
   });
   await page.clock.fastForward(121000);
+  await expect(page.locator(".issue-line")).toHaveText("Issue 52 · Sun 31 Dec");
+  await page.clock.fastForward("24:00:00");
+  await expect(page.locator(".issue-line")).toHaveText("Issue 01 · Mon 1 Jan");
+  await expect(retry).toBeFocused();
   await page.getByRole("link", { name: "Search", exact: true }).focus();
   await page.keyboard.press("?");
   await expect(page.getByRole("dialog")).toBeVisible();

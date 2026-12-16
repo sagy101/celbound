@@ -37,7 +37,7 @@ Read the file with a private editor. Never source it in a shell. In the service�
 | `PORT` | `3000` |
 | `APP_VERSION` | The publisher’s version or the installation label below. Update it with every upload. |
 
-If the publisher supplied no version, use the full SHA-256 digest of the original archive as the installation label. Run `sha256sum source.tar` on your computer in the download directory, substituting the archive’s filename. Copy the 64 hexadecimal characters only. Compare with the publisher’s digest when available and stop on a mismatch. A local digest does not authenticate the publisher. Keep the label and matching archive for recovery.
+If the publisher supplied no version, use your [source ID](../README.md#unpack-the-source) as the installation label. For a Git clone, upload a clean export and record its full commit hash. For a downloaded archive, use its full SHA-256 digest. Run `sha256sum source.tar` on your computer in the download directory, substituting the archive’s filename. Copy the 64 hexadecimal characters only. Compare with the publisher’s digest when available and stop on a mismatch. A local digest does not authenticate the publisher. Keep the label and matching source for recovery.
 
 ## Deploy and verify
 
@@ -57,7 +57,18 @@ Open `/login` in a fresh browser profile. Enter your saved passphrase and choose
 
 The app starts without provider keys. Search and Add need outbound HTTPS access to TMDB at `api.themoviedb.org` and the public anime ID map at `raw.githubusercontent.com`. If the map is unavailable, the app may be unable to verify a series even with a valid token. You can leave AniList off.
 
-Set `TMDB_API_TOKEN` to your own [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) and deploy the change. In **Search**, choose **Add** beside a show with at least two aired regular episodes. Select **Nothing watched**, then **Add to library**. Open the show under **Library → Plan to watch**. After watching the first episode, choose **Mark watched**. Refresh, then [restart the deployment](https://docs.railway.com/deployments/deployment-actions). Confirm the mark survived.
+Set `TMDB_API_TOKEN` to your own [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) and deploy the change.
+
+In **Search**, choose **Add** beside a show whose first two regular episodes have already aired. Select **Nothing watched**, then **Add to library**. Open the show under **Library → Plan to watch**. After watching episode one, select the checkmark on the show page only if **Next episode** shows **S01E01**.
+
+If the watch button is missing or shows another episode, open the show’s **Episode guide**. Under **Season 1**, use the checkmark for episode **01** (**Mark S01E01 watched**).
+
+- If episode 1 isn’t listed, leave the other episodes unchanged and try another title.
+- If episode 1 says **Air date TBA**, verify the checkmark there. With only that mark, the show stays in **Plan to watch** and out of the **Up Next** queue.
+
+Refresh, then [restart the deployment](https://docs.railway.com/deployments/deployment-actions). Reopen **Episode guide** and confirm that episode 1 of **Season 1** is still checked.
+
+If **Search** says **No shows found**, try another spelling or title. Use **Retry search** if the catalog is unavailable.
 
 ### Optional integrations
 
@@ -79,16 +90,18 @@ If an upgrade fails, stop edits. [Deployment rollback](https://docs.railway.com/
 
 ### Restore a Railway snapshot
 
-1. Practice on a disposable installation. Back up one mark, change it and stop edits. Before restoring a real library, take a current backup. Changes since the chosen snapshot will be absent.
+1. Practice on a disposable installation. Back up one mark, change it and stop edits. If you haven’t added a show yet, confirm that Library says **Your library is empty** before taking the snapshot. Use **Clear filters** if you see **No matching shows**. Before restoring a real library, take a current backup. Changes since the chosen snapshot will be absent.
 2. **Isolate the replacement before it starts.** Keep private recovery copies of your settings. In the staged service configuration, remove all four R2 variables together and leave optional integrations off. In particular, remove `TMDB_API_TOKEN` because the metadata job checks for updates at startup. A restored database connected to the old replica could send older data to that bucket.
 3. Select the earlier snapshot, choose **Restore** and review **Details** for the intended replacement volume at `/data`, matching release and sign-in settings. Verify that the replacement deployment excludes all four R2 variables and optional providers. If you cannot confirm these settings, stop. Once verified, choose **Deploy**.
-4. Check health, sign in and confirm that the earlier mark returned and survives a restart. If anything differs, stop edits and keep both volumes. Keep the detached volume until verified. Only then reconnect the integrations you need. For replication, use a fresh empty bucket and keep the old replica isolated.
+4. Check health, sign in and confirm the mark you backed up. Expect an empty library only if it was empty at backup. Restart and check again. Repeat an empty rehearsal with a known mark once you have one. If anything differs, stop edits and keep both volumes. Keep the detached volume until verified. Only then reconnect the integrations you need. For replication, keep the old replica isolated. Create a fresh empty bucket and a new key scoped to that bucket. Follow the [off-site setup](#optional-off-site-copy) with all four matching values.
 
 ### Optional off-site copy
 
 The image also supports Litestream replication to a dedicated private R2 bucket. Review [R2 costs](https://developers.cloudflare.com/r2/pricing/) and use a [bucket-scoped Object Read & Write key](https://developers.cloudflare.com/r2/api/tokens/). Start with an empty bucket. Set `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` together. Use the [R2 S3 endpoint](https://developers.cloudflare.com/r2/get-started/s3/) with no bucket suffix. A partial set prevents startup.
 
-The default command attempts recovery from that bucket when the local database is missing. Keep recovery credentials separately. Maintain a tested Railway snapshot. See **R2 recovery limits** in the [recovery guide](recovery.md) before relying on the replica. Never run two writers against the same bucket. The replica path is fixed at `tracktv` within each bucket.
+After deploying those settings together, check the logs for Litestream errors. After a known change, confirm fresh objects under `tracktv/` in the intended bucket. A healthy app alone cannot confirm uploads. Keep a tested snapshot and treat replication as unverified until you see new objects. Only a restore can verify the backup contents.
+
+The default command attempts recovery from that bucket when the local database is missing. Keep recovery credentials separately. Maintain a tested Railway snapshot. Read [R2 recovery limits](recovery.md#r2-recovery-limits) before relying on the replica. Never run two writers against the same bucket. The replica path is fixed at `tracktv` within each bucket.
 
 [Local recovery](recovery.md) uses a standalone SQLite checkpoint created by the Compose helper. For a Railway snapshot, use the steps above. The local helper cannot import a hosted snapshot or read an R2 bucket.
 

@@ -72,3 +72,57 @@ it("uses disposable auth and cleans up the child database even after a failing c
   expect(child.status).toBe(17);
   expect(existsSync(child.stdout.trim())).toBe(false);
 });
+
+// Keep Playwright's actual startup checks but replace the app entry point with an inert signal.
+const appServer = `
+  const { spawnSync } = require("node:child_process");
+  const { command } = require("./playwright.config.ts").default.webServer;
+  const entry = ".output/server/index.mjs";
+  if (!command.endsWith(entry)) throw Error("Expected the built app");
+  const signal = command.slice(0, -entry.length) + '-e "console.log(true)"';
+  process.exitCode = spawnSync(signal, { shell: true, stdio: "inherit" }).status ?? 1;
+`;
+
+it("requires the disposable test runner before starting the Playwright app", () => {
+  const direct = spawnSync(process.execPath, ["-e", appServer], {
+    encoding: "utf8",
+    timeout: 10000,
+    env: {
+      ...runner,
+      DATA_DIR: "/fixture/tracktv-auth-test-manual",
+      E2E_OWNER_PASSPHRASE: "manual",
+    },
+  });
+  expect(direct.status).toBe(1);
+  expect(direct.stderr).toContain("pnpm test:e2e");
+  expect(direct.stdout).toBe("");
+
+  const wrapped = run(appServer);
+  expect(wrapped.status, wrapped.stderr).toBe(0);
+  expect(wrapped.stdout.trim()).toBe("true");
+});
+
+it.each([
+  "DATA_DIR",
+  "DISCOVER_MEASUREMENT",
+  "DISCOVER_ARCHIVE_MEASUREMENT",
+  "DISCOVER_PILOT_DIR",
+  "DISCOVER_PILOT_FAMILIES",
+])("refuses an injected %s before starting the Playwright app", (key) => {
+  const child = run(`process.env.${key} = "1";\n` + appServer);
+  expect(child.status).toBe(1);
+  expect(child.stderr).toContain("pnpm test:e2e");
+  expect(child.stdout).toBe("");
+});
+
+it("refuses existing data even in an otherwise valid Playwright fixture", () => {
+  const child = run(
+    `
+    const { join } = require("node:path");
+    require("node:fs").writeFileSync(join(process.env.DATA_DIR, "tracktv.sqlite"), "sentinel");
+  ` + appServer,
+  );
+  expect(child.status).toBe(1);
+  expect(child.stderr).toContain("pnpm test:e2e");
+  expect(child.stdout).toBe("");
+});

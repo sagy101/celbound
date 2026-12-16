@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local CI: verifies one commit in a clean, throwaway worktree, the same way ci.yml does
+# Local CI: verifies one commit in a clean, throwaway worktree, using pinned local tools
 # (frozen install, full gate, coverage, build, and /health smoke with and without Docker).
 # With --post, it records the result on GitHub as a "local-ci" commit status,
 # so PRs show a real check without Actions.
@@ -15,11 +15,24 @@ short="${sha:0:7}"
 repo_root="$(git rev-parse --show-toplevel)"
 mise_bin="${MISE_BIN:-$HOME/.local/bin/mise}"
 work="$(mktemp -d "${TMPDIR:-/tmp}/tracktv-local-ci-${short}-XXXX")"
-log="$work.log"
 server_pid=""
 
+stop_server() {
+  [[ -n "$server_pid" ]] || return 0
+  if kill "$server_pid" 2>/dev/null; then
+    for _ in {1..20}; do
+      kill -0 "$server_pid" 2>/dev/null || break
+      sleep 0.1
+    done
+    kill -KILL "$server_pid" 2>/dev/null || true
+  fi
+  wait "$server_pid" 2>/dev/null || true
+  server_pid=""
+  cat "$host_log" >>"$log"
+}
+
 cleanup() {
-  if [[ -n "$server_pid" ]] && kill -0 "$server_pid" 2>/dev/null; then kill "$server_pid"; fi
+  stop_server
   git -C "$repo_root" worktree remove --force "$work" 2>/dev/null || true
   rm -rf "$work"
 }
@@ -36,6 +49,8 @@ if [[ "$post" == true ]] && ! gh api --silent "repos/{owner}/{repo}/commits/$sha
   exit 2
 fi
 
+# Reserve the retained log privately without changing the worktree's umask.
+log="$(mktemp "$work-XXXXXX.log")"
 echo "local-ci: verifying $short in $work (log: $log)"
 post_status pending "running local checks"
 
@@ -65,27 +80,45 @@ run "pnpm test:startup" x pnpm test:startup
 run "Login browser tests" x pnpm test:e2e
 run "Ephemeral smoke credentials" x node scripts/test-auth-config.ts --write-env "$work/.env.auth-smoke"
 
-port=$(( 40000 + (16#${sha:0:4} % 20000) ))
-echo "==> /health smoke on :$port" | tee -a "$log"
+# Let the OS reserve a loopback port. Only this child's listening line can identify it.
+host_log="$(mktemp "$work/host-XXXXXX")"
+echo "==> /health smoke" | tee -a "$log"
 node_bin="$(cd "$work" && "$mise_bin" which node)"
 # Node gives inherited variables precedence over --env-file.
 (
   cd "$work"
-  exec env -i DATA_DIR="$work/data" NITRO_HOST=127.0.0.1 PORT="$port" APP_VERSION="$sha" \
-    "$node_bin" --env-file="$work/.env.auth-smoke" .output/server/index.mjs >>"$log" 2>&1
+  exec env -i DATA_DIR="$work/data" NITRO_HOST=127.0.0.1 PORT=0 APP_VERSION="$sha" \
+    "$node_bin" --env-file="$work/.env.auth-smoke" .output/server/index.mjs >>"$host_log" 2>&1
 ) &
 server_pid=$!
-body=""
-for _ in $(seq 1 40); do
-  body="$(curl --disable --noproxy '*' -fsS "http://127.0.0.1:$port/health" 2>/dev/null)" && break
+# Startup and retries share the original 20-second window. Each transfer is bounded.
+deadline=$((SECONDS + 20))
+port=""
+for _ in {1..40}; do
+  if (( SECONDS >= deadline )) || ! kill -0 "$server_pid" 2>/dev/null; then break; fi
+  port=$(sed -nE 's|^➜ Listening on: http://127\.0\.0\.1:([1-9][0-9]{0,4})/$|\1|p' "$host_log")
+  [[ -z "$port" ]] || break
   sleep 0.5
 done
-expected="{\"status\":\"ok\",\"version\":\"$sha\"}"
+
+body=""
+if [[ "$port" =~ ^[1-9][0-9]{0,4}$ ]] && (( port <= 65535 )); then
+  for _ in {1..40}; do
+    if (( SECONDS >= deadline )) || ! kill -0 "$server_pid" 2>/dev/null; then break; fi
+    body="$(curl --disable --noproxy '*' -fsS --max-time 3 --write-out ' %{http_code}' \
+      "http://127.0.0.1:$port/health" 2>/dev/null)" && break
+    body="" # curl can print the expected JSON before timing out.
+    sleep 0.5
+  done
+fi
+expected="{\"status\":\"ok\",\"version\":\"$sha\"} 200"
+if ! kill -0 "$server_pid" 2>/dev/null; then body="server exited"; fi
 if [[ "$body" != "$expected" ]]; then
   echo "local-ci: FAILED /health smoke: got '$body', expected '$expected'" >&2
   post_status failure "failed at: /health smoke"
   exit 1
 fi
+stop_server
 
 image="tracktv:local-ci-$sha"
 
@@ -118,16 +151,17 @@ docker_smoke() (
     echo "Docker did not publish the expected loopback address: $address" >&2
     return 1
   fi
-  body="$(timeout --kill-after=5s 35s curl --noproxy '*' -fsS --max-time 3 \
+  body="$(timeout --kill-after=5s 35s curl --disable --noproxy '*' -fsS --max-time 3 \
     --retry 30 --retry-delay 1 --retry-all-errors "http://$address/health")" || return
   printf '%s\n' "$body"
   "$work/scripts/smoke-database.sh" "$container" || return
   jq -se --arg version "$sha" 'length == 1 and .[0].status == "ok" and .[0].version == $version' <<< "$body"
 )
 
-run "Private output exclusions" scripts/check-private-outputs.sh
+run "Private output exclusions" x scripts/check-private-outputs.sh
 run "Docker build" docker_build
 run "Docker /health smoke" docker_smoke
+run "Compose persistence and installer checks" timeout --kill-after=20s 180 "$mise_bin" exec -- bash scripts/compose-smoke.sh "$image"
 run "Offline private comparison CLI" "$work/scripts/smoke-operator.sh" "$image"
 run "Offline backup restore" timeout --kill-after=5s 120 "$mise_bin" exec -- "$work/scripts/backup-drill.sh" "$image"
 

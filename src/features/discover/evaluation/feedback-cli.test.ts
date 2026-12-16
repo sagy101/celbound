@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -21,8 +21,8 @@ it("replays feedback with adjacent or explicit outcomes and no personal data", (
     const outcomes = file + ".outcomes.json";
     const input = freeze([{ ...sample(), caseId: 7894321 }]);
     const data = sampleOutcomes(input);
-    writeFileSync(file, JSON.stringify(input));
-    writeFileSync(outcomes, JSON.stringify(data));
+    writeFileSync(file, JSON.stringify(input), { mode: 0o600 });
+    writeFileSync(outcomes, JSON.stringify(data), { mode: 0o600 });
     const result = run("--feedback", file);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toEqual(run("--feedback", file, outcomes).stdout);
@@ -86,6 +86,7 @@ it("scores only synthetic trial receipts and never echoes private paths", () => 
       outcomes: [],
     };
     writeFileSync(file, JSON.stringify(data));
+    chmodSync(file, 0o644);
     const result = score();
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({

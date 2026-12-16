@@ -19,11 +19,11 @@ export function LastEpisode({
   week = true,
   saveHold,
   milestone = "caught-up",
-  restoreDelay,
+  restoreHold,
 }: {
   saveHold?: Promise<void>;
   milestone?: "caught-up" | "completed";
-  restoreDelay?: number;
+  restoreHold?: Promise<void>;
   titles?: string[];
   week?: boolean;
 }) {
@@ -47,7 +47,7 @@ export function LastEpisode({
         return { undoToken: "saved", milestone };
       }}
       restore={async () => {
-        if (restoreDelay) await new Promise((resolve) => setTimeout(resolve, restoreDelay));
+        if (restoreHold) await restoreHold;
         setSeen(false);
         return { restored: 1, skipped: 0 };
       }}

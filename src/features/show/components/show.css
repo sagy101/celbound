@@ -2,6 +2,7 @@
   margin: var(--space-4) var(--gutter) 0;
 }
 .show-hero {
+  container-type: inline-size;
   background: var(--stock);
   color: var(--ink);
   border-radius: var(--radius);
@@ -41,6 +42,14 @@
   padding-bottom: 2px;
   font: 700 var(--caption)/1.55 var(--mono);
 }
+.show-kicker[data-quiet] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .show-title h2 {
   font: 900 clamp(1.85rem, 4.4vw, 4.6rem)/0.99 var(--ui);
   letter-spacing: -0.04em;
@@ -73,12 +82,19 @@
   max-width: 35rem;
   min-width: 0;
 }
+.show-info:has(.show-overview + .watch-directory ~ .show-trailer-open) {
+  --about-width: max(6.5rem, 34%);
+  grid-template-columns: var(--about-width) minmax(0, 1fr) auto;
+}
+.show-info:has(> .watch-directory:first-child ~ .show-trailer-open) {
+  --about-width: 59%;
+}
 .show-info > .show-overview,
-.show-info > .watch-directory {
+.show-info > button {
   grid-column: 1 / -1;
   overflow-wrap: anywhere;
 }
-.show-info > .watch-directory {
+.show-info > button {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr) 14px;
   column-gap: var(--space-1);
@@ -90,8 +106,10 @@
   border-radius: 0;
   box-shadow: 2px 2px var(--ink);
   text-align: left;
+  align-items: center;
+  font: 900 0.94rem/1.2 var(--ui);
 }
-.show-info .watch-directory svg {
+.show-info > button svg {
   background: var(--ink);
   color: var(--stock);
   width: 100%;
@@ -102,7 +120,10 @@
 .show-info .watch-directory::after {
   margin: 0;
 }
-.show-info .watch-directory:is(:hover, :focus-visible) {
+.show-info > button:focus-visible {
+  outline-color: currentColor;
+}
+.show-info > button:is(:hover, :focus-visible) {
   background: var(--stock);
 }
 .show-overview {
@@ -110,56 +131,101 @@
 }
 /* Keep the controls stationary while the synopsis unfolds beneath them.
    At larger type, Tab may arrive on the second row mid-turn. */
-.show-info > .show-overview:has(+ .watch-directory) {
+.show-info > .show-overview:has(+ button) {
   border: 0;
   background: none;
   box-shadow: none;
 }
-.show-overview:has(+ .watch-directory) > summary {
+.show-overview:has(+ button) > summary {
   border: 1px solid;
   box-shadow: 2px 2px var(--ink);
 }
-.show-overview:has(+ .watch-directory) .insert-copy {
+.show-overview:has(+ button) .insert-copy {
   background: var(--paper);
   border: 1px solid;
 }
 @supports selector(details::details-content) {
   @container show-info (width < 18rem) {
-    .show-info > .show-overview:has(+ .watch-directory) {
+    .show-info > .show-overview:has(+ button) {
       display: grid;
       grid-row: 1 / 4;
       grid-template-rows: subgrid;
     }
-    .show-overview:has(+ .watch-directory)::details-content {
+    .show-overview:has(+ button)::details-content {
       grid-row: 3;
     }
-    .show-overview + .watch-directory {
+    .show-overview + button {
       grid-row: 2;
+    }
+    .show-info > .show-overview:has(+ .watch-directory ~ .show-trailer-open) {
+      grid-row-end: 5;
+    }
+    .show-overview:has(+ .watch-directory ~ .show-trailer-open)::details-content {
+      grid-row: 4;
+    }
+    .show-overview ~ .watch-directory ~ .show-trailer-open {
+      grid-row: 3;
     }
   }
 }
 @container show-info (min-width: 18rem) {
-  .show-overview:has(+ .watch-directory) {
+  .show-overview:has(+ button) {
     grid-row: 1;
   }
-  .show-info .show-overview:has(+ .watch-directory) > summary {
+  .show-info .show-overview:has(+ button) > summary {
     width: var(--about-width);
     grid-template-columns: 36px minmax(0, 1fr) 25px;
     column-gap: var(--space-1);
     min-height: 46px;
     font-size: 0.875rem;
   }
-  .show-info .show-overview:has(+ .watch-directory) > summary svg {
+  .show-info .show-overview:has(+ button) > summary svg {
     width: 36px;
     padding: 6px 10px 6px 5px;
   }
-  .show-info .show-overview + .watch-directory {
+  .show-info .show-overview + button,
+  .show-info .watch-directory ~ .show-trailer-open {
     grid-area: 1 / 2;
     align-self: start;
     font-size: 0.875rem;
   }
-  .show-overview:has(+ .watch-directory) .insert-copy {
+  .show-info > .watch-directory:first-child:has(~ .show-trailer-open) {
+    grid-area: 1 / 1;
+  }
+  .show-info > .show-overview ~ .watch-directory ~ .show-trailer-open {
+    grid-column: 3;
+  }
+  .show-overview:has(+ button) .insert-copy {
     margin-top: var(--space-2);
+  }
+}
+@container show-info (18rem <= width < 25rem) {
+  .show-info .show-overview ~ .watch-directory ~ .show-trailer-open {
+    width: 46px;
+    grid-template-columns: 1fr;
+  }
+  .show-overview ~ .watch-directory ~ .show-trailer-open span,
+  .show-overview + .watch-directory:has(~ .show-trailer-open)::after {
+    display: none;
+  }
+  .show-info .show-overview ~ .watch-directory ~ .show-trailer-open svg {
+    padding: 9px 13px 9px 6px;
+  }
+  .show-info .show-overview:has(+ .watch-directory ~ .show-trailer-open) > summary {
+    grid-template-columns: 28px 1fr 24px;
+    column-gap: 2px;
+  }
+  .show-info .show-overview:has(+ .watch-directory ~ .show-trailer-open) > summary svg {
+    width: 28px;
+    padding-inline: 3px 7px;
+  }
+  .show-overview + .watch-directory:has(~ .show-trailer-open) svg {
+    padding-inline: 3px 6px;
+  }
+  .show-info > .show-overview + .watch-directory:has(~ .show-trailer-open) {
+    grid-template-columns: 29px 1fr;
+    padding-right: 4px;
+    column-gap: 2px;
   }
 }
 .show-readout {
@@ -186,7 +252,8 @@
   background: var(--ink);
 }
 .show-next {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   text-align: left;
   gap: var(--space-3);
@@ -215,12 +282,46 @@
   flex: none;
   border-radius: 50%;
 }
+/* Reserve the same space for the check and its replacement while saving. */
+.show-next-tick,
+.show-next-saving {
+  grid-area: 1 / 2;
+  justify-self: center;
+}
+.show-next-saving {
+  font: 700 0.875rem/1.2 var(--ui);
+}
+.show-next:not([data-saving]) .show-next-saving,
+.show-next[data-saving] .show-next-tick {
+  visibility: hidden;
+}
+@container (width < 16rem) {
+  .show-next {
+    --cue-width: max(46px, 4rem);
+    grid-template-columns: minmax(0, 1fr) var(--cue-width);
+    align-items: start;
+  }
+  .show-next-window {
+    grid-area: 1 / 1 / 2 / -1;
+  }
+  .show-next small {
+    padding-right: calc(var(--cue-width) + var(--space-2));
+    min-height: 46px;
+  }
+  .show-next-saving {
+    display: grid;
+    place-items: center;
+    min-height: 46px;
+  }
+}
 .show-next-tick {
-  background: var(--stock);
-  color: var(--ink);
+  background: var(--vermilion);
+  color: var(--white);
   box-shadow: 2px 2px 0 var(--ink);
 }
 .show-next-tick svg {
+  width: 28px;
+  height: 28px;
   stroke-width: 3;
 }
 .show-next strong,
@@ -248,6 +349,11 @@
 @container issue-shell (width < 16rem) {
   .show-page {
     --show-dock-height: 104px;
+  }
+  /* Keep the single marked receipt within the space used by Undo in progress.
+     At the page end, shrinking that space moves the controls under the reader. */
+  .show-page ~ .undo-toast > :only-child:has(.watch-undo) [role="status"]:has(> svg) {
+    font: 700 var(--caption) / 1.15 var(--ui);
   }
 }
 /* A wrapped Undo receipt sits above the chapter tabs. Keep focused commands clear. */
@@ -425,15 +531,6 @@
   }
 }
 
-.show-next-label {
-  margin-left: auto;
-  padding: var(--space-2) var(--space-3);
-  border-radius: var(--radius-sm);
-  background: var(--ink);
-  color: var(--paper);
-  font: 700 0.875rem/1.2 var(--ui);
-  text-align: center;
-}
 @media (prefers-reduced-motion: no-preference) {
   .show-season-rail button::after,
   .show-setting-buttons button::after {

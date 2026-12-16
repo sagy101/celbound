@@ -2,6 +2,7 @@ import { and, asc, inArray, lte, notInArray, or } from "drizzle-orm";
 import { getDatabase } from "../db/client";
 import { shows } from "../db/schema";
 import { refreshShow } from "../features/show/server";
+import { tmdbConfigured } from "../integrations/tmdb/client";
 import { withMetadataLock } from "./metadata-lock";
 const day = 24 * 60 * 60 * 1000;
 const finished = ["Ended", "Canceled"];
@@ -30,7 +31,7 @@ export async function runMetadataRefresh({
   now = Date.now,
   refresh = refreshCatalogShow,
 }: RefreshOptions = {}) {
-  if (!process.env.TMDB_API_TOKEN?.trim()) return { status: "unconfigured" };
+  if (!tmdbConfigured()) return { status: "unconfigured" };
   return withMetadataLock(now, async (checkOwnership) => {
     const failures: Error[] = [];
     const failedIds: number[] = [];

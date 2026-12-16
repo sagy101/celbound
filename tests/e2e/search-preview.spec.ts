@@ -1,19 +1,15 @@
-import { enableCatalogFixture } from "./library-fixture";
+import { drainPageRoutes, enableCatalogFixture } from "./library-fixture";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { deferred } from "../../src/tests/deferred";
+import { testPassphrase, unlockHome } from "./app-fixture";
 
-test.afterEach(async ({ page }) => {
-  await page.unrouteAll({ behavior: "wait" });
-});
+test.afterEach(drainPageRoutes);
 
 test.beforeEach(async ({ page }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
+  const pass = testPassphrase();
   await page.setViewportSize({ width: 800, height: 360 });
   await enableCatalogFixture(page);
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page, pass);
   await page.getByRole("link", { name: "Search", exact: true }).click();
   const input = page.getByRole("searchbox");
   await expect(input).toBeFocused();

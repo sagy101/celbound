@@ -17,6 +17,11 @@ import { canAnimate } from "../../../ui/effects/motion-policy";
 import { Icon } from "../../../ui/primitives/icon";
 import { Button, CloseButton, ReloadButton } from "../../../ui/primitives/button";
 
+export interface UndoFocus {
+  id: string;
+  restored: boolean;
+}
+
 type Pending = { kind: "episode"; episodeId: number; watched: boolean } | { kind: "other" };
 type Result = { onKeyboardReturn?: () => void } & (
   | {
@@ -25,10 +30,17 @@ type Result = { onKeyboardReturn?: () => void } & (
       restored?: boolean;
       restores?: number;
       markedWatched?: boolean;
+      refresh?: Promise<void> | undefined;
       milestone?: EpisodeReceipt["milestone"];
       undo?: (keyboard: boolean) => void;
     }
-  | { kind: "error"; message: string; retry?: () => void; undo?: true; reload?: true }
+  | {
+      kind: "error";
+      message: string;
+      retry?: (keyboard: boolean) => void;
+      undo?: true;
+      reload?: true;
+    }
 );
 type Notice = { title?: string; deadline?: number } & (
   { kind: "saving"; started: number; message: string; action: Pending } | Result
@@ -120,6 +132,7 @@ function NoticeRow({
       {undo && (
         <Button
           className="watch-undo"
+          data-watch-target={target}
           aria-describedby={caption}
           type="button"
           onClick={(event) => {
@@ -156,7 +169,7 @@ function NoticeRow({
           onClick={(event) => {
             if (!available()) return;
             returnFromCommand(event);
-            notice.retry?.();
+            notice.retry?.(event.detail === 0);
           }}
         >
           {notice.undo ? "Retry undo" : "Retry"}
@@ -180,28 +193,56 @@ function reserveWatchSpace(stack: HTMLDivElement | null) {
   if (!stack) return;
   const host = stack.closest("main");
   if (!host) return;
+  // A sticky Undo can be visible while its caption is clipped. Reveal the row on
+  // keyboard entry and rewrap, but preserve the reader’s scroll on height changes.
+  const reveal = (caption: boolean) => {
+    const undo = stack.querySelector(".watch-undo:focus-visible");
+    if (!undo?.parentElement) return;
+    const row = undo.parentElement;
+    const target = caption && row.offsetHeight <= stack.clientHeight ? row : undo;
+    const box = target.getBoundingClientRect();
+    const bounds = stack.getBoundingClientRect();
+    if (box.top < bounds.top || box.bottom > bounds.bottom)
+      target.scrollIntoView({ block: target === undo ? "nearest" : "center", behavior: "instant" });
+  };
+  const onFocus = () => {
+    reveal(true);
+  };
+  stack.addEventListener("focusin", onFocus);
+  let width = stack.clientWidth;
   const measure = () => {
     host.style.setProperty("--watch-stack-height", String(stack.offsetHeight) + "px");
+    const next = stack.clientWidth;
+    reveal(next !== width);
+    width = next;
   };
   measure();
   const observer = new ResizeObserver(measure);
   observer.observe(stack);
   return () => {
     observer.disconnect();
+    stack.removeEventListener("focusin", onFocus);
     host.style.removeProperty("--watch-stack-height");
   };
 }
 
+const loading = { kind: "refresh" } as const;
 // Keep recent restores independent of the next mark on any one series.
 const restoreSummary = "undo-summary";
 function useFeedback(chapter?: string) {
   // A receipt can outlive its source page. Only the currently mounted queue
   // may resolve its keyboard destination, even after navigating away and back.
-  const queueReturn = useRef<((target: string) => void) | null>(null);
+  const queueReturn = useRef<((target: string, undo?: UndoFocus) => void) | null>(null);
   const [notices, setNotices] = useState(new Map<string, Notice>());
+  // Keep the stale controls inactive independently of the receipt and Undo retries.
+  const [refreshing, setRefreshing] = useState<ReadonlyMap<string, Promise<void> | "failed">>(
+    new Map(),
+  );
+  const failed = Array.from(refreshing.values()).includes("failed");
   const [previous, setPrevious] = useState(chapter);
   if (previous !== chapter) {
     setPrevious(chapter);
+    if (failed) setRefreshing(new Map([...refreshing].filter(([, state]) => state !== "failed")));
     // Leave completed confirmations behind. Carry Undo, conflicts and unfinished work forward.
     if (notices.size)
       setNotices(new Map([...notices].filter(([, row]) => row.kind !== "saved" || !row.restored)));
@@ -225,7 +266,30 @@ function useFeedback(chapter?: string) {
     });
     return true;
   }
+  function settle(target: string, refresh?: Promise<void>, rejected = false) {
+    setRefreshing((current) => {
+      if (!current.has(target) || (refresh && current.get(target) !== refresh)) return current;
+      const next = new Map(current);
+      if (rejected) next.set(target, "failed");
+      else next.delete(target);
+      return next;
+    });
+  }
   function finish(target: string, result: Result) {
+    if (result.kind === "saved" && result.refresh) {
+      const refresh = result.refresh;
+      setRefreshing((current) => new Map(current).set(target, refresh));
+      // A rejected invalidation can leave the old chapter mounted. Keep Undo
+      // available and offer a fresh read without repeating the successful write.
+      void refresh.then(
+        () => {
+          settle(target, refresh);
+        },
+        () => {
+          settle(target, refresh, true);
+        },
+      );
+    } else if (result.kind === "saved" && result.restored) settle(target);
     active.current.delete(target);
     const received = Date.now();
     setNotices((rows) => {
@@ -261,9 +325,10 @@ function useFeedback(chapter?: string) {
   }, []);
   function pending(target: string) {
     const notice = notices.get(target);
-    return notice?.kind === "saving" ? notice.action : null;
+    if (notice?.kind === "saving") return notice.action;
+    return refreshing.has(target) ? loading : null;
   }
-  const feedback = notices.size > 0 && (
+  const feedback = (notices.size > 0 || failed) && (
     <div
       ref={reserveWatchSpace}
       className="undo-toast"
@@ -290,6 +355,12 @@ function useFeedback(chapter?: string) {
           dismiss={dismiss}
         />
       ))}
+      {failed && (
+        <div role="group" data-receipt="">
+          <span role="alert">Progress saved. Reload to update this page.</span>
+          <ReloadButton />
+        </div>
+      )}
     </div>
   );
   return { feedback, begin, finish, pending, queueReturn };

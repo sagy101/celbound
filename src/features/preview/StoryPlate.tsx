@@ -1,3 +1,5 @@
+import { atBrowserEdge, commitsPageTurn } from "../../ui/swipe-geometry";
+import { viewportZoomed } from "../../ui/viewport-zoom";
 import { useLayoutEffect, useRef, type Touch, type TouchEvent } from "react";
 import { CatalogImage } from "../../ui/catalog-image";
 import type { Guide } from "./StoryGuide";
@@ -92,6 +94,17 @@ export function StoryPlate({
 
   useGestureCancel(reset);
 
+  // A second finger can land and lift outside the plate between two local events.
+  useLayoutEffect(() => {
+    function interrupt(event: globalThis.TouchEvent) {
+      if (pull.current && event.touches.length > 1) reset();
+    }
+    document.addEventListener("touchstart", interrupt, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("touchstart", interrupt, true);
+    };
+  }, []);
+
   // Leave browser edges, vertical scrolling and pinch zoom to the browser.
   function begin(event: TouchEvent<HTMLDivElement>) {
     reset();
@@ -100,9 +113,8 @@ export function StoryPlate({
       !guide ||
       event.touches.length !== 1 ||
       !start ||
-      start.clientX < 32 ||
-      start.clientX > innerWidth - 32 ||
-      (window.visualViewport?.scale ?? 1) > 1
+      atBrowserEdge(start.clientX, innerWidth) ||
+      viewportZoomed()
     )
       return;
     pull.current = { start, direction: 0, guide };
@@ -118,10 +130,15 @@ export function StoryPlate({
     }
     const x = action.start.clientX - finger.clientX;
     const y = action.start.clientY - finger.clientY;
-    if (Math.hypot(x, y) < 10 && !action.direction) return;
+    const horizontal = Math.abs(x) > 1.5 * Math.abs(y);
+    if (!action.direction) {
+      // Allow a brief diagonal start without delaying clear turns or reviving a scroll.
+      const diagonal = !horizontal && Math.abs(x) >= Math.abs(y);
+      if (Math.hypot(x, y) < (diagonal ? 20 : 10)) return;
+    }
     const step = Math.sign(x);
     if (
-      Math.abs(x) <= 1.5 * Math.abs(y) ||
+      !horizontal ||
       (action.direction && action.direction !== step) ||
       guide.index + step < 0 ||
       guide.index + step >= guide.total
@@ -145,7 +162,7 @@ export function StoryPlate({
       !guide ||
       !action?.direction ||
       event.touches.length ||
-      (window.visualViewport?.scale ?? 1) > 1 ||
+      viewportZoomed() ||
       finger?.identifier !== action.start.identifier
     )
       return;
@@ -153,8 +170,8 @@ export function StoryPlate({
     const side = action.direction > 0 ? "next" : "previous";
     if (guide[side]?.id !== action.guide[side]?.id) return;
     const travel = (action.start.clientX - finger.clientX) * action.direction;
-    const threshold = Math.min(110, Math.max(60, event.currentTarget.clientWidth * 0.19));
-    if (travel >= threshold && travel > 1.5 * Math.abs(action.start.clientY - finger.clientY)) {
+    const dy = action.start.clientY - finger.clientY;
+    if (commitsPageTurn(travel, dy, event.currentTarget.clientWidth)) {
       // The spread is replaced on a turn. Hand its last fold to the persistent dialog.
       const book = event.currentTarget.closest("dialog");
       if (book) book.dataset.lift = String(travel) + "px";

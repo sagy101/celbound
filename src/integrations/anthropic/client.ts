@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { postRanking } from "./transport";
 
 export interface RankingInput {
   preferences: [string, number][];
@@ -36,7 +37,7 @@ const instructions = [
   "Return each candidate slot exactly once in order. Do not return explanations.",
 ].join(" ");
 
-export const rankingApiVersion = "2026-10-21";
+export { rankingApiVersion } from "./transport";
 export class RankingError extends Error {}
 
 export function rankingBody(input: RankingInput) {
@@ -59,15 +60,9 @@ export function decodeRanking(text: string, count: number) {
 
 export async function requestRanking(key: string, input: RankingInput) {
   try {
-    const response = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      redirect: "error",
-      headers: {
-        "x-api-key": key,
-        "anthropic-version": rankingApiVersion,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify(rankingBody(input)),
+    const response = await postRanking(fetch, key, {
+      endpoint: "messages",
+      body: rankingBody(input),
       signal: AbortSignal.timeout(6000),
     });
     if (!response.ok) throw new RankingError("HTTP " + String(response.status));

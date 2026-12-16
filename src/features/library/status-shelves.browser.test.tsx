@@ -34,6 +34,7 @@ async function openShelves(width: number) {
   expect(
     Array.from(sort.element().querySelectorAll("option"), (item) => item.textContent),
   ).toContain("Status");
+  await page.getByLabelText("Show status").selectOptions("all");
   await sort.selectOptions("status");
 }
 
@@ -134,6 +135,7 @@ it.each([390, 1440])(
     }
     const cleanup = mount(<Collection />);
     onTestFinished(cleanup);
+    await page.getByLabelText("Show status").selectOptions("all");
     await sort.selectOptions("status");
     await spines.click();
     const watch = page.getByRole("button", { name: "Watch S01E02 · Cedar" });
@@ -189,6 +191,7 @@ it.each([320, 390])("keeps spine commands in view at double text size at %i", as
     ),
   );
   await document.fonts.ready;
+  await page.getByLabelText("Show status").selectOptions("all");
   await sort.selectOptions("status");
   await spines.click();
   sort.element().focus();

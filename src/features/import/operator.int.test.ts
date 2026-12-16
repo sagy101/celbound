@@ -81,6 +81,43 @@ it("persists an explicit apply exactly once across process restarts", () => {
     check.$client.close();
   }
 });
+const ignored = { key: JSON.stringify(["myepisodes", "Ink", 1]), action: "ignore" };
+it.each([
+  {
+    reason: "syntax",
+    text: "[MoonProof]",
+    error: "Invalid JSON in the resolutions file.",
+  },
+  {
+    reason: "unexpected field",
+    text: JSON.stringify([ignored, { ...ignored, "MoonProof private title": true }]),
+    error: "Invalid decision 2. Check its fields.",
+  },
+  {
+    reason: "list shape",
+    text: JSON.stringify({ "MoonProof private title": [] }),
+    error: "Expected an array of decisions in the resolutions file.",
+  },
+  {
+    reason: "stale key",
+    text: JSON.stringify([{ ...ignored, key: JSON.stringify(["myepisodes", "MoonProof", 1]) }]),
+    error: "Unknown or duplicate resolution key at decision 1.",
+  },
+  {
+    reason: "missing file",
+    text: null,
+    error: "Cannot read the resolutions file. Check the path and permissions.",
+  },
+])("rejects private decision $reason without exposing input", ({ text, error }) => {
+  const choices = join(dir, "MoonProof.json");
+  if (text !== null) writeFileSync(choices, text);
+  const result = run("--episodes", file, "--data-dir", data, "--resolutions", choices, "--apply");
+  expect(result.status).toBe(1);
+  expect(result.stdout).toBe("");
+  expect(existsSync(data)).toBe(false);
+  expect(result.stderr.trim()).toBe(error);
+});
+
 it("validates decisions before contacting a provider and fails clearly for missing TMDB configuration", () => {
   const choices = join(dir, "decisions.json");
   const args = ["--episodes", file, "--data-dir", data, "--resolutions", choices, "--apply"];

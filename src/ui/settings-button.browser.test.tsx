@@ -6,14 +6,18 @@ import { Shell } from "./shell";
 import "./tokens.css";
 
 it.each([
-  [360, 800],
-  [800, 360],
-  [1280, 800],
+  [360, 800, "ltr"],
+  [800, 360, "ltr"],
+  [1280, 800, "ltr"],
+  [360, 800, "rtl"],
+  [640, 550, "rtl"],
+  [800, 360, "rtl"],
 ] as const)(
-  "keeps Settings beside Search at %i × %i without shrinking the controls",
-  async (width, height) => {
+  "keeps Settings beside Search at %i × %i (%s) without shrinking the controls",
+  async (width, height, direction) => {
     await page.viewport(width, height);
     const host = document.createElement("div");
+    host.dir = direction;
     document.body.append(host);
     const root = createRoot(host);
     const original = document.documentElement.style.fontSize;
@@ -33,8 +37,8 @@ it.each([
         document.documentElement.style.fontSize = String(100 * scale) + "%";
         const a = button.element().getBoundingClientRect(),
           b = search.element().getBoundingClientRect();
-        expect(a.right).toBeLessThanOrEqual(b.left - 6);
-        expect(b.right).toBeLessThanOrEqual(width - 8);
+        expect(direction === "ltr" ? b.left - a.right : a.left - b.right).toBe(8);
+        expect(direction === "ltr" ? width - b.right : b.left).toBeGreaterThanOrEqual(8);
         for (const rect of [a, b]) {
           expect(rect.width).toBeGreaterThanOrEqual(44);
           expect(rect.height).toBeGreaterThanOrEqual(44);
@@ -43,7 +47,8 @@ it.each([
           .getByRole("heading", { name: "Calendar" })
           .element()
           .getBoundingClientRect();
-        expect(title.right <= a.left || title.bottom <= a.top).toBe(true);
+        const beside = direction === "ltr" ? title.right <= a.left : title.left >= a.right;
+        expect(beside || title.bottom <= a.top).toBe(true);
       }
       await button.click();
       expect(open).toHaveBeenCalledOnce();

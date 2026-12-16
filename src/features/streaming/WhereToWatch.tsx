@@ -148,7 +148,7 @@ export function WhereToWatch({
   function listings(target: ViewingTarget | null) {
     const goal = target?.episode?.season ?? season;
     if (!goal || !loadSeason) {
-      return <Availability key={key} id={id} open={open} target={null} load={load} />;
+      return <Availability key={key} id={id} open={open} target={target} load={load} />;
     }
     return (
       <Availability

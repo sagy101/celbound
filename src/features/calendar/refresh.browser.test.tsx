@@ -414,3 +414,52 @@ it.each(["success", "failure"])(
     expect(fold.getBoundingClientRect().height).toBeGreaterThan(before);
   },
 );
+
+it("returns keyboard focus to Month clear of the failed refresh alert", async () => {
+  await page.viewport(360, 800);
+  const root = document.documentElement.style;
+  const original = root.fontSize;
+  root.fontSize = "200%";
+  try {
+    const schedule = [
+      series("Moon Train", {
+        episodes: Array.from({ length: 24 }, (_, i) => episode(i + 1, { airDate: "2026-10-08" })),
+      }),
+    ];
+    const load = vi
+      .fn<() => Promise<typeof schedule>>()
+      .mockResolvedValueOnce(schedule)
+      .mockRejectedValueOnce(new Error("Offline"));
+    await browse(load, true);
+    await expect.element(row.first()).toBeVisible();
+    await document.fonts.ready;
+    window.scrollTo(0, document.body.scrollHeight);
+    const bookmark = button("Back to calendar controls");
+    await expect.element(bookmark).toBeVisible();
+    control(button("Resume").element()).click();
+    await expect.element(button("Retry calendar")).toBeVisible();
+    const alert = page.getByRole("alert").element();
+    await Promise.all(alert.getAnimations().map((motion) => motion.finished));
+    control(bookmark.element()).focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(bookmark).not.toBeInTheDocument();
+    const month = button("Month");
+    await expect.element(month).toHaveFocus();
+    await expect
+      .poll(() => month.element().getBoundingClientRect().top)
+      .toBeGreaterThanOrEqual(alert.getBoundingClientRect().bottom);
+    const target = month.element().getBoundingClientRect();
+    const notice = alert.getBoundingClientRect();
+    expect(target.top).toBeGreaterThanOrEqual(0);
+    expect(target.bottom).toBeLessThanOrEqual(innerHeight);
+    expect(
+      target.top >= notice.bottom ||
+        target.bottom <= notice.top ||
+        target.left >= notice.right ||
+        target.right <= notice.left,
+    ).toBe(true);
+    expect(load).toHaveBeenCalledTimes(2);
+  } finally {
+    root.fontSize = original;
+  }
+});

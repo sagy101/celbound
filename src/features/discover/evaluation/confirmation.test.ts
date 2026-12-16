@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { spawnSync } from "node:child_process";
-import {
+import fs, {
   chmodSync,
+  readFileSync,
   linkSync,
   mkdtempSync,
   renameSync,
@@ -9,10 +10,13 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it, onTestFinished } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { confirmation } from "../../../../scripts/confirm-discover";
 import { runCapture } from "../../../../scripts/paid-comparison";
+import { receiptSchema } from "./recording";
 import { confirmationClock } from "./confirmation-clock";
 import { digest, freeze, windowMs } from "./snapshot";
 import { sample, sampleOutcomes } from "./synthetic";
@@ -69,6 +73,7 @@ function fixture(size: number, cutoff = Date.UTC(2023, 0, 1)) {
     input = file("hold", hold),
     folder = join(dir, "draws");
   const outcomes = file("labels", labels);
+  const args = (mapping: string) => [training, input, mapping, "rubric", folder];
   function run(mapping: string, mode = "--confirm-json", source: string | string[] = outcomes) {
     return spawnSync(
       process.execPath,
@@ -76,11 +81,7 @@ function fixture(size: number, cutoff = Date.UTC(2023, 0, 1)) {
         "node_modules/jiti/lib/jiti-cli.mjs",
         "scripts/eval-discover.ts",
         mode,
-        training,
-        input,
-        mapping,
-        "rubric",
-        folder,
+        ...args(mapping),
         ...(typeof source === "string" ? [source] : source),
       ],
       { env: {}, encoding: "utf8", timeout: 15000 },
@@ -123,8 +124,58 @@ function fixture(size: number, cutoff = Date.UTC(2023, 0, 1)) {
       },
     );
   }
-  return { run, map, families, capture, outcomes, dir, labels, file, hold };
+  return { run, args, map, families, capture, outcomes, dir, labels, file, hold };
 }
+
+it.each(["labels", "actions"])(
+  "verifies both recordings and accounting before opening %s",
+  async (source) => {
+    const { args, map, families, capture, file, hold, dir, outcomes } = fixture(1);
+    const summary = await capture();
+    const edition = hold.cases[0];
+    if (!edition) throw Error("Missing fictional case");
+    const path =
+      source === "labels"
+        ? outcomes
+        : file("actions", {
+            version: 1,
+            sha256: hold.sha256,
+            observedFrom: edition.cutoff,
+            observedThrough: edition.cutoff + windowMs,
+            continuous: true,
+            series: edition.candidates.map(({ tmdbId }) => ({ tmdbId, history: "new", marks: [] })),
+          });
+    const common = args(map(families));
+    const confirm = () =>
+      confirmation("--confirm-json", [
+        ...common,
+        ...(source === "actions" ? ["--actions"] : []),
+        path,
+      ]);
+    const opens = vi.spyOn(fs, "openSync");
+    syncBuiltinESMExports();
+    onTestFinished(() => {
+      opens.mockRestore();
+      syncBuiltinESMExports();
+    });
+    const reads = () => opens.mock.calls.filter(([target]) => target === path).length;
+    await expect(confirm()).resolves.toMatchObject({ apiCalls: 0 });
+    expect(reads()).toBe(1);
+    opens.mockClear();
+    for (const arm of ["deployed", "rubric"]) {
+      const name = "draws/" + arm + ".receipt.json";
+      const receipt = receiptSchema.parse(JSON.parse(readFileSync(join(dir, name), "utf8")));
+      file(name, { ...receipt, plan: { ...receipt.plan, snapshot: "0".repeat(64) } });
+      await expect(confirm()).rejects.toThrow("Policy or request mismatch");
+      expect(reads()).toBe(0);
+      file(name, receipt);
+    }
+    summary.accounting.inputTokens++;
+    file("draws/summary.json", summary);
+    await expect(confirm()).rejects.toThrow("Capture totals do not reconcile");
+    expect(reads()).toBe(0);
+  },
+);
 
 it("retains all starts but withholds precision when related seasons connect otherwise separate windows", async () => {
   const { run, map, families, capture } = fixture(20);

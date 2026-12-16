@@ -3,7 +3,7 @@ import { arm } from "../src/features/discover/evaluation/budget";
 import { confirmationClock } from "../src/features/discover/evaluation/confirmation-clock";
 import { confirmationPlan } from "../src/features/discover/evaluation/confirmation-feasibility";
 import { deriveStarts } from "../src/features/discover/evaluation/derive-starts";
-import { pairedReport } from "../src/features/discover/evaluation/paired-report";
+import { preparePairedReport } from "../src/features/discover/evaluation/paired-report";
 import { receiptSchema } from "../src/features/discover/evaluation/recording";
 import { pairedMarkdown, comparison } from "../src/features/discover/evaluation/report-markdown";
 import { createHash } from "node:crypto";
@@ -68,19 +68,13 @@ export async function confirmation(mode: string, args: (string | undefined)[]) {
     process.exitCode = 1;
     return;
   }
+  const score = await preparePairedReport(input, incumbent, variant, summary, assignments);
   const { labels: outcomes, evidenceHash } =
     actions === undefined
       ? { labels: read(source), evidenceHash: null }
       : await deriveStarts(input, read(actions), asOf, development);
   clock.labels.parse(outcomes);
-  const { againstLocal, ...paired } = await pairedReport(
-    input,
-    outcomes,
-    incumbent,
-    variant,
-    summary,
-    assignments,
-  );
+  const { againstLocal, ...paired } = await score(outcomes);
   if (!againstLocal) throw Error("Missing local comparison");
   const scoredStarts = paired.local?.count ?? 0;
   const minimum = confirmationPlan.minimumStarts;

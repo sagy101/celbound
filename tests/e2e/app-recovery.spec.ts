@@ -1,14 +1,12 @@
 import { expect, test } from "@playwright/test";
+import { testPassphrase, unlockHome } from "./app-fixture";
 
 test("a failed chapter read keeps navigation and can be retried after reconnecting", async ({
   page,
 }) => {
-  const pass = process.env.E2E_OWNER_PASSPHRASE;
-  if (!pass) throw Error("Requires isolated browser test");
+  const pass = testPassphrase();
   await page.setViewportSize({ width: 360, height: 800 });
-  await page.goto("/");
-  await page.getByLabel("Passphrase").fill(pass);
-  await page.getByRole("button", { name: "Unlock" }).click();
+  await unlockHome(page, pass);
   await expect(page.locator(".key-guide:enabled")).toBeAttached();
   const library = page.getByRole("link", { name: "Library", exact: true });
   const discover = page.getByRole("link", { name: "Discover", exact: true });
@@ -99,12 +97,9 @@ for (const extension of ["css", "js"]) {
   test(
     "a missing chapter " + extension + " offers a full reload only on request",
     async ({ page }) => {
-      const pass = process.env.E2E_OWNER_PASSPHRASE;
-      if (!pass) throw Error("Requires isolated browser test");
+      const pass = testPassphrase();
       await page.setViewportSize({ width: 360, height: 800 });
-      await page.goto("/");
-      await page.getByLabel("Passphrase").fill(pass);
-      await page.getByRole("button", { name: "Unlock" }).click();
+      await unlockHome(page, pass);
       await expect(page.locator(".key-guide:enabled")).toBeAttached();
       const documents: string[] = [];
       page.on("request", (request) => {
@@ -128,3 +123,47 @@ for (const extension of ["css", "js"]) {
     },
   );
 }
+
+test.describe("mobile chapter reload", () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 360, height: 800 } });
+
+  test("Tab to Reload app keeps its focus ring visible through rotation at double text", async ({
+    page,
+  }) => {
+    await unlockHome(page, testPassphrase());
+    await expect(page.locator(".key-guide:enabled")).toBeAttached();
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+    await page.route("**/assets/search-*.css", (route) =>
+      route.fulfill({ status: 404, body: "Old build removed" }),
+    );
+    const search = page.getByRole("link", { name: "Search", exact: true });
+    await search.press("Enter");
+    const reload = page.getByRole("button", { name: "Reload app" });
+    await expect(reload).toBeVisible();
+    await expect(search).toBeFocused();
+    const clearance = () =>
+      reload.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const style = getComputedStyle(button);
+        const ring = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+        const dock = document.querySelector(".mast");
+        return dock && button.matches(":focus-visible")
+          ? Math.min(box.top, dock.getBoundingClientRect().top - box.bottom) - ring
+          : -1;
+      });
+    await page.keyboard.press("Tab");
+    await expect.poll(clearance, { timeout: 1000 }).toBeGreaterThanOrEqual(0);
+    await page.setViewportSize({ width: 800, height: 360 });
+    await expect.poll(clearance, { timeout: 1000 }).toBeGreaterThanOrEqual(0);
+    await page.keyboard.press("Home");
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    await page.setViewportSize({ width: 800, height: 360 });
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    await expect(reload).toBeFocused();
+  });
+});

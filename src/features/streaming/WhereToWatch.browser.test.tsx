@@ -9,6 +9,8 @@ import "../../ui/tokens.css";
 import { ViewingContext } from "../settings/viewing";
 import type { ContextType } from "react";
 import { market } from "./viewing-fixture";
+import { episode, series } from "../show/components/catalog-fixture";
+import { viewingTarget } from "./viewing-target";
 
 const offers = {
   US: {
@@ -427,7 +429,7 @@ it("ignores conflicting service names and retains the listings credit", async ()
     .toBeVisible();
 });
 
-it("offers a scoped episode search alongside a verified series link only for the matching local subscription", async () => {
+it("offers a scoped episode search alongside a verified series link and separates searches from verified local subscriptions", async () => {
   await page.viewport(360, 800);
   const netflix = { id: 8, name: "Netflix", logo: null };
   const offer = { label: "Subscription", services: ["Netflix"], providers: [netflix] };
@@ -469,8 +471,175 @@ it("offers a scoped episode search alongside a verified series link only for the
     .toBeVisible();
   expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
   expect(search.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-  search.element().focus();
+  const previous = search.element();
+  previous.focus();
   update({ ...current, country: "JP" });
-  await expect.element(search).not.toBeInTheDocument();
+  expect(previous.isConnected).toBe(false);
+  await expect.element(search).toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "Open series on Netflix" }))
+    .not.toBeInTheDocument();
+  await expect.element(page.getByText(/Availability unconfirmed/)).toBeVisible();
   expect(document.activeElement).toBe(closeButton.element());
+});
+
+it("offers only an unconfirmed Crunchyroll search for the next aired gap when Israel has no listings", async () => {
+  const show = series("Paper Moon", {
+    tmdbId: 2,
+    episodes: [
+      episode(1, { showId: 2, watched: true }),
+      episode(2, { showId: 2 }),
+      episode(3, { showId: 2, watched: true }),
+      episode(4, { showId: 2, airDate: "2027-01-01" }),
+    ],
+  });
+  const load = vi.fn().mockResolvedValue({});
+  const current = {
+    ...market,
+    country: "IL",
+    services: [283],
+    readTarget: () => Promise.resolve(viewingTarget(show, "2026-12-15")),
+    loadSeason: vi.fn().mockResolvedValue({}),
+    resolveSeries: vi
+      .fn()
+      .mockResolvedValue({ 283: "https://www.crunchyroll.com/series/ABC123456" }),
+  };
+  const update = render(load, current);
+  await open.click();
+  const dialog = page.getByRole("dialog");
+  await expect.element(dialog.getByText("Next unwatched")).toBeVisible();
+  await expect.element(dialog.getByText("S01E02")).toBeVisible();
+  await expect.element(dialog.getByText("Season listings by JustWatch")).toBeVisible();
+  expect(current.loadSeason).toHaveBeenCalledExactlyOnceWith({ id: 2, season: 1 });
+  const search = dialog.getByRole("link", {
+    name: "Search Google for Paper Moon, season 1 episode 2 on Crunchyroll",
+  });
+  await expect.element(search).toBeVisible();
+  await expect
+    .element(dialog.getByText(/availability (?:is )?(?:unconfirmed|not confirmed)/i))
+    .toBeVisible();
+  await expect.element(search).toHaveAttribute("rel", "noreferrer");
+  const href = new URL(search.element().getAttribute("href") ?? "");
+  expect(href.origin + href.pathname).toBe("https://www.google.com/search");
+  expect([...href.searchParams]).toEqual([
+    ["q", 'site:crunchyroll.com "Paper Moon" "season 1" "episode 2"'],
+  ]);
+  expect(dialog.element().textContent).not.toMatch(
+    /My services · Subscription|Open series|Play now/i,
+  );
+  expect(current.resolveSeries).not.toHaveBeenCalled();
+  expect(load).not.toHaveBeenCalled();
+  await dialog.getByRole("button", { name: "Check series listings" }).click();
+  await expect.element(dialog.getByText("Series listings by JustWatch")).toBeVisible();
+  expect(dialog.getByRole("link", { name: /on Crunchyroll/ }).all()).toHaveLength(1);
+  await expect.element(search).toHaveAttribute("href", href.href);
+  update({ ...current, services: [] });
+  await expect.element(search).toBeVisible();
+});
+
+it.each([{ services: [] }, { services: [8, 119] }])(
+  "offers a clearly scoped series search when caught up with no confirmed regional offers (%j)",
+  async ({ services }) => {
+    await page.viewport(360, 800);
+    const readTarget = vi.fn().mockResolvedValue({
+      title: "Paper Moon",
+      addedAt: "2026-01-01",
+      episode: null,
+      upcoming: "2026-12-18",
+      completed: false,
+    });
+    const loadSeason = vi.fn();
+    render(vi.fn().mockResolvedValue({}), {
+      ...market,
+      services,
+      country: "IL",
+      readTarget,
+      loadSeason,
+    });
+    await open.click();
+    const dialog = page.getByRole("dialog");
+    await expect.element(dialog.getByText("Upcoming")).toBeVisible();
+    const search = dialog.getByRole("link", {
+      name: "Search Google for the series Paper Moon on Crunchyroll",
+    });
+    await expect.element(search).toBeVisible();
+    expect(new URL(search.element().getAttribute("href") ?? "").searchParams.get("q")).toBe(
+      'site:crunchyroll.com "Paper Moon"',
+    );
+    expect(dialog.element().textContent).not.toMatch(/S01E|Open series|Check again later/);
+    await expect.element(dialog.getByText(/Search Google for this series/)).toBeVisible();
+    expect(loadSeason).not.toHaveBeenCalled();
+    expect(dialog.element().scrollWidth).toBeLessThanOrEqual(dialog.element().clientWidth);
+  },
+);
+
+it.each([{ services: [] }, { services: [8] }])(
+  "keeps a series search on a listed subscription with only a future episode (%j)",
+  async ({ services }) => {
+    const show = series("Paper Moon", {
+      tmdbId: 2,
+      episodes: [episode(24, { showId: 2, airDate: "2027-01-01" })],
+    });
+    const netflix = { id: 8, name: "Netflix", logo: null };
+    const offer = { label: "Subscription", services: [netflix.name], providers: [netflix] };
+    const load = () => Promise.resolve({ US: { link: offers.US.link, offers: [offer] } });
+    render(load, {
+      ...market,
+      services,
+      readTarget: () => Promise.resolve(viewingTarget(show, "2026-12-16")),
+    });
+    await open.click();
+    await expect.element(guide).toBeVisible();
+    await expect.element(page.getByText("Upcoming")).toBeVisible();
+    const search = page.getByRole("link", {
+      name: "Search Google for the series Paper Moon on Netflix",
+    });
+    expect(search.all()).toHaveLength(1);
+    await expect.element(search).toBeVisible();
+    const caption = search.element().textContent.replace("↗", "").trim();
+    expect(caption).toContain("series");
+    expect(search.element().getAttribute("aria-label")).toContain(caption);
+    expect(new URL(search.element().getAttribute("href") ?? "").searchParams.get("q")).toBe(
+      'site:netflix.com "Paper Moon"',
+    );
+  },
+);
+
+it("keeps the first aired gap searchable when a saved provider only offers rentals", async () => {
+  const show = series("Paper Moon", {
+    tmdbId: 2,
+    episodes: [
+      episode(25, { showId: 2, watched: true }),
+      episode(24, { showId: 2 }),
+      episode(23, { showId: 2, watched: true }),
+      episode(26, { showId: 2, airDate: "2027-01-01" }),
+    ],
+  });
+  const prime = { id: 119, name: "Amazon Prime Video", logo: null };
+  const offer = { label: "Rent", services: [prime.name], providers: [prime] };
+  const resolveSeries = vi.fn();
+  const current = {
+    ...market,
+    services: [prime.id],
+    readTarget: () => Promise.resolve(viewingTarget(show, "2026-12-16")),
+    loadSeason: () => Promise.resolve({ US: { link: offers.US.link, offers: [offer] } }),
+    resolveSeries,
+  };
+  const update = render(vi.fn(), current);
+  await open.click();
+  await expect.element(guide).toBeVisible();
+  await expect.element(page.getByText("S01E24")).toBeVisible();
+  const search = page.getByRole("link", {
+    name: "Search Google for Paper Moon, season 1 episode 24 on Amazon Prime Video",
+  });
+  expect(search.all()).toHaveLength(1);
+  await expect.element(page.getByText("Availability unconfirmed")).toBeVisible();
+  expect(new URL(search.element().getAttribute("href") ?? "").searchParams.get("q")).toBe(
+    'site:primevideo.com "Paper Moon" "season 1" "episode 24"',
+  );
+  expect(resolveSeries).not.toHaveBeenCalled();
+  expect(page.getByRole("dialog").element().textContent).not.toMatch(/My services|Open series/);
+  update({ ...current, services: [] });
+  await expect.element(search).not.toBeInTheDocument();
+  await expect.element(page.getByText("Rent")).toBeVisible();
 });

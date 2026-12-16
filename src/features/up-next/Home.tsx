@@ -11,13 +11,15 @@ import "./cover-ink.css";
 import { useQueueMotion } from "./use-queue-motion";
 import "./watch-motion.css";
 
-// Touch browsers can defer :active until the tap ends. Preserve native scrolling and clicks.
+// Hybrid screens can keep :hover after a tap. Let the next mouse movement
+// restore hover, and clear touch ink even before scrolling cancels the pointer.
 function pressCover(event: PointerEvent<HTMLDivElement>) {
-  if (!event.isPrimary || event.pointerType !== "touch" || !(event.target instanceof Element))
-    return;
-  event.target
-    .closest(".stock-card h3 a")
-    ?.toggleAttribute("data-pressed", event.type === "pointerdown");
+  if (!event.isPrimary || !(event.target instanceof Element)) return;
+  const link = event.target.closest(".stock-card h3 a");
+  if (!link) return;
+  const touch = event.pointerType === "touch";
+  link.toggleAttribute("data-touch", touch);
+  link.toggleAttribute("data-pressed", touch && event.type === "pointerdown");
 }
 
 type Change = { id: string; show: string; code: string; target: string } & (
@@ -25,8 +27,10 @@ type Change = { id: string; show: string; code: string; target: string } & (
 );
 interface Props {
   feed: ReturnType<typeof makeFeed> & { catalogConfigured?: boolean };
-  save: (id: number) => Promise<EpisodeReceipt | { conflict: true }>;
-  restore: (token: string) => Promise<UndoOutcome>;
+  save: (
+    id: number,
+  ) => Promise<(EpisodeReceipt & { refresh?: Promise<void> }) | { conflict: true }>;
+  restore: (token: string) => Promise<UndoOutcome & { refresh?: Promise<void> }>;
 }
 function targetOf(item: EpisodePrint) {
   return item.showHref ?? item.id;
@@ -83,6 +87,7 @@ export function Home({ feed, save, restore }: Props) {
               ? `${change.show} · ${change.code} · Next ${airing}`
               : `${change.show} marked watched · ${change.code}`,
             markedWatched: true,
+            refresh: result.refresh,
             milestone,
             undo: (keyboard) => {
               void apply({ ...change, kind: "restore", token, keyboard });
@@ -93,7 +98,7 @@ export function Home({ feed, save, restore }: Props) {
       } else {
         const outcome = await restore(change.token);
         if (outcome.restored) confirm();
-        finish(target, { kind: "saved", ...undoNotice(outcome) });
+        finish(target, { kind: "saved", ...undoNotice(outcome), refresh: outcome.refresh });
       }
     } catch (error) {
       // v0.1.5 rejects the new revision field. Resending it cannot succeed.
@@ -116,8 +121,8 @@ export function Home({ feed, save, restore }: Props) {
         ...(change.kind === "restore"
           ? { undo: true, message: "Couldn’t restore " + change.show + "." }
           : { message: "Couldn’t save " + change.show + ".", onKeyboardReturn }),
-        retry: () => {
-          void apply(change);
+        retry: (keyboard) => {
+          void apply(change.kind === "restore" ? { ...change, keyboard } : change);
         },
       });
     }
@@ -129,7 +134,12 @@ export function Home({ feed, save, restore }: Props) {
   // Preview the next title immediately, but leave the ink and final card in place until saved.
   const saving = new Map<string, ReadyEpisode>();
   const cards = feed.queue.map(({ current, next, expected }) => {
-    if (!marking(current)) return { ...current, watchKey: JSON.stringify([current.id, expected]) };
+    if (!marking(current))
+      return {
+        ...current,
+        watchKey: JSON.stringify([current.id, expected]),
+        stale: pending(targetOf(current))?.kind === "refresh",
+      };
     saving.set(next?.id ?? current.id, current);
     if (!next) return current;
     return next.season === current.season ? { ...next, watched: current.watched } : next;
@@ -151,6 +161,7 @@ export function Home({ feed, save, restore }: Props) {
         onWheelCapture={noteInteraction}
         onKeyDownCapture={noteInteraction}
         onPointerDown={pressCover}
+        onPointerMove={pressCover}
         onPointerUp={pressCover}
         onPointerCancel={pressCover}
       >

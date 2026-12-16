@@ -1,4 +1,4 @@
-import { tmdbAvailability } from "../../integrations/tmdb/client";
+import { tmdbAvailability, tmdbConfigured } from "../../integrations/tmdb/client";
 import { changeSpine } from "./spine";
 import { changeEpisode } from "./tracking";
 import { editShow, readEditor } from "./edit-revision";
@@ -72,7 +72,7 @@ export const loadShow = createServerFn({ method: "GET" })
   .validator(id)
   .handler(({ data }) => ({
     ...readEditor(data),
-    catalogConfigured: Boolean(process.env.TMDB_API_TOKEN?.trim()),
+    catalogConfigured: tmdbConfigured(),
   }));
 const trailer = createServerFn({ method: "GET" })
   .validator(id)

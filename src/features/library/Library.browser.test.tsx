@@ -23,6 +23,8 @@ function links() {
 it.each([390, 1440])("filters and sorts the whole collection at %i px", async (width) => {
   await page.viewport(width, 844);
   cleanup = mount(<Library shows={shows} />);
+  expect(links()).toEqual(["/show/4"]);
+  await page.getByLabelText("Show status").selectOptions("all");
   expect(links()).toEqual(["/show/4", "/show/8", "/show/6"]);
   await expect
     .element(page.getByRole("progressbar", { name: "North progress" }))
@@ -81,6 +83,7 @@ it("points an empty library to Search", async () => {
 
 it("browses spines without changing filters, rank, progress or destination", async () => {
   cleanup = mount(<Library shows={shows} />);
+  await page.getByLabelText("Show status").selectOptions("all");
   await page.getByLabelText("Sort by").selectOptions("name");
   await page.getByLabelText("Filter by title").fill("r");
   const expected = links();
@@ -137,6 +140,7 @@ it("turns visible jackets, moves the layout tab, and keeps filters and sorting c
     ),
   ).toBe(true);
   expect(group.getAnimations({ subtree: true }).length).toBeGreaterThan(0);
+  await page.getByLabelText("Show status").selectOptions("all");
   await page.getByLabelText("Sort by").selectOptions("name");
   expect(links()[0]).toBe("/show/8");
   expect(artwork().length).toBeGreaterThan(0);
@@ -149,14 +153,17 @@ it("turns visible jackets, moves the layout tab, and keeps filters and sorting c
 
 it.each(["End", "search"])("reaches the full collection during opening via %s", async (action) => {
   await page.viewport(360, 800);
-  const collection = Array.from({ length: 120 }, (_, i) => {
-    const show = series("Winter " + String(i).padStart(3, "0"), { tmdbId: i + 1 });
+  const collection = Array.from({ length: 121 }, (_, i) => {
+    const show = series("Winter " + String(i).padStart(3, "0"), {
+      tmdbId: i + 1,
+      status: i === 120 ? "completed" : "watching",
+    });
     return { show, facts: showFacts(show, "2026-01-01") };
   });
   cleanup = mount(<Library shows={collection} opening />);
   const shelf = page.getByRole("list");
   await expect.element(shelf).toHaveAttribute("aria-busy", "true");
-  await expect.element(page.getByRole("status")).toHaveTextContent("120");
+  await expect.element(page.getByRole("status")).toHaveTextContent("120 / 121");
   await expect.element(page.getByRole("heading", { name: "Winter 000" })).toBeVisible();
   const last = page.getByRole("heading", { name: "Winter 119" });
   expect(last.query()).toBeNull();
@@ -207,7 +214,11 @@ it.each(["End", "reverse", "finish", "query", "filter", "sort", "scrolled", "rea
       });
     };
     if (step === "query") await page.getByLabelText("Filter by title").fill("Signal");
-    if (step === "filter") await page.getByLabelText("Show status").selectOptions("watching");
+    if (step === "filter") {
+      const status = page.getByLabelText("Show status");
+      await status.selectOptions("all");
+      await status.selectOptions("watching");
+    }
     if (step === "sort") await page.getByLabelText("Sort by").selectOptions("status");
     if (step === "scrolled") window.scrollTo(0, 8);
     flip(spines.element());

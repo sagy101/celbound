@@ -72,10 +72,10 @@ function library(length = 1, status = "Ended") {
       })
       .run();
 }
-function read(days = 31) {
+function read(days = 31, continuousSince?: number) {
   const db = new DatabaseSync(join(dir, "tracktv.sqlite"), { readOnly: true });
   try {
-    return outcomes(db, start + days * day);
+    return outcomes(db, start + days * day, continuousSince);
   } finally {
     db.close();
   }

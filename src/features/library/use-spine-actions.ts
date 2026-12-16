@@ -1,3 +1,4 @@
+import { cancelOnInput } from "../../ui/focus-visible";
 import { previousServer } from "../show/previous-server";
 import { holdSlot, revealShelfFocus, type FollowTab } from "./shelf-focus";
 import { markSpine } from "./shelf-motion";
@@ -41,9 +42,14 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
     tab.current = null;
     followTab.current = undefined;
     if (pending(slot.target)) {
+      // A click on a receipt may leave focus on the body while the save is pending.
+      const stop = cancelOnInput(() => {
+        if (focus.current === slot) focus.current = null;
+      });
       slot.clamp();
       window.addEventListener("scroll", slot.clamp);
       return () => {
+        stop();
         window.removeEventListener("scroll", slot.clamp);
       };
     } else {
@@ -82,9 +88,11 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
     name: string,
     showId: number,
     watched: boolean,
-    slot: typeof focus.current,
+    savedSlot: typeof focus.current,
+    keyboard: boolean,
   ) {
     if (!actions || !begin(target, "Restoring watch history…", { kind: "other" }, name)) return;
+    const slot = keyboard && savedSlot?.isCurrent() ? savedSlot : null;
     try {
       if (slot) focus.current = slot;
       const result = await actions.restore(token);
@@ -98,8 +106,8 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
         kind: "error",
         message: "Couldn’t restore watch history.",
         undo: true,
-        retry: () => {
-          void restore(target, token, name, showId, watched, slot);
+        retry: (retryByKeyboard) => {
+          void restore(target, token, name, showId, watched, savedSlot, retryByKeyboard);
         },
       });
     }
@@ -119,7 +127,7 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
       !begin(target, "Saving " + code + " · " + name + "…", { kind: "episode", episodeId, watched })
     )
       return;
-    const slot = button ? { target, ...holdSlot(button) } : null;
+    const slot = button ? { target, ...holdSlot(button, target) } : null;
     focus.current = slot;
     try {
       const result = episode.version
@@ -149,7 +157,7 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
         ...(undoToken
           ? {
               undo: (keyboard) => {
-                void restore(target, undoToken, name, showId, watched, keyboard ? slot : null);
+                void restore(target, undoToken, name, showId, watched, slot, keyboard);
               },
             }
           : {}),

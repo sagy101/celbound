@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import { refreshChapter } from "../ui/refresh-chapter";
 import { useAddFeedback } from "../features/search/add-feedback";
 import { readSearchDetails } from "../features/preview/command";
@@ -14,6 +15,14 @@ export const Route = createFileRoute("/search")({
 function SearchRoute() {
   const router = useRouter();
   const notify = useAddFeedback();
+  // Back restores the history key, but a new Search cannot own the old submission.
+  const mounted = useRef(false);
+  useLayoutEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const { shows, catalog } = Route.useLoaderData();
   return (
     <SearchPage
@@ -27,15 +36,18 @@ function SearchRoute() {
         const origin = router.history.location.state.__TSR_key;
         const result = await addToLibrary({ data: { tmdbId, range } });
         const current = router.history.location.state;
-        if (current.__TSR_key !== origin) {
+        if (!mounted.current || current.__TSR_key !== origin) {
           // Settings covers this visit. Leave it open and show the receipt on return.
-          if (origin && current.viewingSettings === origin) notify({ ...result, entry: origin });
-          return refreshChapter(router);
+          if (mounted.current && origin && current.viewingSettings === origin)
+            notify({ ...result, entry: origin });
+          await refreshChapter(router);
+          return "stayed";
         }
         await router.navigate({ to: "/show/$tmdbId", params: { tmdbId: String(tmdbId) } });
         const { pathname, state } = router.history.location;
-        if (pathname === "/show/" + String(tmdbId))
-          notify({ ...result, entry: state.__TSR_key ?? pathname });
+        if (pathname !== "/show/" + String(tmdbId)) return "stayed";
+        notify({ ...result, entry: state.__TSR_key ?? pathname });
+        return "opened";
       }}
     />
   );

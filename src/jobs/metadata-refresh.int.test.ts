@@ -1,36 +1,22 @@
-import { randomBytes } from "node:crypto";
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import { getDatabase } from "../db/client";
 import { episodes, kv, shows, watchStates } from "../db/schema";
-import { hashPassphrase } from "../lib/passphrase";
+import { setupSuiteDatabase } from "../tests/suite-database";
 import { getShow } from "../features/show/server";
 import catalog from "../../tests/fixtures/tmdb/show.json";
 import season from "../../tests/fixtures/tmdb/season.json";
 import { runMetadataRefresh } from "./metadata-refresh";
 import { startMetadataRefresh } from "./scheduler";
 
-const root = mkdtempSync(join(tmpdir(), "tracktv-refresh-"));
+setupSuiteDatabase("tracktv-refresh-");
 const today = Date.parse("2026-05-10T12:00:00Z");
 const day = 86400000;
 const clock = () => today;
-beforeAll(async () => {
-  vi.stubEnv("DATA_DIR", root);
-  vi.stubEnv("SESSION_SECRET", randomBytes(32).toString("hex"));
-  vi.stubEnv("APP_PASSPHRASE_HASH", await hashPassphrase(randomBytes(24).toString("hex")));
-});
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllGlobals();
   getDatabase().delete(shows).run();
   getDatabase().delete(kv).run();
-});
-afterAll(() => {
-  getDatabase().$client.close();
-  vi.unstubAllEnvs();
-  rmSync(root, { recursive: true, force: true });
 });
 function seed(id: number, status: string, age: number) {
   const timestamp = new Date(today - age).toISOString();
