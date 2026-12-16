@@ -59,7 +59,7 @@ async function mountShelf(size: string, books = shows) {
   return browser;
 }
 
-async function startTouch(browser: ReturnType<typeof cdp>) {
+async function startTouch(browser: ReturnType<typeof cdp>, start: number) {
   const frame = window.frameElement?.getBoundingClientRect();
   const touch = (type: "touchStart" | "touchMove", at: number) =>
     browser.send("Input.dispatchTouchEvent", {
@@ -73,7 +73,17 @@ async function startTouch(browser: ReturnType<typeof cdp>) {
       ],
     });
   await browser.send("Emulation.setTouchEmulationEnabled", { enabled: true });
-  return touch;
+  await touch("touchStart", start);
+  // An assertion can interrupt the drag before rotation. A held CDP contact
+  // blocks the next case even after touch emulation is disabled.
+  let active = true;
+  async function cancel() {
+    if (!active) return;
+    await browser.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    active = false;
+  }
+  onTestFinished(cancel);
+  return { move: (at: number) => touch("touchMove", at), cancel };
 }
 
 it.each([
@@ -98,15 +108,14 @@ it.each([
     await new Promise(requestAnimationFrame);
     await new Promise(requestAnimationFrame);
     const y = window.scrollY;
-    const touch = await startTouch(browser);
     const start = reverse ? 500 : 650;
-    await touch("touchStart", start);
-    for (let at = start - 50; at >= (reverse ? 50 : 150); at -= 50) await touch("touchMove", at);
+    const { move, cancel } = await startTouch(browser, start);
+    for (let at = start - 50; at >= (reverse ? 50 : 150); at -= 50) await move(at);
     await expect.poll(() => window.scrollY - y, { timeout: 900 }).toBeGreaterThan(400);
     await new Promise(requestAnimationFrame);
     if (reverse) {
       expect(readable().some((heading) => link.contains(heading))).toBe(false);
-      for (let at = 100; at <= 700; at += 50) await touch("touchMove", at);
+      for (let at = 100; at <= 700; at += 50) await move(at);
       await expect.poll(() => window.scrollY, { timeout: 900 }).toBeLessThan(y - 130);
       await new Promise(requestAnimationFrame);
     }
@@ -115,7 +124,7 @@ it.each([
     expect(before.some((heading) => link.contains(heading))).toBe(reverse);
     // The contact remains down, so Chromium has not yet emitted scrollend.
     await page.viewport(800, 360);
-    await browser.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    await cancel();
     await expect
       .poll(
         () =>
@@ -156,17 +165,16 @@ it.each([
     await new Promise(requestAnimationFrame);
     expect(readable().some((heading) => last.contains(heading))).toBe(true);
     const bottom = window.scrollY;
-    const touch = await startTouch(browser);
-    await touch("touchStart", 100);
-    for (let at = 150; at <= 650; at += 50) await touch("touchMove", at);
+    const { move, cancel } = await startTouch(browser, 100);
+    for (let at = 150; at <= 650; at += 50) await move(at);
     await expect.poll(() => bottom - window.scrollY, { timeout: 900 }).toBeGreaterThan(500);
     await new Promise(requestAnimationFrame);
     const crossDock =
       action === "reverse past the dock" || action === "overshoot the return by 34px";
     if (action === "reverse twice" || crossDock) {
-      for (let at = 600; at >= 100; at -= 50) await touch("touchMove", at);
+      for (let at = 600; at >= 100; at -= 50) await move(at);
       await expect.poll(() => window.scrollY).toBe(bottom);
-      for (let at = 150; at <= 650; at += 50) await touch("touchMove", at);
+      for (let at = 150; at <= 650; at += 50) await move(at);
       // The compositor can still apply a final move after the drag crosses
       // 500px. Wait for a stable offset with contact down before aligning 091.
       let previous: number | undefined;
@@ -189,9 +197,9 @@ it.each([
     }
     if (crossDock) {
       // Pull the only readable title behind the tabs, then reveal it again.
-      await touch("touchMove", 667);
+      await move(667);
       await expect.poll(() => readable().length, { timeout: 900 }).toBe(0);
-      await touch("touchMove", action === "reverse past the dock" ? 650 : 650 - 34);
+      await move(action === "reverse past the dock" ? 650 : 650 - 34);
       await expect
         .poll(() => readable().map((heading) => heading.textContent), { timeout: 900 })
         .toEqual(["Radio 091"]);
@@ -200,7 +208,7 @@ it.each([
     expect(before.length).toBeGreaterThan(0);
     expect(before.some((heading) => last.contains(heading))).toBe(false);
     await page.viewport(800, 360);
-    await browser.send("Input.dispatchTouchEvent", { type: "touchCancel", touchPoints: [] });
+    await cancel();
     const overlap = () => readable().some((heading) => before.includes(heading));
     await expect.poll(overlap, { timeout: 700 }).toBe(true);
     const backToLast = action === "scroll back to the last book";

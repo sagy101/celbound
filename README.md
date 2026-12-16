@@ -190,6 +190,18 @@ Your library and watch history live in SQLite on your server. Keep backups priva
 
 Budget for hosting, storage and backups. When Discover is enabled, your server ranks picks locally by default. Setting `Claude_API_KEY` allows paid ranking requests to Anthropic. For seasonal picks, each library gets at most one Claude ranking attempt per hour across all devices. Failed attempts count. The requests include weighted preferences and traits of suggested shows, which can reveal your tastes. Leave it unset unless you have permission to send that data and have reviewed spending limits.
 
+### Try Discover with fictional data
+
+With Node.js 24.24.0 and pnpm 12.29.0, run `pnpm install --frozen-lockfile --ignore-scripts` in the source directory. Installation may download packages. After that, you can replay recommendations, compare ranking policies and score a simulated trial offline.
+
+```sh
+pnpm eval:discover --offline
+pnpm eval:discover --simulate
+pnpm eval:discover --trial-synthetic
+```
+
+Each report should show `"apiCalls": 0` and `"costUsd": 0`. You can run these examples without starting Celbound, connecting a library or providing an API key.
+
 ## Backups and recovery
 
 **Railway.** See [Protect the library](./docs/railway.md#protect-the-library) for snapshots, upgrades and restore. Lost your passphrase? Follow [If startup fails](./docs/railway.md#if-startup-fails) to replace both sign-in values together.
