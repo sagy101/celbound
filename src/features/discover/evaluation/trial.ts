@@ -47,14 +47,20 @@ function attribute(input: Input) {
     }
   }
   const titles = new Map<number, Title>();
-  const seen = new Set<string>();
+  const seen = new Map<string, Title["first"]>();
   for (const { view, edition, group } of receipts.sort(
     (a, b) => a.view.at - b.view.at || a.edition.publishedAt - b.edition.publishedAt,
   )) {
     // Refreshes, retries and two aliases in one edition count as one view.
     const key = String(edition.issue) + "/" + String(view.tmdbId);
-    if (seen.has(key)) continue;
-    seen.add(key);
+    const first = seen.get(key);
+    if (first) {
+      // Input order cannot resolve contradictory placements at the first qualified instant.
+      if (first.at === view.at && (first.position !== view.position || first.lead !== view.lead))
+        throw Error("Conflicting placement at first qualified view");
+      continue;
+    }
+    seen.set(key, view);
     let title = titles.get(view.tmdbId);
     if (title) {
       title.repeats++;

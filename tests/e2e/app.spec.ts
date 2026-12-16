@@ -1,3 +1,4 @@
+import { deferred } from "../../src/tests/deferred";
 import { test, expect, type Page, type Route } from "@playwright/test";
 import Database from "better-sqlite3";
 import { countryRows, detectCountry } from "./device-country";
@@ -608,6 +609,95 @@ test.describe("Changes in flight", () => {
       page.getByRole("button", { name: /Mark Sea Glass season 1 episode 3 watched/ }),
     ).toBeEnabled();
   });
+
+  for (const [first, covered] of [
+    ["older", false],
+    ["newer", false],
+    ["older", true],
+    ["newer", true],
+  ] as const) {
+    test(
+      "Back keeps the newer Add when the " +
+        first +
+        " save finishes first" +
+        (covered ? " under Settings" : ""),
+      async ({ page }) => {
+        await enableCatalogFixture(page);
+        await unlockHome(page);
+        const result = ["Rain glass", "Rain station"].map((name, i) => ({
+          name,
+          tmdbId: 1001 + i,
+          inLibrary: false,
+          posterPath: null,
+          firstAirDate: null,
+        }));
+        await page.route("**/_serverFn/**Rain**", (route) => route.fulfill({ json: { result } }));
+        await page.getByRole("link", { name: "Search", exact: true }).click();
+        await page.getByRole("searchbox").fill("Rain");
+        async function submit(name: string) {
+          await page.getByRole("button", { name: "Add " + name }).click();
+          const held = deferred<Route>();
+          await page.route("**/_serverFn/**", held.resolve, { times: 1 });
+          await page.getByRole("button", { name: "Add to library" }).click();
+          return held.promise;
+        }
+        const older = await submit("Rain glass");
+        await page.getByRole("link", { name: "Calendar", exact: true }).click();
+        await expect(page.getByRole("button", { name: "Month", exact: true })).toBeVisible();
+        await page.goBack();
+        const newer = await submit("Rain station");
+        const settings = page.getByRole("dialog", { name: "Settings", exact: true });
+        const receipt = page.getByText("Rain station is already in your library.");
+        if (covered) {
+          await page.getByRole("button", { name: "Settings", exact: true }).click();
+          await expect(settings).toBeVisible();
+        }
+
+        // Simulate concurrent inserts so both real Add requests can succeed offline.
+        for (const hit of result) seedShow(hit.tmdbId, hit.name);
+        async function finish(save: Route) {
+          // Settings can still be loading when the sheet becomes visible.
+          let saved = false;
+          const refresh = page.waitForResponse(
+            (r) => {
+              if (r.request() === save.request()) saved = true;
+              return saved && r.url().includes("/_serverFn/") && r.request().method() === "GET";
+            },
+            { timeout: 4000 },
+          );
+          await save.continue();
+          await refresh;
+        }
+        try {
+          await finish(first === "older" ? older : newer);
+          if (covered) {
+            await expect(settings).toBeVisible();
+            await expect(page.getByText("Rain glass is already in your library.")).toHaveCount(0);
+            if (first === "newer") await expect(receipt).toBeAttached();
+          } else if (first === "older") {
+            expect(page.url()).toMatch(/\/search$/);
+            await expect(page.getByRole("button", { name: "Adding…" })).toBeDisabled();
+          } else {
+            await expect(page).toHaveURL(/\/show\/1002$/);
+          }
+        } finally {
+          await finish(first === "older" ? newer : older);
+        }
+        if (covered) {
+          await expect(receipt).toBeAttached();
+          await expect(settings).toBeVisible();
+          await page.goBack();
+          await expect(page).toHaveURL(/\/search$/);
+          await expect(receipt).toBeVisible();
+          return;
+        }
+        await expect(page).toHaveURL(/\/show\/1002$/);
+        await expect(receipt).toBeVisible();
+        await page.goBack();
+        await expect(page.getByRole("link", { name: /Rain station.*In library/ })).toBeFocused();
+      },
+    );
+  }
 
   for (const action of ["Add", "Remove"]) {
     test("late " + action + " keeps the user's Calendar history entry", async ({ page }) => {

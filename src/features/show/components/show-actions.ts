@@ -1,4 +1,4 @@
-import { clearReceipt } from "../../../ui/focus-visible";
+import { cancelOnInput, clearReceipt, exposed } from "../../../ui/focus-visible";
 import { previousServer } from "../previous-server";
 import type { EpisodeReceipt } from "../tracking";
 import { useWatchFeedback } from "./watch-feedback";
@@ -29,6 +29,7 @@ const messages = {
 };
 interface Submitter {
   showId: number;
+  addedAt: string;
   button: HTMLButtonElement;
   hero: Element | null;
 }
@@ -42,19 +43,31 @@ export function useShowActions(
   const pending = pendingFor(target);
   // Native disabling blurs the submitting button while a request is in flight.
   const submitter = useRef<
-    (Submitter & { top: number; scrollY: number; awaitingRefresh?: LibraryShow }) | null
+    | (Submitter & {
+        top: number;
+        scrollY: number;
+        rangeUndo: boolean;
+        awaitingRefresh?: LibraryShow;
+      })
+    | null
   >(null);
   const latestShow = useRef(show);
   useLayoutEffect(() => {
     latestShow.current = show;
-    if (pending) return;
     const origin = submitter.current;
+    if (pending) {
+      if (!origin?.rangeUndo) return;
+      return cancelOnInput(() => {
+        submitter.current = null;
+      });
+    }
     // Navigation can resolve before the refreshed show is rendered. Avoid moving
     // focus to a stale Next button that will disappear on the next render.
     if (origin?.awaitingRefresh === show) return;
     submitter.current = null;
     if (
       origin?.showId !== show.tmdbId ||
+      origin.addedAt !== show.addedAt ||
       document.activeElement !== document.body ||
       document.visibilityState !== "visible"
     )
@@ -70,14 +83,18 @@ export function useShowActions(
     // browser keeps this exact episode anchored under the reader.
     if (
       guide &&
+      !origin.rangeUndo &&
       origin.scrollY !== window.scrollY &&
       Math.abs(destination.getBoundingClientRect().top - origin.top) > 2
     )
       return;
+    // Tabbing to Undo can leave the range command above the viewport.
     destination.focus({ preventScroll: true });
+    if (origin.rangeUndo && !exposed(destination))
+      destination.scrollIntoView({ block: "nearest", behavior: "instant" });
     if (guide && destination.matches(":focus-visible")) clearReceipt(destination);
   }, [pending, show]);
-  async function apply(action: ShowAction, source: Submitter | null = null) {
+  async function apply(action: ShowAction, source: Submitter | null = null, keyboardUndo = false) {
     const isUndo = action.kind === "restore";
     if (
       !begin(
@@ -90,17 +107,22 @@ export function useShowActions(
       return;
     const button = document.activeElement;
     const before = latestShow.current;
+    const rangeUndo = isUndo && source?.button.matches(".show-range") === true;
     const origin = isUndo
-      ? source
+      ? keyboardUndo
+        ? source
+        : null
       : button instanceof HTMLButtonElement
         ? {
             showId: show.tmdbId,
+            addedAt: show.addedAt,
             button,
             hero: button.matches(".show-next") ? button.closest(".show-hero") : null,
           }
         : null;
     submitter.current = origin && {
       ...origin,
+      rangeUndo,
       top: origin.button.getBoundingClientRect().top,
       scrollY: window.scrollY,
     };
@@ -129,7 +151,7 @@ export function useShowActions(
                 action.kind === "upTo" ||
                 ((action.kind === "episode" || action.kind === "season") && action.watched),
               undo: (keyboard) => {
-                void apply({ kind: "restore", token }, keyboard ? origin : null);
+                void apply({ kind: "restore", token }, origin, keyboard);
               },
             }
           : {}),
@@ -143,13 +165,15 @@ export function useShowActions(
         });
         return;
       }
+      // Leave focus on Retry undo while the range is still unchanged.
+      if (submitter.current?.rangeUndo) submitter.current = null;
       finish(target, {
         kind: "error",
         message: error instanceof Error ? error.message : "Could not save this change.",
         ...(isUndo
           ? {
-              retry: () => {
-                void apply(action, origin);
+              retry: (keyboard) => {
+                void apply(action, source, rangeUndo ? keyboard : keyboardUndo);
               },
               undo: true,
             }

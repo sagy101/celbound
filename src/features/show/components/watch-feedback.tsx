@@ -29,7 +29,13 @@ type Result = { onKeyboardReturn?: () => void } & (
       milestone?: EpisodeReceipt["milestone"];
       undo?: (keyboard: boolean) => void;
     }
-  | { kind: "error"; message: string; retry?: () => void; undo?: true; reload?: true }
+  | {
+      kind: "error";
+      message: string;
+      retry?: (keyboard: boolean) => void;
+      undo?: true;
+      reload?: true;
+    }
 );
 type Notice = { title?: string; deadline?: number } & (
   { kind: "saving"; started: number; message: string; action: Pending } | Result
@@ -157,7 +163,7 @@ function NoticeRow({
           onClick={(event) => {
             if (!available()) return;
             returnFromCommand(event);
-            notice.retry?.();
+            notice.retry?.(event.detail === 0);
           }}
         >
           {notice.undo ? "Retry undo" : "Retry"}

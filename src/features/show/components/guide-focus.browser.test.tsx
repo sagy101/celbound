@@ -159,3 +159,155 @@ it("retains guide focus when advancing the cover changes the scroll offset", asy
     cleanup();
   }
 });
+
+it.each([
+  ["keyboard", []],
+  ["scroll", []],
+  ["refocus", []],
+  ["pointer", []],
+  ["readded", []],
+  ["scroll", ["pointer"]],
+  ["pointer", ["keyboard"]],
+  ["keyboard", ["keyboard"]],
+  ["keyboard", ["pointer", "keyboard"]],
+] as const)(
+  "returns from a distant range Undo at double text only while requested, %s with retries %j",
+  async (mode, retries) => {
+    await page.viewport(360, 800);
+    const style = document.documentElement.style;
+    const original = style.fontSize;
+    style.fontSize = "200%";
+    let release!: () => void;
+    const hold = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let attempts = 0;
+    function Guide() {
+      const [watched, setWatched] = useState(false);
+      const [addedAt, setAddedAt] = useState("2026-12-12");
+      const episodes = [1, 2, 3].map((id) =>
+        episode(id, { watched, name: "A letter from the last railway station" }),
+      );
+      return (
+        <ShowPage
+          show={series("Night Train", { episodes, addedAt })}
+          onChange={async (action) => {
+            if (action.kind === "restore") {
+              await hold;
+              if (attempts++ < retries.length) throw new Error("Could not restore.");
+              if (mode === "readded") setAddedAt("2026-12-16");
+              setWatched(false);
+              return { undo: { restored: 3, skipped: 0 } };
+            }
+            setWatched(true);
+            return { undoToken: "range" };
+          }}
+        />
+      );
+    }
+    const cleanup = mount(
+      <Shell path="/show/7" date="2026-12-14">
+        <WatchFeedback>
+          <Guide />
+        </WatchFeedback>
+      </Shell>,
+    );
+    try {
+      await document.fonts.ready;
+      const trigger = page.getByRole("button", { name: "Mark through… · Season 1" });
+      trigger.element().focus();
+      await userEvent.keyboard("{Enter}{End}{Tab}{Tab}");
+      await expect.element(page.getByRole("button", { name: "Mark through S01E03" })).toHaveFocus();
+      await userEvent.keyboard("{Enter}");
+      const undo = page.getByRole("button", { name: "Undo", exact: true });
+      await expect.element(undo).toBeEnabled();
+      await expect.element(trigger).toHaveFocus();
+      for (let i = 0; i < 12 && document.activeElement !== undo.element(); i++)
+        await userEvent.tab();
+      await expect.element(undo).toHaveFocus();
+      const button = trigger.element();
+      expect(button.getBoundingClientRect().bottom).toBeLessThan(0);
+      if (mode === "pointer") await undo.click();
+      else await userEvent.keyboard("{Enter}");
+      await expect.element(button).toBeDisabled();
+      if (mode === "scroll") {
+        document.dispatchEvent(new WheelEvent("wheel", { deltaY: -200 }));
+        window.scrollBy({ top: -200, behavior: "instant" });
+      }
+      if (mode === "refocus") {
+        const season = page.getByRole("button", { name: /^Season 1 / }).element();
+        season.focus({ preventScroll: true });
+        season.blur();
+      }
+      const before = button.getBoundingClientRect().top;
+      release();
+      for (const input of retries) {
+        const retry = page.getByRole("button", { name: "Retry undo" });
+        await expect.element(retry, { timeout: 800 }).toHaveFocus();
+        if (input === "pointer") await retry.click();
+        else await userEvent.keyboard("{Enter}");
+      }
+      await expect.element(page.getByText(/Watch history restored/)).toBeVisible();
+      if ((retries.at(-1) ?? mode) === "keyboard") {
+        await expect.element(button, { timeout: 700 }).toHaveFocus();
+        const box = button.getBoundingClientRect();
+        for (const y of [box.top + 1, box.bottom - 1]) {
+          expect(button.contains(document.elementFromPoint(box.left + box.width / 2, y))).toBe(
+            true,
+          );
+        }
+      } else {
+        expect(button).not.toHaveFocus();
+        expect(button.getBoundingClientRect().bottom).toBeLessThan(0);
+        // The cover can resize while the browser anchors the guide.
+        if (retries.length)
+          expect(Math.abs(button.getBoundingClientRect().top - before)).toBeLessThanOrEqual(2);
+      }
+    } finally {
+      cleanup();
+      style.fontSize = original;
+    }
+  },
+);
+
+it("keeps an offscreen episode unfocused after pointer Undo and keyboard Retry undo", async () => {
+  await page.viewport(360, 800);
+  const style = document.documentElement.style;
+  const original = style.fontSize;
+  style.fontSize = "200%";
+  let restores = 0;
+  const cleanup = mount(
+    <Shell path="/show/7" date="2026-12-14">
+      <WatchFeedback>
+        <ShowPage
+          show={show}
+          onChange={(action) => {
+            if (action.kind !== "restore") return Promise.resolve({ undoToken: "episode" });
+            if (++restores === 1) return Promise.reject(new Error("Could not restore."));
+            return Promise.resolve({ undo: { restored: 1, skipped: 0 } });
+          }}
+        />
+      </WatchFeedback>
+    </Shell>,
+  );
+  try {
+    await document.fonts.ready;
+    const tick = page.getByRole("button", { name: "Mark S01E22 watched", exact: true }).element();
+    tick.focus();
+    await userEvent.keyboard("{Enter}");
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await expect.element(undo).toBeEnabled();
+    window.scrollBy({ top: 1500, behavior: "instant" });
+    expect(tick.getBoundingClientRect().bottom).toBeLessThan(0);
+    const place = window.scrollY;
+    await undo.click();
+    await expect.element(page.getByRole("button", { name: "Retry undo" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByText(/Watch history restored/)).toBeVisible();
+    expect(tick).not.toHaveFocus();
+    expect(window.scrollY).toBe(place);
+  } finally {
+    cleanup();
+    style.fontSize = original;
+  }
+});

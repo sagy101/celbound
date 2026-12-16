@@ -132,3 +132,51 @@ it.each([
     /outside scheduled edition/,
   );
 });
+
+it.each([
+  { position: 2, lead: false },
+  { position: 1, lead: true },
+])("rejects conflicting first placement in either alias order %j", (placement) => {
+  const calendar = syntheticCalendar();
+  calendar.editions = calendar.editions.slice(0, 3);
+  const schedule = assign(calendar);
+  const [first, last] = schedule.pairs.flat();
+  if (!first || !last) throw Error("Missing scheduled pair");
+  const view = {
+    id: 1,
+    tmdbId: 91,
+    at: first.publishedAt + 1000,
+    position: 1,
+    lead: false,
+    foreground: true,
+    priorWatches: 0,
+    kind: "action",
+  };
+  const alias = { ...view, id: 2, ...placement };
+  const asOf = last.publishedAt;
+  function observations(...views: (typeof view)[]) {
+    const pairs = schedule.pairs.map((pair) =>
+      pair.map((edition) => ({
+        ...edition,
+        served: edition.assigned,
+        fallback: null,
+        views: edition === first ? views : [],
+      })),
+    );
+    return { version: 1, source: "synthetic", pairs, asOf, outcomes: [] };
+  }
+  for (const input of [observations(view, alias), observations(alias, view)]) {
+    expect.soft(() => trial(input)).toThrow(/conflicting placement/i);
+    expect.soft(() => verifiedTrial(input, calendar, schedule)).toThrow(/conflicting placement/i);
+  }
+  const valid = observations(
+    { ...alias, at: view.at + 1 },
+    { ...alias, foreground: false },
+    view,
+    { ...view },
+    { ...view, id: 3 },
+  );
+  const report = verifiedTrial(valid, calendar, schedule);
+  expect(report.coverage).toMatchObject({ uniqueViews: 1, unqualified: 1 });
+  expect(report.assigned[first.assigned].positions).toEqual([1, 0, 0, 0, 0, 0]);
+});

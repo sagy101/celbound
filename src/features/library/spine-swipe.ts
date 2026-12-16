@@ -1,3 +1,5 @@
+import { viewportZoomed } from "../../ui/viewport-zoom";
+
 type Action = "watch" | "unwatch";
 const threshold = 96;
 
@@ -21,7 +23,7 @@ function blocked() {
   return (
     document.hidden ||
     document.getSelection()?.isCollapsed === false ||
-    (window.visualViewport?.scale ?? 1) > 1 ||
+    viewportZoomed() ||
     !!document.querySelector("dialog[open], [aria-modal=true]")
   );
 }

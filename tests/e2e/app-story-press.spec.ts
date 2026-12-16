@@ -1,3 +1,4 @@
+import { expectZoomPan } from "./zoom-pan";
 import { expect, test } from "@playwright/test";
 
 test.use({
@@ -101,6 +102,9 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       if (!pass) throw Error("Requires isolated browser test");
       await page.setViewportSize({ width: 360, height: 800 });
       await page.emulateMedia({ reducedMotion });
+      await page.route("**/*", (route) =>
+        new URL(route.request().url()).hostname === "127.0.0.1" ? route.continue() : route.abort(),
+      );
       await page.goto("/");
       await page.getByLabel("Passphrase").fill(pass);
       await page.getByRole("button", { name: "Unlock" }).tap();
@@ -141,6 +145,20 @@ for (const reducedMotion of ["reduce", "no-preference"] as const) {
       expect.soft(await ink()).toBe(resting);
       await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect(page).toHaveURL(/\/discover$/);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expectZoomPan(volume);
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await expect(page).toHaveURL(/\/discover$/);
+      const box = await volume.boundingBox();
+      if (!box) throw Error("Missing cover");
+      for (let dx = 0; dx <= 90; dx += 15) {
+        await session.send("Input.dispatchTouchEvent", {
+          type: dx ? "touchMove" : "touchStart",
+          touchPoints: [{ x: box.x + box.width / 2 - dx, y: box.y + box.height / 2 }],
+        });
+      }
+      expect(await ink()).not.toBe(resting);
+      await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
       await expect(page.getByRole("dialog")).toHaveCount(0);
       for (const distance of [35, 50, 70, 90, 110, 130]) {
         await session.send("Input.dispatchTouchEvent", {

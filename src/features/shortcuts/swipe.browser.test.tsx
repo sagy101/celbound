@@ -1,3 +1,4 @@
+import { swipeAtScale, zoomGestures } from "../../tests/swipe-zoom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cdp, page } from "vitest/browser";
 import { mount } from "../show/components/catalog-fixture";
@@ -394,3 +395,40 @@ it("keeps a reduced motion swipe still while changing chapters on release", asyn
     await browser.send("Emulation.setEmulatedMedia", { features: [] });
   }
 });
+
+it.each(zoomGestures)("respects $name on a chapter swipe", (gesture) => {
+  swipeAtScale(surface("main > section"), 280, 120, 150, gesture);
+  if (gesture.allowed) expect(go).toHaveBeenCalledExactlyOnceWith("/discover");
+  else expect(go).not.toHaveBeenCalled();
+});
+
+it.each(["move", "release"])(
+  "clears the fold on %s when Save Data starts during a header swipe",
+  async (step) => {
+    const browser = cdp();
+    const title = surface(".appbar h1");
+    const start = title.getBoundingClientRect().x;
+    const incoming = surface('.mast nav a[href="/discover"]');
+    dispatch("touchstart", 260, 42, ".appbar h1");
+    dispatch("touchmove", 160, 42, ".appbar h1");
+    expect(paperWidth(incoming)).toBeGreaterThan(0);
+    expect(title.getBoundingClientRect().x).toBeLessThan(start);
+    try {
+      await browser.send("Emulation.setDataSaverOverride", { dataSaverEnabled: true });
+      if (step === "move") {
+        dispatch("touchmove", 115, 42, ".appbar h1");
+        expect.soft(paperWidth(incoming)).toBe(0);
+        expect.soft(title.getBoundingClientRect().x).toBe(start);
+        expect(incoming).toHaveAttribute("data-approaching");
+        expect(go).not.toHaveBeenCalled();
+      }
+      dispatch("touchend", step === "move" ? 115 : 160, 42, ".appbar h1");
+      expect.soft(paperWidth(incoming)).toBe(0);
+      expect.soft(title.getBoundingClientRect().x).toBe(start);
+      expect(incoming).not.toHaveAttribute("data-approaching");
+      expect(go).toHaveBeenCalledExactlyOnceWith("/discover");
+    } finally {
+      await browser.send("Emulation.setDataSaverOverride", {});
+    }
+  },
+);

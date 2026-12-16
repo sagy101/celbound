@@ -37,7 +37,7 @@ Read the file with a private editor. Never source it in a shell. In the service�
 | `PORT` | `3000` |
 | `APP_VERSION` | The publisher’s version or the installation label below. Update it with every upload. |
 
-If the publisher supplied no version, use the full SHA-256 digest of the original archive as the installation label. Run `sha256sum source.tar` on your computer in the download directory, substituting the archive’s filename. Copy the 64 hexadecimal characters only. Compare with the publisher’s digest when available and stop on a mismatch. A local digest does not authenticate the publisher. Keep the label and matching archive for recovery.
+If the publisher supplied no version, use your [source ID](../README.md#unpack-the-source) as the installation label. For a Git clone, upload a clean export and record its full commit hash. For a downloaded archive, use its full SHA-256 digest. Run `sha256sum source.tar` on your computer in the download directory, substituting the archive’s filename. Copy the 64 hexadecimal characters only. Compare with the publisher’s digest when available and stop on a mismatch. A local digest does not authenticate the publisher. Keep the label and matching source for recovery.
 
 ## Deploy and verify
 

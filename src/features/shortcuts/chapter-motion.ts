@@ -48,7 +48,9 @@ export function pullPage(distance: number, tab: number) {
   // Measure before moving the sheet. Scrolling may leave only part of the header visible.
   const moving = canAnimate();
   const header = moving ? issue.querySelector(".appbar")?.getBoundingClientRect() : null;
-  if (previous && previous !== target) {
+  // Save Data can turn on mid-drag. Clear the moving sheet but keep the destination.
+  if (!moving && issue.hasAttribute("data-pulling")) releasePage();
+  else if (previous && previous !== target) {
     retract(previous);
   }
   target.dataset.approaching = distance < 0 ? "next" : "previous";
@@ -82,6 +84,10 @@ function retract(tab: HTMLElement) {
   tab.removeAttribute("data-approaching");
   tab.style.removeProperty("--fold-width");
   if (!tab.hasAttribute("data-leaf")) return;
+  if (!canAnimate() && !tab.hasAttribute("data-turn")) {
+    tab.removeAttribute("data-leaf");
+    return;
+  }
   const folds = tab
     .getAnimations({ subtree: true })
     .filter(

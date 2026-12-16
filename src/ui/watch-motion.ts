@@ -1,4 +1,5 @@
-const canMove = () => matchMedia("(prefers-reduced-motion: no-preference)").matches;
+import { canAnimate } from "./effects/motion-policy";
+
 export function stopWatch(root: Element) {
   root.getAnimations({ subtree: true }).forEach((animation) => {
     if (animation.id.startsWith("watch-")) animation.cancel();
@@ -10,7 +11,7 @@ export function stopWatch(root: Element) {
 
 // Supply only an inert text copy. Position its wrapper and clip both titles in the same slot.
 export function rollWatch(copy: Element, forward: boolean, title?: Node) {
-  if (!canMove()) return;
+  if (!canAnimate()) return;
   if (title instanceof HTMLElement) {
     // Only the new episode is actionable or announced. The outgoing print is inert.
     title.setAttribute("aria-hidden", "true");
@@ -37,7 +38,7 @@ export function rollWatch(copy: Element, forward: boolean, title?: Node) {
 
 const easing = "cubic-bezier(.18,.76,.28,1)";
 export function stampWatch(tick: Element, forward: boolean, undo = false) {
-  if (!canMove()) return;
+  if (!canAnimate()) return;
   const path = tick.querySelector("path");
   path?.animate(
     [
@@ -80,7 +81,7 @@ export function stampWatch(tick: Element, forward: boolean, undo = false) {
 }
 
 export function fillWatch(progress: Element, from: number, to: number) {
-  if (!canMove() || from === to) return;
+  if (!canAnimate() || from === to) return;
   progress.animate(
     [{ transform: `scaleX(${String(from)})` }, { transform: `scaleX(${String(to)})` }],
     { id: "watch-fill", duration: 320, easing },

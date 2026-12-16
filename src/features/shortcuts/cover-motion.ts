@@ -1,7 +1,6 @@
-const permitted = () =>
-  window.matchMedia("(prefers-reduced-motion: no-preference)").matches &&
-  !document.hidden &&
-  !document.querySelector("dialog[open]");
+import { canAnimate, observeMotion } from "../../ui/effects/motion-policy";
+
+const permitted = () => canAnimate() && !document.querySelector("dialog[open]");
 
 function poster(path: string, show: string) {
   const selector =
@@ -30,11 +29,14 @@ function settle(image: HTMLImageElement, from: DOMRect, to: DOMRect) {
 export function coverMotion() {
   let source: { show: string; to: string; at: number; src: string; box: DOMRect } | undefined;
   let running: Animation | undefined;
+  let release: (() => void) | undefined;
   let frame = 0;
   // A scroll event may come from restoring the saved shelf position on Back.
-  const events = ["pointerdown", "keydown", "wheel", "visibilitychange"];
+  const events = ["pointerdown", "keydown", "wheel"];
   function cancel() {
     source = undefined;
+    release?.();
+    release = undefined;
     cancelAnimationFrame(frame);
     if (running) {
       running.onfinish = null;
@@ -51,6 +53,7 @@ export function coverMotion() {
     const cover = poster(from, show);
     if (!cover) return;
     source = { show, to, at: performance.now(), src: cover.src, box: cover.box };
+    release = observeMotion(cancel);
     for (const event of events) document.addEventListener(event, cancel, { passive: true });
   }
   function finish(path: string) {

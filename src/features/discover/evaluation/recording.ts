@@ -4,7 +4,7 @@ import { schedule } from "./draw-schedule";
 import { z } from "zod";
 import { rankingApiVersion } from "../../../integrations/anthropic/client";
 import { arm as variant, pilotPlan, type RequestBody } from "./budget";
-import { digest, draw, pair, type Frozen } from "./snapshot";
+import { checkDraws, digest, draw, pair, type Frozen } from "./snapshot";
 
 const hash = z.hash("sha256");
 const id = z.int().positive();
@@ -88,23 +88,38 @@ export function attachRecording(
   expected: object,
   recording: object,
 ) {
+  return prepareRecording(input, expected, recording).attach(labels);
+}
+
+export function prepareRecording(input: Frozen, expected: object, recording: object) {
   const { plan, result } = receiptSchema.parse(expected);
   const saved = resultSchema.parse(recording);
   if (plan.snapshot !== input.sha256 || saved.planHash !== digest(plan) || result !== digest(saved))
     throw Error("Ranking receipt mismatch");
-  const rows = pair(input, labels);
-  if (saved.rows.length !== rows.length) throw Error("Missing ranking rows");
+  if (saved.rows.length !== input.cases.length) throw Error("Missing ranking rows");
   const requests = new Set(plan.requests.map((r) => r.caseId));
   if (requests.size !== plan.requests.length) throw Error("Repeated request");
-  const outcomes = rows.map(({ row }, index) => {
+  input.cases.forEach((row, index) => {
     const current = saved.rows[index];
     const count = requests.delete(row.caseId) ? plan.draws : 0;
     if (current?.caseId !== row.caseId || current.draws.length !== count)
       throw Error("Mismatched ranking draws");
-    return { ...row, draws: current.draws };
+    checkDraws(input, index, current.draws);
   });
   if (requests.size) throw Error("Unmatched request");
-  const joined = { sha256: input.sha256, outcomes };
-  pair(input, joined);
-  return joined;
+  function attach(labels: object) {
+    const outcomes = pair(input, labels).map(({ row }, i) => {
+      const current = saved.rows[i];
+      if (current?.caseId !== row.caseId) throw Error("Mismatched ranking draws");
+      const draws = current.draws.map((draw) =>
+        "order" in draw ? { order: [...draw.order] } : { failure: draw.failure },
+      );
+      return { ...row, draws };
+    });
+    return { sha256: input.sha256, outcomes };
+  }
+  const failures = saved.rows.flatMap((row) =>
+    row.draws.flatMap((draw) => ("failure" in draw ? [draw.failure] : [])),
+  );
+  return { failures, attach };
 }

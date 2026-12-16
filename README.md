@@ -60,11 +60,31 @@ Dotted lines show optional services. You can use Discover with local ranking, le
 
 ### Unpack the source
 
-Compare the archive’s SHA-256 digest with the separately supplied release record when available. Stop on a mismatch. The included `SHA256SUMS` covers third-party notices and licenses only.
+Choose one way to get [sagy101/celbound](https://github.com/sagy101/celbound). Keep the source ID below for recovery. Use the publisher’s version as your installation label if supplied. Otherwise, use the source ID.
 
-Download the source from [sagy101/celbound](https://github.com/sagy101/celbound) and extract it into a new empty directory, keeping hidden files. If you cloned the repository instead, record the exact commit with `git rev-parse HEAD` and use that as your version. Open the folder containing `compose.yaml` and `Dockerfile`. Save the archive digest for recovery. For Compose, record the matching image ID with your [first backup](./docs/recovery.md).
+**Downloaded archive.** In the download directory, run this command with your archive’s filename.
 
-**Identify the release.** Use the publisher’s version when supplied. Otherwise, record the full SHA-256 digest of the original archive as your installation label. For example, run `sha256sum source.tar` in the download directory, substituting the archive’s filename. Use the 64 hexadecimal characters only. A locally calculated digest identifies the bytes you received and does not authenticate the publisher. On Railway, set `APP_VERSION` to the version or label you recorded. The default local build reports `dev` at `/health` and `package.json` uses `0.0.0`.
+```sh
+sha256sum source.tar
+```
+
+The source ID is the full 64-character digest. Compare it with the separately supplied digest for that archive when available. **Stop on a mismatch.** A local digest alone cannot authenticate the publisher. The included `SHA256SUMS` covers third-party notices and licenses only. Keep the original archive and extract it into a new empty directory, including hidden files.
+
+**Git clone.** Check out the revision you want. From the clone’s root, run this in Bash to export only committed files, excluding local edits and untracked files.
+
+```bash
+(
+  set -eo pipefail
+  commit="$(git rev-parse --verify 'HEAD^{commit}')"
+  release="$(mktemp -d "$HOME/celbound.XXXXXXXX")"
+  git archive --format=tar "$commit" | tar -xf - -C "$release"
+  printf '%s\n' "$commit" "$release"
+)
+```
+
+Stop on any error. The first line is your source ID, the full commit hash. The second is the clean release directory. Use that directory for builds and uploads.
+
+**Both paths.** Open the release folder containing `compose.yaml` and `Dockerfile`. On Railway, set `APP_VERSION` to your installation label. For Compose, save the source ID, label and matching image ID with your [first backup](./docs/recovery.md). The default local build reports `dev` at `/health` and `package.json` uses `0.0.0`.
 
 Keep credentials outside the release and all Git repositories. For both Compose and Railway, setup rejects a private file if its directory or any parent contains a `.git` entry or a `Dockerfile`. If refused, choose a fresh private directory outside those trees and follow the recovery steps for your installation.
 

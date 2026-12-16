@@ -1,3 +1,4 @@
+import { expectZoomPan } from "./zoom-pan";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator } from "@playwright/test";
 import Database from "better-sqlite3";
@@ -89,6 +90,10 @@ test("Spines taps and swipes change one episode in place and Undo preserves impo
       .withRules(["label-content-name-mismatch"])
       .analyze();
     expect(labels.violations).toEqual([]);
+
+    await expectZoomPan(link);
+    await checkTargets("02", "01");
+    expect(snapshot()).toEqual(original);
 
     await swipe(link, "right");
     await checkTargets("03", "02");

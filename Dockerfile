@@ -41,7 +41,8 @@ RUN chmod 755 /usr/local/bin/docker-entrypoint.sh
 # Keep the source notices readable outside the served application and data volume.
 COPY LICENSE THIRD-PARTY-NOTICES.md SHA256SUMS /usr/share/doc/celbound/
 COPY licenses/ /usr/share/doc/celbound/licenses/
-RUN cd /usr/share/doc/celbound && sha256sum --check --quiet SHA256SUMS && chmod -R a=rX .
+RUN --mount=type=bind,source=scripts/verify-notices.ts,target=/tmp/verify-notices.ts \
+    cd /usr/share/doc/celbound && node /tmp/verify-notices.ts && chmod -R a=rX .
 EXPOSE 3000
 ENTRYPOINT ["docker-entrypoint.sh"]
 CMD ["node", ".output/server/index.mjs"]

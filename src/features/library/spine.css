@@ -8,10 +8,12 @@
   isolation: isolate;
   border-radius: 4px 11px 11px 4px;
 }
+:where([data-unzoomed]) .library-grid [data-spine] > a {
+  touch-action: pan-y pinch-zoom;
+}
 .library-grid [data-spine] > a {
   grid-area: 1/1/3/2;
   min-width: 0;
-  touch-action: pan-y pinch-zoom;
   border-radius: 4px 0 0 4px;
 }
 .library-grid [data-spine] > :focus-visible {

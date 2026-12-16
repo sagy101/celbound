@@ -1,3 +1,4 @@
+import { viewportZoomed } from "../../ui/viewport-zoom";
 import { destinations } from "../../ui/destinations";
 import { chapterIndex, pullPage, releasePage } from "./chapter-motion";
 
@@ -51,7 +52,7 @@ function blocked() {
   return (
     !!document.querySelector("dialog[open], [aria-modal=true]") ||
     document.getSelection()?.isCollapsed === false ||
-    (window.visualViewport?.scale ?? 1) > 1 ||
+    viewportZoomed() ||
     !window.matchMedia("(max-width: 1023px)").matches
   );
 }

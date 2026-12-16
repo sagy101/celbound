@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local CI: verifies one commit in a clean, throwaway worktree, the same way ci.yml does
+# Local CI: verifies one commit in a clean, throwaway worktree, using pinned local tools
 # (frozen install, full gate, coverage, build, and /health smoke with and without Docker).
 # With --post, it records the result on GitHub as a "local-ci" commit status,
 # so PRs show a real check without Actions.
@@ -125,9 +125,10 @@ docker_smoke() (
   jq -se --arg version "$sha" 'length == 1 and .[0].status == "ok" and .[0].version == $version' <<< "$body"
 )
 
-run "Private output exclusions" scripts/check-private-outputs.sh
+run "Private output exclusions" x scripts/check-private-outputs.sh
 run "Docker build" docker_build
 run "Docker /health smoke" docker_smoke
+run "Compose persistence and installer checks" timeout --kill-after=20s 180 "$mise_bin" exec -- bash scripts/compose-smoke.sh "$image"
 run "Offline private comparison CLI" "$work/scripts/smoke-operator.sh" "$image"
 run "Offline backup restore" timeout --kill-after=5s 120 "$mise_bin" exec -- "$work/scripts/backup-drill.sh" "$image"
 

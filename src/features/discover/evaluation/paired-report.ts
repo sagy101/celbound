@@ -3,7 +3,7 @@ import { captureSummary } from "./capture-summary";
 import { costReport } from "./cost-report";
 import { comparisonBallots } from "./inputs";
 import { pairedInterval } from "./paired-interval";
-import { attachRecording, receiptSchema, verifyRecordingPlan } from "./recording";
+import { prepareRecording, receiptSchema, verifyRecordingPlan } from "./recording";
 import { eligibleStart, metrics, pairedPointDelta, replay, summarizePairs } from "./replay";
 import { digest, readFrozen, type Frozen } from "./snapshot";
 
@@ -81,88 +81,107 @@ export async function pairedReport(
   capture?: object,
   families?: Families,
 ) {
+  const labels = structuredClone(observations);
+  const score = await preparePairedReport(manifest, reference, variant, capture, families);
+  return score(labels);
+}
+
+// Validate the entire capture before a held-out caller opens either outcome source.
+export async function preparePairedReport(
+  manifest: Frozen,
+  reference: Evidence,
+  variant: Evidence,
+  capture?: object,
+  families?: Families,
+) {
   const familyMap = families && new Map(families);
-  const [labels, incumbent, challenger, summary] = structuredClone([
-    observations,
-    reference,
-    variant,
-    capture,
-  ] as const);
+  const [incumbent, challenger, summary] = structuredClone([reference, variant, capture] as const);
   if (incumbent.arm === challenger.arm) throw Error("Choose two distinct policies");
   const input = readFrozen(JSON.stringify(manifest));
   const ballots = await comparisonBallots(input);
-  async function score(evidence: Evidence) {
+  function prepare(evidence: Evidence) {
     const policy = arm.parse(evidence.arm);
     const receipt = receiptSchema.parse(evidence.receipt);
     const { draws, run } = receipt.plan;
     const expected = verifyRecordingPlan(input, ballots, receipt.plan, policy);
-    const outcomes = attachRecording(input, labels, receipt, evidence.recorded);
-    const result = await replay(input, outcomes);
+    const recording = prepareRecording(input, receipt, evidence.recorded);
     return {
       draws,
-      cases: result.cases,
-      outcomes: outcomes.outcomes,
       run,
+      ...recording,
       requests: new Map(expected.requests.map((r) => [r.caseId, r.sha256])),
+      summary: { arm: policy, receipt: digest(receipt) },
+    };
+  }
+  const a = prepare(incumbent);
+  const b = prepare(challenger);
+  if (a.draws !== b.draws) throw Error("Unequal draws per case");
+  if (digest(a.run ?? {}) !== digest(b.run ?? {})) throw Error("Policies came from different runs");
+  const verified = summary === undefined ? null : captureSummary(summary, input, ballots, a, b);
+  async function score(policy: ReturnType<typeof prepare>, attached: ReturnType<typeof a.attach>) {
+    const result = await replay(input, attached);
+    return {
+      ...policy,
+      cases: result.cases,
       summary: {
-        arm: policy,
-        receipt: digest(receipt),
+        ...policy.summary,
         attempts: result.draws,
         fallbacks: result.fallbacks,
         uncredited: result.uncredited,
       },
     };
   }
-  const control = await score(incumbent);
-  const trial = await score(challenger);
-  if (control.draws !== trial.draws) throw Error("Unequal draws per case");
-  if (digest(control.run ?? {}) !== digest(trial.run ?? {}))
-    throw Error("Policies came from different runs");
-  const changed = new Set<number>();
-  for (const [id, hash] of trial.requests) if (control.requests.get(id) !== hash) changed.add(id);
-  const matches: Match[] = [];
-  for (const [i, c] of trial.cases.entries()) {
-    const other = control.cases[i];
-    if (other?.caseId !== c.caseId || c.draws.length !== other.draws.length)
-      throw Error("Unmatched replay");
-    if (eligibleStart(c) && c.draws.length) matches.push({ incumbent: other, challenger: c });
-  }
-  const all = summarize(input, matches, familyMap);
-  const verified =
-    summary === undefined ? null : captureSummary(summary, input, ballots, control, trial);
-  return {
-    version: 1,
-    source: "paired offline replay",
-    schedule: control.run?.schedule ?? null,
-    verdict: "inconclusive",
-    apiCalls: 0,
-    costUsd: 0,
-    capture: verified,
-    ...(verified ? { costs: costReport(verified) } : {}),
-    sha256: input.sha256,
-    labelsHash: digest(labels),
-    snapshots: input.cases.length,
-    ballots: ballots.length,
-    eligibleStarts: trial.cases.filter(eligibleStart).length,
-    drawsPerBallot: trial.draws,
-    local: all.local,
-    incumbent: { ...control.summary, scores: all.incumbent },
-    challenger: { ...trial.summary, scores: all.challenger },
-    paired: all.paired,
-    contrast: contrast(input, matches, changed, ballots.length, familyMap),
-    ...(familyMap ? { againstLocal: difference(input, matches, familyMap, true) } : {}),
-    uncertainty: all.uncertainty,
-    pools: {
-      small: summarize(
-        input,
-        matches.filter(({ incumbent }) => incumbent.eligible <= 6),
-        familyMap,
-      ),
-      large: summarize(
-        input,
-        matches.filter(({ incumbent }) => incumbent.eligible > 6),
-        familyMap,
-      ),
-    },
+  return async (observations: object) => {
+    // Snapshot both attachments and their label hash before either replay yields.
+    const labelsHash = digest(observations);
+    const baseline = a.attach(observations);
+    const alternative = b.attach(observations);
+    const control = await score(a, baseline);
+    const trial = await score(b, alternative);
+    const changed = new Set<number>();
+    for (const [id, hash] of trial.requests) if (control.requests.get(id) !== hash) changed.add(id);
+    const matches: Match[] = [];
+    for (const [i, c] of trial.cases.entries()) {
+      const other = control.cases[i];
+      if (other?.caseId !== c.caseId || c.draws.length !== other.draws.length)
+        throw Error("Unmatched replay");
+      if (eligibleStart(c) && c.draws.length) matches.push({ incumbent: other, challenger: c });
+    }
+    const all = summarize(input, matches, familyMap);
+    return {
+      version: 1,
+      source: "paired offline replay",
+      schedule: control.run?.schedule ?? null,
+      verdict: "inconclusive",
+      apiCalls: 0,
+      costUsd: 0,
+      capture: structuredClone(verified),
+      ...(verified ? { costs: costReport(verified) } : {}),
+      sha256: input.sha256,
+      labelsHash,
+      snapshots: input.cases.length,
+      ballots: ballots.length,
+      eligibleStarts: trial.cases.filter(eligibleStart).length,
+      drawsPerBallot: trial.draws,
+      local: all.local,
+      incumbent: { ...control.summary, scores: all.incumbent },
+      challenger: { ...trial.summary, scores: all.challenger },
+      paired: all.paired,
+      contrast: contrast(input, matches, changed, ballots.length, familyMap),
+      ...(familyMap ? { againstLocal: difference(input, matches, familyMap, true) } : {}),
+      uncertainty: all.uncertainty,
+      pools: {
+        small: summarize(
+          input,
+          matches.filter(({ incumbent }) => incumbent.eligible <= 6),
+          familyMap,
+        ),
+        large: summarize(
+          input,
+          matches.filter(({ incumbent }) => incumbent.eligible > 6),
+          familyMap,
+        ),
+      },
+    };
   };
 }

@@ -1,6 +1,6 @@
 import "./chapter-motion.css";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { cdp, page } from "vitest/browser";
 import { coverMotion } from "./cover-motion";
 
 const path = "/show/50";
@@ -51,27 +51,83 @@ it.each([true, false])(
     expect(effects()).toHaveLength(0);
   },
 );
-it.each([
-  "reduced",
-  "offscreen",
-  "spines",
-  "different art",
-  "wrong title",
-  "interrupted",
-  "too late",
-])("leaves a simple cut for %s", async (reason) => {
-  const source = await cover(true);
-  if (reason === "offscreen") source.style.top = "-400px";
-  if (reason === "spines") gallery.dataset.layout = "Spines";
-  if (reason === "reduced")
-    vi.spyOn(window, "matchMedia").mockReturnValue(window.matchMedia("not all"));
-  motion.start("/library", reason === "wrong title" ? "/show/51" : path);
-  if (reason === "interrupted") motion.cancel();
-  if (reason === "too late") vi.spyOn(performance, "now").mockReturnValue(performance.now() + 1000);
-  await cover(false, reason === "different art" ? "/issue-panels.webp" : undefined);
+it.each(["offscreen", "spines", "different art", "wrong title", "interrupted", "too late"])(
+  "leaves a simple cut for %s",
+  async (reason) => {
+    const source = await cover(true);
+    if (reason === "offscreen") source.style.top = "-400px";
+    if (reason === "spines") gallery.dataset.layout = "Spines";
+    motion.start("/library", reason === "wrong title" ? "/show/51" : path);
+    if (reason === "interrupted") motion.cancel();
+    if (reason === "too late")
+      vi.spyOn(performance, "now").mockReturnValue(performance.now() + 1000);
+    await cover(false, reason === "different art" ? "/issue-panels.webp" : undefined);
+    motion.finish(path);
+    await new Promise(requestAnimationFrame);
+    expect(effects()).toHaveLength(0);
+  },
+);
+
+for (const phase of ["start", "arrival"]) {
+  it.each(["Save Data", "2 GB of memory", "reduced motion", "an open dialog"])(
+    "skips the transfer with %s at " + phase,
+    async (policy) => {
+      const dialog = document.createElement("dialog");
+      const block = async (enabled: boolean) => {
+        if (policy === "Save Data") {
+          await cdp().send(
+            "Emulation.setDataSaverOverride",
+            enabled ? { dataSaverEnabled: true } : {},
+          );
+        } else if (policy === "2 GB of memory") {
+          if (enabled)
+            Object.defineProperty(navigator, "deviceMemory", { configurable: true, value: 2 });
+          else Reflect.deleteProperty(navigator, "deviceMemory");
+        } else if (policy === "reduced motion") {
+          await cdp().send("Emulation.setEmulatedMedia", {
+            features: enabled ? [{ name: "prefers-reduced-motion", value: "reduce" }] : [],
+          });
+        } else if (enabled) {
+          document.body.append(dialog);
+          dialog.show();
+        } else dialog.remove();
+      };
+      try {
+        await cover(true);
+        if (phase === "start") await block(true);
+        motion.start("/library", path);
+        await block(phase === "arrival");
+        await cover(false);
+        motion.finish(path);
+        await new Promise(requestAnimationFrame);
+        expect(effects()).toHaveLength(0);
+      } finally {
+        await block(false);
+      }
+    },
+  );
+}
+
+it("stops an active transfer when reduced motion turns on", async () => {
+  await cover(true);
+  motion.start("/library", path);
+  const target = await cover(false);
   motion.finish(path);
   await new Promise(requestAnimationFrame);
-  expect(effects()).toHaveLength(0);
+  const transfer = effects()[0];
+  if (!transfer) throw Error("Expected a running transfer");
+  transfer.pause();
+  const independent = target.animate([{ opacity: 0.8 }, { opacity: 1 }], 5000);
+  try {
+    await cdp().send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+    });
+    await expect.poll(() => transfer.playState, { timeout: 500 }).toBe("idle");
+    expect(independent.playState).toBe("running");
+  } finally {
+    independent.cancel();
+    await cdp().send("Emulation.setEmulatedMedia", { features: [] });
+  }
 });
 
 it.each(["wheel", "pointerdown", "keydown", "visibilitychange"])(

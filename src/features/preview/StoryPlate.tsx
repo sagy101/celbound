@@ -1,3 +1,4 @@
+import { viewportZoomed } from "../../ui/viewport-zoom";
 import { useLayoutEffect, useRef, type Touch, type TouchEvent } from "react";
 import { CatalogImage } from "../../ui/catalog-image";
 import type { Guide } from "./StoryGuide";
@@ -64,9 +65,6 @@ function UnprintedJacket() {
   );
 }
 
-// Chromium can report an unzoomed viewport one float32 step above 1.
-const unzoomedScale = 1 + 2 ** -23;
-
 interface Pull {
   start: Touch;
   guide: Guide;
@@ -95,6 +93,17 @@ export function StoryPlate({
 
   useGestureCancel(reset);
 
+  // A second finger can land and lift outside the plate between two local events.
+  useLayoutEffect(() => {
+    function interrupt(event: globalThis.TouchEvent) {
+      if (pull.current && event.touches.length > 1) reset();
+    }
+    document.addEventListener("touchstart", interrupt, { capture: true, passive: true });
+    return () => {
+      document.removeEventListener("touchstart", interrupt, true);
+    };
+  }, []);
+
   // Leave browser edges, vertical scrolling and pinch zoom to the browser.
   function begin(event: TouchEvent<HTMLDivElement>) {
     reset();
@@ -105,7 +114,7 @@ export function StoryPlate({
       !start ||
       start.clientX < 32 ||
       start.clientX > innerWidth - 32 ||
-      (window.visualViewport?.scale ?? 1) > unzoomedScale
+      viewportZoomed()
     )
       return;
     pull.current = { start, direction: 0, guide };
@@ -153,7 +162,7 @@ export function StoryPlate({
       !guide ||
       !action?.direction ||
       event.touches.length ||
-      (window.visualViewport?.scale ?? 1) > unzoomedScale ||
+      viewportZoomed() ||
       finger?.identifier !== action.start.identifier
     )
       return;
