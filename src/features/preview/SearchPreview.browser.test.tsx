@@ -73,6 +73,9 @@ it("offers the Search series trailer without opening a player until Play", async
     await story.getByRole("button", { name: "Play trailer" }).click();
     await expect.poll(() => frame()?.src).toContain("/embed/DemoVideo00?");
     expect(frame()?.src).toContain("mute=1");
+    await expect
+      .element(story.getByText("Use the speaker for sound. No video? Try YouTube."))
+      .toBeVisible();
     await userEvent.keyboard("{Escape}");
     await expect.element(result).toHaveFocus();
     expect(document.querySelector("iframe")).toBeNull();
