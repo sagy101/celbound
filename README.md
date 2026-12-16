@@ -219,7 +219,7 @@ Each report should show `"apiCalls": 0` and `"costUsd": 0`. You can run these ex
 
 ## Backups and recovery
 
-**Railway.** See [Protect the library](./docs/railway.md#protect-the-library) for snapshots, upgrades and restore. Lost your passphrase? Follow [If startup fails](./docs/railway.md#if-startup-fails) to replace both sign-in values together.
+**Railway.** See [Protect the library](./docs/railway.md#protect-the-library) for snapshot availability by plan, upgrades and restore. Lost your passphrase? Follow [If startup fails](./docs/railway.md#if-startup-fails) to replace both sign-in values together.
 
 **Compose only.** Keep one writer per library and preserve the SQLite volume. Before upgrading, [prepare your shell](#prepare-your-shell), stop the Compose service and save a backup outside the project. Keep its checksum, credentials and matching image separately.
 
