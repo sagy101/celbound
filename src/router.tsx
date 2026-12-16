@@ -113,8 +113,8 @@ function focusRetry(button: HTMLButtonElement | null) {
     events.abort();
   }
   guardRetryTap(button, events.signal);
-  if (document.activeElement !== document.body) return stop;
-  button.focus();
+  // Search can keep focus after a missing asset. Track a later Tab into recovery too.
+  if (document.activeElement === document.body) button.focus();
   const receipt = button.closest("main")?.querySelector(".undo-toast:has(> [role=group])");
   const position = trackRetryScroll(button, events.signal);
   let measured = 0;
@@ -125,8 +125,10 @@ function focusRetry(button: HTMLButtonElement | null) {
       button.scrollIntoView({ block: "nearest" });
     position.remember();
   }
-  if (button.matches(":focus-visible"))
-    window.addEventListener("resize", reveal, { signal: events.signal });
+  function resize() {
+    if (button?.matches(":focus-visible")) reveal();
+  }
+  window.addEventListener("resize", resize, { signal: events.signal });
   if (!receipt) return stop;
   // Keep the largest receipt's space until recovery finishes. Otherwise
   // expiry can clamp the scroll position between pointer down and release.
