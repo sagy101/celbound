@@ -35,7 +35,7 @@ async function expectClear(tick: Locator) {
     .toBe(true);
 }
 
-for (const turn of ["during save", "before Undo"] as const) {
+for (const turn of ["during save", "before Undo", "before Escape"] as const) {
   test("keyboard guide focus survives rotation " + turn, async ({ page }) => {
     await openCollection(page, (db) => {
       db.exec(`UPDATE show SET name=name || ' and a long walk through the snowy city' WHERE tmdb_id=75000;
@@ -44,7 +44,7 @@ for (const turn of ["during save", "before Undo"] as const) {
         SELECT tmdb_id*100+n,tmdb_id,1,n,'Lantern '||n,'2020-01-01' FROM show, episodes
         WHERE tmdb_id=75001 OR (tmdb_id=75000 AND n<=3)`);
     });
-    if (turn === "during save") await page.addStyleTag({ content: "html {font-size:200%}" });
+    if (turn !== "before Undo") await page.addStyleTag({ content: "html {font-size:200%}" });
     const undo = page.getByRole("button", { name: "Undo", exact: true });
     await page.locator('a[href="/show/75000"]').press("Enter");
     await page.getByRole("button", { name: "Mark S01E01 watched" }).press("Enter");
@@ -95,9 +95,34 @@ for (const turn of ["during save", "before Undo"] as const) {
       await page.keyboard.press("z");
       await expect(button).toBeFocused();
     }
-    if (turn === "before Undo") await page.setViewportSize(landscape);
+    if (turn !== "during save") await page.setViewportSize(landscape);
     await expect(undo.last()).toBeFocused();
     await expect(undo.last()).toHaveAccessibleDescription(/Winter volume 001/);
+    if (turn === "before Escape") {
+      // Leave the top of the episode button visible but its lower edge behind the stack.
+      const overlap = await tick.evaluate((el) => {
+        const stack = document.querySelector(".undo-toast");
+        if (!stack) throw Error("Missing receipts");
+        const top = stack.getBoundingClientRect().top;
+        window.scrollBy({ top: el.getBoundingClientRect().bottom - top - 10, behavior: "instant" });
+        const box = el.getBoundingClientRect();
+        const centerX = box.left + box.width / 2;
+        const center = document.elementFromPoint(centerX, box.top + box.height / 2);
+        const edge = document.elementFromPoint(centerX, box.bottom - 1);
+        return {
+          clear: el.contains(center),
+          covered: stack.contains(edge),
+          scroll: window.scrollY,
+        };
+      });
+      expect(overlap.clear).toBe(true);
+      expect(overlap.covered).toBe(true);
+      await page.keyboard.press("Escape");
+      expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+      expect(await page.evaluate(() => window.scrollY)).toBe(overlap.scroll);
+      await expect(tick).toHaveAttribute("aria-pressed", "true");
+      return;
+    }
     await page.keyboard.press("Enter");
     await expect(page.getByText(/Watch history restored/)).toBeAttached();
     await expect(undo).toHaveAccessibleDescription(/Winter volume 000/);

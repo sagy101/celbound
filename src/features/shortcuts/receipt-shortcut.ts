@@ -1,3 +1,5 @@
+import { exposed } from "../../ui/focus-visible";
+
 // Go to the printed Undo buttons in reading order. Only the button itself
 // can change history, even if another save finishes while choosing a receipt.
 export function receiptShortcut() {
@@ -7,9 +9,11 @@ export function receiptShortcut() {
     if (!active?.matches(".watch-undo")) origin = null;
     if (event.repeat || event.shiftKey || !(active instanceof HTMLElement)) return false;
     if (event.key === "Escape" && origin) {
-      const bounds = origin.getBoundingClientRect();
-      if (origin.isConnected && bounds.top < innerHeight && bounds.bottom > 0)
-        origin.focus({ preventScroll: true });
+      // On a tall Library spine the title can be clear while the toolbar clips the jacket.
+      const target = origin.matches("[data-volume] > a")
+        ? (origin.querySelector("h3") ?? origin)
+        : origin;
+      if (origin.isConnected && exposed(target)) origin.focus({ preventScroll: true });
       // A background click, removal or a deliberate scroll can leave no visible return target.
       if (document.activeElement === active) active.blur();
       origin = null;
