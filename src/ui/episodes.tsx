@@ -30,10 +30,13 @@ function Numeral({ value }: { value: number }) {
   const digits = String(value).padStart(2, "0");
   const style: CSSProperties & { "--digits": number } = { "--digits": digits.length };
   return (
-    <span style={style} className="numeral" aria-label={`Episode ${String(value)}`}>
-      <small>EP</small>
-      {digits}
-    </span>
+    <>
+      <span className="episode-label">{`Episode ${String(value)}`}</span>
+      <span style={style} className="numeral" aria-hidden="true">
+        <small>EP</small>
+        {digits}
+      </span>
+    </>
   );
 }
 function ShowTitle({ episode }: { episode: EpisodePrint }) {
@@ -62,6 +65,13 @@ function Art({ episode, printable = false }: { episode: EpisodePrint; printable?
       )}
     </CatalogImage>
   );
+}
+function hiddenTickCard(tick: HTMLButtonElement) {
+  const card = tick.closest("article");
+  const rail = card?.parentElement?.getBoundingClientRect();
+  if (!rail) return null;
+  const box = tick.getBoundingClientRect();
+  return box.right <= rail.left || box.left >= rail.right ? card : null;
 }
 function EpisodeCard({
   episode: e,
@@ -131,13 +141,24 @@ function EpisodeCard({
             if (event.pointerId === pointer.current?.id) pointer.current = null;
           }}
           onKeyDown={(event) => {
+            if (event.key !== "Enter" && event.key !== " ") return;
+            // After a swipe, reveal the focused show before a new press can mark it.
+            const hidden = hiddenTickCard(event.currentTarget);
+            if (hidden) {
+              event.preventDefault();
+              space.current = null;
+              if (!event.repeat)
+                hidden.parentElement?.scrollTo({ left: hidden.offsetLeft, behavior: "instant" });
+              return;
+            }
             if (event.key === " " && !event.repeat) space.current = target;
             // A held key can repeat after the next episode receives focus.
             if (event.key === "Enter" && event.repeat) event.preventDefault();
           }}
           onKeyUp={(event) => {
             if (event.key !== " ") return;
-            if (space.current !== target) event.preventDefault();
+            if (space.current !== target || hiddenTickCard(event.currentTarget))
+              event.preventDefault();
             space.current = null;
           }}
           className="tick"
@@ -168,7 +189,8 @@ function EpisodeCard({
           <Numeral value={e.episode} />
           <div className="episode-name">
             <span className="notation">
-              S{e.season} · 第{e.episode}話
+              S{e.season}
+              <span aria-hidden="true"> · 第{e.episode}話</span>
             </span>
             <p>{e.title}</p>
           </div>
@@ -200,17 +222,41 @@ export function ContinueWatching({
   const current = Math.max(0, Math.min(index, episodes.length - 1));
   // Repeated taps advance from the requested card while the finger-driven
   // position still determines which cards need their full height.
-  const [requested, setRequested] = useState<number | null>(null);
-  const destination = Math.min(requested ?? current, episodes.length - 1);
+  const scrolling = useRef<"native" | "pager" | null>(null);
+  const [requested, setRequested] = useState<{ position: number; afterSnap?: HTMLElement } | null>(
+    null,
+  );
+  const destination = Math.min(requested?.position ?? current, episodes.length - 1);
+  // Native focus scrolling can finish before the swipe. Keep a new keyboard
+  // target in view through both scrollends, until the reader moves again.
+  const keyboardCard = useRef<HTMLElement | null>(null);
+  function revealCard(track: HTMLDivElement) {
+    const card = keyboardCard.current;
+    if (
+      card?.parentElement === track &&
+      card.contains(document.activeElement) &&
+      Math.abs(track.scrollLeft - card.offsetLeft) >= 1
+    )
+      track.scrollTo({ left: card.offsetLeft, behavior: "instant" });
+  }
   function resumeScroll() {
+    keyboardCard.current = null;
+    if (scrolling.current === "pager") scrolling.current = null;
     setRequested(null);
   }
   function scrollToItem(position: number) {
     const track = rail.current;
     const item = track?.children.item(position);
     if (!track || !(item instanceof HTMLElement)) return;
+    // A native swipe can finish snapping after a pager turn and undo it.
+    // Wait only for that snap. Pager turns can still interrupt one another.
+    if (scrolling.current === "native" && "onscrollend" in track) {
+      setRequested({ position, afterSnap: item });
+      return;
+    }
+    scrolling.current = "pager";
     const smooth = track.closest(".weekly-cover") && canAnimate();
-    setRequested(smooth ? position : null);
+    setRequested(smooth ? { position } : null);
     track.scrollTo({ left: item.offsetLeft, behavior: smooth ? "smooth" : "instant" });
   }
   function updatePosition(track: HTMLDivElement) {
@@ -219,13 +265,20 @@ export function ContinueWatching({
     if (!(first instanceof HTMLElement && second instanceof HTMLElement)) return;
     const position = Math.round(track.scrollLeft / (second.offsetLeft - first.offsetLeft));
     setIndex(position);
-    setRequested((target) => (position === target ? null : target));
+    setRequested((target) => (position === target?.position && !target.afterSnap ? null : target));
+  }
+  const multiple = episodes.length > 1;
+  // Collapsing to one card can end the gesture without a scrollend.
+  if (!multiple && (requested || index !== 0)) {
+    setRequested(null);
+    setIndex(0);
   }
   useLayoutEffect(() => {
+    scrolling.current = null;
     // The browser can restore the rail before hydration attaches onScroll.
     const track = rail.current;
     if (track?.scrollLeft) updatePosition(track);
-  }, []);
+  }, [multiple]);
   useLayoutEffect(() => {
     const track = rail.current;
     if (track?.closest(".weekly-cover")) return followCards(track, current);
@@ -239,7 +292,7 @@ export function ContinueWatching({
     >
       <div className="section-heading">
         <h2>Continue watching</h2>
-        {episodes.length > 1 && (
+        {multiple && (
           <div className="pager">
             <button
               type="button"
@@ -276,10 +329,33 @@ export function ContinueWatching({
         className="episode-rail"
         tabIndex={ready ? undefined : 0}
         onPointerDown={resumeScroll}
+        onFocus={(event) => {
+          if (requested?.afterSnap) resumeScroll();
+          if (scrolling.current !== "native" || !event.target.matches(":focus-visible")) return;
+          keyboardCard.current = event.target.closest("article");
+          revealCard(event.currentTarget);
+        }}
+        onBlur={() => {
+          keyboardCard.current = null;
+        }}
         onWheel={resumeScroll}
-        onKeyDown={resumeScroll}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" && event.key !== " ") resumeScroll();
+        }}
         onScroll={(event) => {
+          if (!multiple) return;
+          scrolling.current ??= "native";
           updatePosition(event.currentTarget);
+        }}
+        onScrollEnd={(event) => {
+          scrolling.current = null;
+          if (!requested?.afterSnap) {
+            revealCard(event.currentTarget);
+            return;
+          }
+          if (event.currentTarget.children[requested.position] === requested.afterSnap)
+            scrollToItem(requested.position);
+          else setRequested(null);
         }}
       >
         {episodes.map((e, i) => (

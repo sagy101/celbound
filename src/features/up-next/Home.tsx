@@ -30,12 +30,13 @@ interface Props {
   save: (
     id: number,
   ) => Promise<(EpisodeReceipt & { refresh?: Promise<void> }) | { conflict: true }>;
+  onKeyboardUndoAway?: (result: Promise<UndoOutcome>) => void;
   restore: (token: string) => Promise<UndoOutcome & { refresh?: Promise<void> }>;
 }
 function targetOf(item: EpisodePrint) {
   return item.showHref ?? item.id;
 }
-export function Home({ feed, save, restore }: Props) {
+export function Home({ feed, save, restore, onKeyboardUndoAway }: Props) {
   const { feedback, begin, finish, pending, queueReturn } = useWatchFeedback();
   const { cover, prepare, noteInteraction } = useQueueMotion(
     feed.queue,
@@ -96,7 +97,9 @@ export function Home({ feed, save, restore }: Props) {
         } else
           finish(target, { kind: "saved", message: "Already marked watched.", onKeyboardReturn });
       } else {
-        const outcome = await restore(change.token);
+        const restoring = restore(change.token);
+        if (change.keyboard && !queueReturn.current) onKeyboardUndoAway?.(restoring);
+        const outcome = await restoring;
         if (outcome.restored) confirm();
         finish(target, { kind: "saved", ...undoNotice(outcome), refresh: outcome.refresh });
       }
@@ -144,6 +147,7 @@ export function Home({ feed, save, restore }: Props) {
     if (!next) return current;
     return next.season === current.season ? { ...next, watched: current.watched } : next;
   });
+  const arrivals = feed.arrivals.filter((item) => !marking(item));
   const busy = cards.filter((item) => pending(targetOf(item))).map((item) => item.id);
   if (feed.empty && feed.catalogConfigured === false)
     return (
@@ -156,6 +160,7 @@ export function Home({ feed, save, restore }: Props) {
     <>
       <div
         className="weekly-cover"
+        data-queue-with-lists={cards.length > 1 && arrivals.length > 0 && feed.upcoming.length > 0}
         ref={cover}
         onPointerDownCapture={noteInteraction}
         onWheelCapture={noteInteraction}
@@ -197,10 +202,7 @@ export function Home({ feed, save, restore }: Props) {
             </a>
           </section>
         )}
-        <Contents
-          arrivals={feed.arrivals.filter((item) => !marking(item))}
-          upcoming={feed.upcoming}
-        />
+        <Contents arrivals={arrivals} upcoming={feed.upcoming} />
       </div>
       {feedback}
     </>

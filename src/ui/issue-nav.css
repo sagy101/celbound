@@ -111,7 +111,7 @@
       min-height: 44px;
       flex-direction: row;
       justify-content: flex-start;
-      padding: 0 6px 0 42px;
+      padding: 0 6px 1px 42px;
       line-height: 1.2;
     }
     .mast nav a::before {

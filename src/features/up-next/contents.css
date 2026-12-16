@@ -182,6 +182,51 @@
     padding-inline: var(--space-1);
   }
 }
+/* On a narrow cover with both lists, line up the first date and title above the dock.
+   Home already knows which lists are visible. A :has() scan here slows long queues. */
+@media (max-width: 480px) and (orientation: portrait) {
+  @container issue-shell (width >= 20rem) {
+    .weekly-cover[data-queue-with-lists="true"] {
+      .weekly-contents {
+        margin-top: var(--space-2);
+      }
+      .week-releases .day-chip {
+        grid-row: 1;
+      }
+      .week-releases .tone {
+        grid-row: 2;
+      }
+      .week-releases .upcoming > div:nth-child(2) {
+        align-self: start;
+      }
+      .episode-lead {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        margin-block: var(--space-2) 10px;
+        row-gap: var(--space-2);
+      }
+      .episode-lead .numeral {
+        grid-area: 1 / 1;
+      }
+      /* Keep the notation and title in one animated box for Watch and Undo. */
+      .episode-name {
+        display: grid;
+        grid-area: 1 / 1 / 3 / 3;
+        grid-template: subgrid / subgrid;
+        align-self: stretch;
+        align-items: center;
+      }
+      .episode-name .notation {
+        grid-column: 2;
+        justify-self: end;
+      }
+      .episode-name p {
+        grid-column: 1 / -1;
+        margin-top: 0;
+      }
+    }
+  }
+}
 @container releases (width < 21rem) {
   .weekly-contents h2 > *::after {
     display: none;

@@ -34,7 +34,7 @@ it.each([
       const name = page.getByRole("link", { name: "Night Shift" });
       for (const text of [
         name,
-        page.getByLabelText("Episode 8"),
+        page.getByText("EP08", { exact: true }),
         page.getByText("The Midnight Hour"),
         page.getByText("2 ready"),
       ])
@@ -115,7 +115,7 @@ it.each([
       expect(episode.width).toBeGreaterThanOrEqual(show.width);
       for (const item of [
         page.getByRole("link", { name: title }),
-        page.getByLabelText("Episode 8"),
+        page.getByText("EP08", { exact: true }),
         page.getByRole("button", { name: "Mark " + title + " season 1 episode 8 watched" }),
       ]) {
         const rect = item.element().getBoundingClientRect();

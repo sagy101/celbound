@@ -43,7 +43,8 @@ function EpisodeRow({
   };
   return (
     <li className="show-episode" data-future={future}>
-      <span className="show-number" aria-label={`Episode ${String(e.episodeNumber)}`}>
+      <span className="episode-label">{`Episode ${String(e.episodeNumber)}`}</span>
+      <span className="show-number" aria-hidden="true">
         {String(e.episodeNumber).padStart(2, "0")}
       </span>
       <div className="show-ep-info">

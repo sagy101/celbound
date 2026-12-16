@@ -1,5 +1,5 @@
 import { deferred } from "../../src/tests/deferred";
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type CDPSession, type Page, type Route } from "@playwright/test";
 import { countryRows, detectCountry } from "./device-country";
 import { drainPageRoutes, enableCatalogFixture } from "./library-fixture";
 import { markThroughSecondEpisode } from "./mark-through";
@@ -356,6 +356,142 @@ test.describe("Changes in flight", () => {
       db.close();
     }
   });
+
+  async function undoInLibrary(page: Page, setup?: { revisit?: boolean; zoom?: CDPSession }) {
+    seedShow(1001, "Sea Glass");
+    const held = await blockChanges(page, 2);
+    const watch = page.getByRole("button", { name: /Mark Sea Glass season 1 episode 2 watched/ });
+    const library = page.getByRole("link", { name: "Library", exact: true });
+    const home = page.getByRole("link", { name: "Up Next", exact: true });
+    if (setup?.revisit) {
+      await page.getByRole("link", { name: "Skip to content" }).press("Enter");
+      await expect(page).toHaveURL(/#content$/);
+      await home.press("Enter");
+      await expect(page).toHaveURL(/\/$/);
+    }
+    if (setup?.zoom) {
+      await page.setViewportSize({ width: 360, height: 800 });
+      await setup.zoom.send("Emulation.setPageScaleFactor", { pageScaleFactor: 2 });
+      await expect.poll(() => page.evaluate(() => visualViewport?.scale)).toBe(2);
+    }
+    await watch.press("Enter");
+    await (await held(0)).continue();
+    await expect(page.getByRole("button", { name: /episode 3 watched/ })).toBeEnabled();
+    await library.press("Enter");
+    await expect(library).toHaveAttribute("aria-current", "page");
+    const button = page.getByRole("button", { name: "Undo", exact: true });
+    return { home, library, watch, button, held };
+  }
+
+  for (const timing of ["settled", "pending"]) {
+    test(`Back after a ${timing} keyboard Undo in Library starts on the Up Next link`, async ({
+      page,
+    }) => {
+      const { home, library, watch, button, held } = await undoInLibrary(page, {
+        revisit: timing === "settled",
+      });
+      await button.press("Enter");
+      const undo = await held(1);
+      if (timing === "pending") {
+        try {
+          await page.goBack();
+          await expect(home).toHaveAttribute("aria-current", "page");
+          await expect(home).not.toBeFocused();
+        } finally {
+          await undo.continue();
+        }
+      } else {
+        await undo.continue();
+        await expect(page.getByText("Watch history restored")).toBeVisible();
+        // Headless Chromium delivers the shortcut keys but leaves navigation to the harness.
+        await page.keyboard.press("Alt+ArrowLeft");
+        await page.goBack();
+      }
+      await expect(watch).toBeEnabled();
+      await expect(home).toBeFocused({ timeout: 1500 });
+      await expect(home).toBeInViewport({ ratio: 1 });
+      expect(await home.evaluate((link) => link.matches(":focus-visible"))).toBe(true);
+      await page.keyboard.press("Tab");
+      await expect(library).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(page.getByRole("link", { name: "Discover", exact: true })).toBeFocused();
+    });
+  }
+
+  test.describe("Magnified chapter return", () => {
+    test.use({ isMobile: true, hasTouch: true, reducedMotion: "reduce" });
+    for (const action of ["Watch", "Watch and Undo"]) {
+      test(`Back reveals the entire Up Next link when zoomed before ${action}`, async ({
+        page,
+      }) => {
+        const zoom = await page.context().newCDPSession(page);
+        const { home, button, held, watch } = await undoInLibrary(page, { zoom });
+        if (action === "Watch and Undo") {
+          await page.keyboard.press("g");
+          await page.keyboard.press("z");
+          await expect(button).toBeFocused();
+          await page.keyboard.press("Enter");
+          await (await held(1)).continue();
+          await expect(page.getByText("Watch history restored")).toBeVisible();
+        }
+        await page.goBack();
+        if (action === "Watch and Undo") await expect(watch).toBeEnabled();
+        await expect(home).toBeFocused();
+        await expect
+          .poll(
+            () =>
+              home.evaluate((link) => {
+                const view = visualViewport;
+                const box = link.getBoundingClientRect();
+                return (
+                  view?.scale === 2 &&
+                  link.matches(":focus-visible") &&
+                  box.left >= view.offsetLeft &&
+                  box.right <= view.offsetLeft + view.width &&
+                  box.top >= view.offsetTop &&
+                  box.bottom <= view.offsetTop + view.height
+                );
+              }),
+            { timeout: 1500 },
+          )
+          .toBe(true);
+        await zoom.detach();
+      });
+    }
+  });
+
+  for (const reason of ["pointer Undo", "newer keyboard focus", "later scroll"]) {
+    test(`Back from Library leaves focus alone after ${reason}`, async ({ page }) => {
+      const { home, watch, button, held } = await undoInLibrary(page);
+      if (reason === "later scroll") await page.setViewportSize({ width: 360, height: 480 });
+      if (reason === "pointer Undo") await button.click();
+      else await button.press("Enter");
+      const undo = await held(1);
+      try {
+        await page.goBack();
+        await expect(home).toHaveAttribute("aria-current", "page");
+        if (reason === "newer keyboard focus") {
+          // Even a control that subsequently loses focus supersedes the old Undo.
+          const search = page.getByRole("link", { name: "Search", exact: true });
+          await search.focus();
+          await search.blur();
+        } else if (reason === "later scroll") {
+          await page.evaluate(async () => {
+            await document.fonts.ready;
+            await new Promise(requestAnimationFrame);
+            await new Promise(requestAnimationFrame);
+            window.scrollTo({ top: 60, behavior: "instant" });
+          });
+          await expect.poll(() => page.evaluate(() => scrollY)).toBe(60);
+        }
+      } finally {
+        await undo.continue();
+      }
+      await expect(watch).toBeEnabled();
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+      await expect(home).not.toBeFocused();
+    });
+  }
 
   for (const chapter of ["Up Next", "Show"]) {
     test(`a late ${chapter} refresh leaves Undo usable without replaying Watch`, async ({
