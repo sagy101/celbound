@@ -119,8 +119,7 @@ export function ShowHero({
         >
           <span className="show-next-window">
             <span className="show-next-copy">
-              <small>{caption}</small>
-              <strong>{next.name}</strong>
+              <small>{caption}</small> <strong>{next.name}</strong>
             </span>
           </span>
           <span className="show-next-tick">

@@ -120,3 +120,53 @@ test("the next keyboard action remains visible while a long Library receipt offe
   await undo.tap();
   await expect(page.getByRole("button", { name: /^Watch S01E02/ })).toBeEnabled();
 });
+
+for (const scale of [1, 2]) {
+  test(`last Watching spine keeps Undo and the restored Watch in view at ${String(scale)}× zoom`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 360, height: 800 });
+    await openCollection(page, (db) => {
+      db.exec(`INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES
+        (750001,75000,1,1,'Arrival','2020-01-01'),(750002,75000,1,2,'Search','2020-01-02');
+        INSERT INTO watch_state VALUES(750001,1,'2020-01-02','manual')`);
+    });
+    await page.getByLabel("Show status").selectOption("watching");
+    await page.getByRole("button", { name: "Spines" }).tap();
+    const session = await page.context().newCDPSession(page);
+    await session.send("Emulation.setPageScaleFactor", { pageScaleFactor: scale });
+    await expect.poll(() => page.evaluate(() => visualViewport?.scale)).toBe(scale);
+    await page.getByLabel("Sort by").focus();
+    await page.keyboard.press("Tab");
+    await page.keyboard.press("Tab");
+    const watch = page.getByRole("button", { name: /^Watch S01E02/ });
+    const undo = page.getByRole("button", { name: "Undo", exact: true });
+    await expect(watch).toBeFocused();
+    const top = await page.evaluate(() => scrollY);
+    for (const control of [undo, watch]) {
+      await page.keyboard.press("Enter");
+      await expect(control).toBeFocused();
+      await expect
+        .poll(
+          () =>
+            control.evaluate((el) => {
+              const view = visualViewport;
+              const box = el.getBoundingClientRect();
+              return (
+                view &&
+                el.matches(":focus-visible") &&
+                box.left >= view.offsetLeft &&
+                box.right <= view.offsetLeft + view.width &&
+                box.top >= view.offsetTop &&
+                box.bottom <= view.offsetTop + view.height
+              );
+            }),
+          { timeout: 1000, message: control === undo ? "Reveal Undo" : "Reveal restored Watch" },
+        )
+        .toBe(true);
+      expect(await page.evaluate(() => visualViewport?.scale)).toBe(scale);
+      if (scale === 1) expect(await page.evaluate(() => scrollY)).toBe(top);
+    }
+    await session.detach();
+  });
+}

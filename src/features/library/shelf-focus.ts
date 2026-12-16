@@ -1,5 +1,6 @@
 import { exposedArea } from "../../ui/focus-visible";
 import { shelfReadingArea } from "../../ui/shelf-reading-area";
+import { viewportZoomed } from "../../ui/viewport-zoom";
 
 // Native Tab scrolling sees the viewport, but the toolbar and tabs can both
 // wrap over the focused row. On keyboard return keep any readable crop.
@@ -78,7 +79,7 @@ export function holdSlot(button: HTMLButtonElement, target: string) {
           section
             .closest("main")
             ?.querySelector<HTMLButtonElement>(`[data-watch-target="${target}"]`)
-            ?.focus({ preventScroll: true });
+            ?.focus({ preventScroll: !viewportZoomed() });
         return;
       }
       const action = button.hasAttribute("data-watch") ? "data-watch" : "data-unwatch";
@@ -86,7 +87,7 @@ export function holdSlot(button: HTMLButtonElement, target: string) {
         `[data-volume="${String(row.dataset.volume)}"] [${action}]`,
       );
       if (!next || next.disabled || next.ariaLabel !== button.ariaLabel) return;
-      next.focus({ preventScroll: true });
+      next.focus({ preventScroll: !viewportZoomed() });
       return;
     }
     // Only look through our own save receipt. A different overlay owns focus.
