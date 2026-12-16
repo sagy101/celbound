@@ -40,10 +40,17 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
     if (!slot) return;
     tab.current = null;
     followTab.current = undefined;
-    if (pending(slot.target)) {
+    const action = pending(slot.target);
+    if (action) {
+      // A reader can leave Undo for another control and blur it before the response.
+      function cancelReturn() {
+        if (focus.current === slot) focus.current = null;
+      }
+      if (action.kind === "other") document.addEventListener("focusin", cancelReturn);
       slot.clamp();
       window.addEventListener("scroll", slot.clamp);
       return () => {
+        document.removeEventListener("focusin", cancelReturn);
         window.removeEventListener("scroll", slot.clamp);
       };
     } else {
@@ -82,9 +89,11 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
     name: string,
     showId: number,
     watched: boolean,
-    slot: typeof focus.current,
+    savedSlot: typeof focus.current,
+    keyboard: boolean,
   ) {
     if (!actions || !begin(target, "Restoring watch history…", { kind: "other" }, name)) return;
+    const slot = keyboard ? savedSlot : null;
     try {
       if (slot) focus.current = slot;
       const result = await actions.restore(token);
@@ -98,8 +107,8 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
         kind: "error",
         message: "Couldn’t restore watch history.",
         undo: true,
-        retry: () => {
-          void restore(target, token, name, showId, watched, slot);
+        retry: (retryByKeyboard) => {
+          void restore(target, token, name, showId, watched, savedSlot, retryByKeyboard);
         },
       });
     }
@@ -149,7 +158,7 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
         ...(undoToken
           ? {
               undo: (keyboard) => {
-                void restore(target, undoToken, name, showId, watched, keyboard ? slot : null);
+                void restore(target, undoToken, name, showId, watched, slot, keyboard);
               },
             }
           : {}),
