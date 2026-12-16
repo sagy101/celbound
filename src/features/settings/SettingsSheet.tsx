@@ -11,9 +11,11 @@ import "./sheet.css";
 export function SettingsSheet({
   account,
   standalone,
+  appVersion,
 }: {
   account: ReturnType<typeof useViewingPreferences>;
   standalone: boolean;
+  appVersion: string | undefined;
 }) {
   const router = useRouter();
   const sheet = useRef<HTMLDialogElement>(null);
@@ -112,6 +114,7 @@ export function SettingsSheet({
             onSaving={setSaving}
           />
         )}
+        {appVersion && <p className="settings-version">Loaded version {appVersion}</p>}
       </div>
       <dialog
         ref={confirm}

@@ -11,7 +11,7 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:4186", viewport: { width: 1440, height: 900 } },
   webServer: {
     command: "node --import ./scripts/check-e2e.ts .output/server/index.mjs",
-    env: { PORT: "4186", HOST: "127.0.0.1" },
+    env: { PORT: "4186", HOST: "127.0.0.1", APP_VERSION: "e2e-runtime.17" },
     url: "http://127.0.0.1:4186/health",
     reuseExistingServer: false,
   },

@@ -6,6 +6,7 @@ import { SettingsSheet } from "./SettingsSheet";
 import { readPreferences, savePreferences } from "./commands";
 import { emptyPreferences } from "./preferences";
 import { useViewingPreferences } from "./use-viewing-preferences";
+import "../../ui/tokens.css";
 
 const back = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({
@@ -17,10 +18,61 @@ vi.mock("../streaming/commands", () => ({
   listServices: () => Promise.resolve([]),
 }));
 
+const appVersion = "edition-" + "0123456789abcdef".repeat(4);
+const sheet = page.getByRole("dialog", { name: "Settings" });
+const version = sheet.getByText("Loaded version " + appVersion, { exact: true });
+
 function Editor() {
   const account = useViewingPreferences(true);
-  return <SettingsSheet account={account} standalone={false} />;
+  return <SettingsSheet account={account} standalone={false} appVersion={appVersion} />;
 }
+
+it("keeps the loaded version readable through opening, failure and retry with doubled text", async () => {
+  await page.viewport(360, 800);
+  const before = document.documentElement.style.fontSize;
+  document.documentElement.style.fontSize = "200%";
+  const opening = deferred<undefined>();
+  vi.mocked(readPreferences)
+    .mockImplementationOnce(async () => {
+      await opening.promise;
+      throw Error("offline");
+    })
+    .mockResolvedValue({ ...emptyPreferences, catalog: "tmdb-missing" });
+  const host = document.createElement("div");
+  document.body.append(host);
+  const root = createRoot(host);
+  try {
+    root.render(<Editor />);
+    await expect.element(sheet.getByText("Opening settings…")).toBeVisible();
+    expect(version.element()).toBeVisible();
+    await expect.element(sheet.getByRole("button", { name: "Back" })).toHaveFocus();
+
+    opening.resolve(undefined);
+    await expect.element(sheet.getByRole("alert")).toHaveTextContent("Couldn’t load settings.");
+    expect(version.element()).toBeVisible();
+    await userEvent.tab();
+    await expect.element(sheet.getByRole("button", { name: "Retry" })).toHaveFocus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(sheet.getByText(/Set the TMDB read token/)).toBeVisible();
+    expect(version.element()).toBeVisible();
+    await expect.element(sheet.getByRole("button", { name: "Discover privacy" })).toHaveFocus();
+
+    await document.fonts.ready;
+    const label = version.element();
+    const text = document.createRange();
+    text.selectNodeContents(label);
+    expect(text.getClientRects().length).toBeGreaterThan(1);
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+    expect(label.scrollHeight).toBeLessThanOrEqual(label.clientHeight);
+    expect(sheet.element().scrollWidth).toBeLessThanOrEqual(sheet.element().clientWidth);
+    const targets = sheet.element().querySelectorAll<HTMLElement>("*");
+    expect([...targets].filter((el) => el.tabIndex >= 0 && el.checkVisibility())).toHaveLength(2);
+  } finally {
+    root.unmount();
+    host.remove();
+    document.documentElement.style.fontSize = before;
+  }
+});
 
 it("guards a draft and a failed save but accepts Back as soon as the retry succeeds", async () => {
   const pending = deferred<Awaited<ReturnType<typeof savePreferences>>>();
@@ -37,13 +89,17 @@ it("guards a draft and a failed save but accepts Back as soon as the retry succe
   const country = page.getByRole("combobox", { name: "Viewing country" });
   try {
     await country.selectOptions("JP");
+    await expect.element(page.getByText("Unsaved changes")).toBeVisible();
+    expect(version.element()).toBeVisible();
     await button("Save changes").click();
     await expect.element(button("Retry save")).toBeVisible();
+    expect(version.element()).toBeVisible();
     await button("Back").click();
     await expect.element(discard).toBeVisible();
     await button("Keep editing").click();
     await button("Retry save").click();
     await expect.element(button("Back")).toBeDisabled();
+    expect(version.element()).toBeVisible();
     await userEvent.keyboard("{Escape}");
     expect(back).not.toHaveBeenCalled();
     await expect.element(discard).not.toBeInTheDocument();

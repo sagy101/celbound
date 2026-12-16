@@ -171,6 +171,8 @@ If **Search** says **No shows found**, try another spelling or title. If the cat
 
 Use the **Settings** gear beside **Search** for viewing preferences and Discover privacy. Keys stay in the server configuration.
 
+To see which release this tab loaded, open **Settings** and look for **Loaded version** at the bottom. After an upgrade, finish any edits and reload the tab to refresh the label.
+
 ## From your first pick to the next episode
 
 1. **Find a show.** In **Search**, type at least two characters. Check the year. For this example, pick a series whose first two regular episodes have past air dates. If you’ve already started a series, choose one with an aired episode left to watch.

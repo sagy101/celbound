@@ -14,6 +14,7 @@ import {
 } from "@tanstack/react-router";
 
 import { mastheadFonts } from "../ui/fonts";
+import { getAppVersion } from "../lib/version";
 import { useChapterResume } from "../features/shortcuts/use-chapter-resume";
 import { Navigation } from "../features/shortcuts/Navigation";
 import { WatchFeedback } from "../features/show/components/watch-feedback";
@@ -52,6 +53,10 @@ export const Route = createRootRoute({
 });
 
 function RootComponent() {
+  // Keep the document's release label even if the server upgrades between visits.
+  const [appVersion] = useState(() =>
+    import.meta.env.SSR ? getAppVersion() : document.documentElement.dataset.appVersion,
+  );
   const path = useRouterState({
     select: (state) => state.resolvedLocation?.pathname ?? state.location.pathname,
   });
@@ -108,7 +113,7 @@ function RootComponent() {
     },
   });
   return (
-    <RootDocument>
+    <RootDocument appVersion={appVersion}>
       <ViewingContext value={viewing}>
         <Shell
           {...(standalone ? {} : { openSettings })}
@@ -124,7 +129,7 @@ function RootComponent() {
             </EntryMemory>
           </WatchFeedback>
           {path !== "/login" && (standalone || opened) && (
-            <SettingsSheet account={account} standalone={standalone} />
+            <SettingsSheet account={account} standalone={standalone} appVersion={appVersion} />
           )}
         </Shell>
       </ViewingContext>
@@ -132,9 +137,12 @@ function RootComponent() {
   );
 }
 
-function RootDocument({ children }: Readonly<{ children: ReactNode }>) {
+function RootDocument({
+  children,
+  appVersion,
+}: Readonly<{ children: ReactNode; appVersion: string | undefined }>) {
   return (
-    <html lang="en">
+    <html lang="en" data-app-version={appVersion}>
       <head>
         <HeadContent />
       </head>
