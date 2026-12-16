@@ -1,3 +1,4 @@
+import { recordTracking } from "./record-tracking";
 import { advanceUndoRevision } from "./undo-revision";
 import { undoWindowMs } from "./undo-message";
 import { randomUUID } from "node:crypto";
@@ -109,7 +110,7 @@ export function undoWatchChange(token: string, expectedShowId?: number, tab: str
         return { restored: 0, skipped: 0 };
       const { showId, changedAt, watched } = receipt;
       const priorMarks = new Map<number, string>();
-      let restored = 0;
+      const applied: Receipt["rows"] = [];
       // Only a deliberate second Undo in the same serialized tab may
       // reverse the overlapping part of a freshly restored decision.
       const continued = receipt.continued ?? [];
@@ -132,16 +133,24 @@ export function undoWatchChange(token: string, expectedShowId?: number, tab: str
           : tx.delete(watchStates).where(match).run();
         if (result.changes && row.previous?.source === "manual")
           priorMarks.set(row.episodeId, row.previous.changedAt);
-        restored += result.changes;
+        if (result.changes) applied.push(row);
       }
       retireRestoredRows(showId, priorMarks, tab);
+      const restored = applied.length;
       const skipped = continued.length + receipt.rows.length - restored;
       if (!skipped)
         tx.update(shows)
           .set({ lastActivityAt: receipt.priorActivity ?? receipt.activity })
           .where(and(eq(shows.tmdbId, showId), eq(shows.lastActivityAt, changedAt)))
           .run();
-      if (restored > 0) advanceUndoRevision(showId);
+      if (restored > 0) {
+        advanceUndoRevision(showId);
+        recordTracking(showId, Date.now(), {
+          gesture: "undo",
+          rows: applied,
+          state: { watched, source: "manual", changedAt },
+        });
+      }
       tx.delete(kv).where(key).run();
       return { restored, skipped };
     },

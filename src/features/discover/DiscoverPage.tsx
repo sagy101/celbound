@@ -1,3 +1,4 @@
+import type { TrailerInteraction } from "../research/exposure-event";
 import { ArchiveSection, useArchive } from "./ArchiveSection";
 import { withoutFanSource } from "./fan-credits";
 import { restoreStoryFocus } from "../screening/restore-story-focus";
@@ -5,6 +6,7 @@ import { CloseButton, ReloadButton } from "../../ui/primitives/button";
 import { lineupChange } from "./lineup";
 import { flushSync } from "react-dom";
 import { ShelfConfirmation } from "../../ui/primitives/shelf-mark";
+import { useRoster, type OnRoster } from "./measurement/roster";
 import { distinctViews, reportView, type OnView } from "./measurement/observe";
 import { ReleaseRating, type ReadRating } from "../preview/ReleaseRating";
 import { usePreview } from "../preview/use-preview";
@@ -84,6 +86,8 @@ export function DiscoverPage({
   initialArchive,
   eligibility,
   onView,
+  issue,
+  onRoster,
   onArchiveView,
   add,
   dismiss,
@@ -95,6 +99,8 @@ export function DiscoverPage({
   loadArchive?: () => Promise<DiscoverCard[]>;
   initialArchive?: DiscoverCard[] | null;
   eligibility?: { tracked: number[]; dropped: number[]; dismissed: number[] } | undefined;
+  issue?: string | null;
+  onRoster?: OnRoster;
   onView?: OnView | undefined;
   onArchiveView?: (issue: string, view: Parameters<OnView>[0]) => ReturnType<OnView>;
   rate?: ReadRating;
@@ -107,13 +113,23 @@ export function DiscoverPage({
   const archive = useArchive(loadArchive, data, initialArchive);
   const rememberCredit = useCreditReturn(archive.status === "loading");
   const archiveIssue = archive.all[0]?.archiveIssue;
-  const measureSeason = useMemo(() => onView && distinctViews(onView), [onView]);
+  const archiveInteractions = archive.all[0]?.archiveInteractions;
+  const { researchInteractions } = data;
+  const seasonal = useMemo(
+    () =>
+      onView && {
+        picks: distinctViews(onView, researchInteractions),
+        sequels: distinctViews(onView, researchInteractions, "sequels"),
+        upcoming: distinctViews(onView, researchInteractions, "upcoming"),
+      },
+    [onView, researchInteractions],
+  );
   const measureArchive = useMemo(
     () =>
       archiveIssue && onArchiveView
-        ? distinctViews((view) => onArchiveView(archiveIssue, view))
+        ? distinctViews((view) => onArchiveView(archiveIssue, view), archiveInteractions)
         : undefined,
-    [archiveIssue, onArchiveView],
+    [archiveIssue, onArchiveView, archiveInteractions],
   );
   // A background save can make a pick ineligible while its story is open.
   // Reuse the dismissal path to keep the reader's place until they close it.
@@ -154,10 +170,22 @@ export function DiscoverPage({
   const service = services.includes(selected) ? selected : "";
   const filtered = upcoming.filter((c) => !service || c.services.includes(service));
   const shown = filtered.slice(0, limit);
+  useRoster(onRoster, data.picks.length ? issue : null, "picks", picks, sequels.length === 0);
+  useRoster(onRoster, data.sequels.length ? issue : null, "sequels", sequels, true);
+  useRoster(
+    onRoster,
+    data.upcoming.length ? issue : null,
+    "upcoming",
+    shown,
+    false,
+    limit,
+    !!service,
+  );
+  useRoster(onRoster, archive.issue, "archive", printed, false, archive.limit);
   const story = usePreview();
-  const [screening, setScreening] = useState<number | null>(null);
-  function open(id: number, play = false) {
-    setScreening(play ? id : null);
+  const [screening, setScreening] = useState<{ id: number; trusted: boolean } | null>(null);
+  function open(id: number, play?: { trusted: boolean }) {
+    setScreening(play ? { id, ...play } : null);
     story.open(id);
   }
   const { card, shelf, dismissed, fallbackFocusId } = previewShelf(story.id, hidden, [
@@ -168,14 +196,23 @@ export function DiscoverPage({
   ]);
   // The modal lives outside the observed article. Use the visible grid's
   // position, since a dismissed volume can remain in the open binding.
-  function readStory(target: DiscoverCard) {
+  function readStory(target: DiscoverCard, interaction?: "browse" | TrailerInteraction) {
     if (document.visibilityState !== "visible") return;
-    const seasonal = picks.indexOf(target);
-    const slot = seasonal >= 0 ? seasonal : printed.indexOf(target);
-    const measure = seasonal >= 0 ? measureSeason : measureArchive;
-    if (slot < 0 || !measure) return;
-    const lead = seasonal === 0 && sequels.length === 0;
-    void reportView(() => measure({ id: target.id, position: slot + 1, lead, kind: "action" }));
+    for (const [items, feature, measure] of [
+      [picks, sequels.length === 0, seasonal?.picks],
+      [sequels, true, seasonal?.sequels],
+      [shown, false, seasonal?.upcoming],
+      [printed, false, measureArchive],
+    ] as const) {
+      const slot = items.indexOf(target);
+      if (slot < 0 || !measure) continue;
+      const placement = { id: target.id, position: slot + 1, lead: feature && slot === 0 };
+      // A frame response or deadline alone cannot qualify a view.
+      if (interaction !== "trailer-frame" && interaction !== "trailer-timeout")
+        void reportView(() => measure({ ...placement, kind: "action" }));
+      if (interaction) void measure({ ...placement, kind: interaction });
+      return;
+    }
   }
   const index = card && shelf ? shelf.indexOf(card) : -1;
   const guide =
@@ -190,7 +227,7 @@ export function DiscoverPage({
             if (target && target !== card) {
               setScreening(null);
               story.turn(target.id);
-              if (trusted) readStory(target);
+              if (trusted) readStory(target, "browse");
             }
           },
         }
@@ -240,7 +277,14 @@ export function DiscoverPage({
           premiere={card.premiere}
           poster={card.poster}
           trailer={card.trailer}
-          playTrailer={screening === card.id}
+          playTrailer={screening?.id === card.id}
+          onTrailer={
+            screening?.trusted === false
+              ? undefined
+              : (kind) => {
+                  readStory(card, kind);
+                }
+          }
           onScreeningStart={() => {
             setScreening(null);
           }}
@@ -277,7 +321,7 @@ export function DiscoverPage({
           <header>
             <h2 tabIndex={-1}>Sequels &amp; new seasons</h2>
           </header>
-          <div className="discover-grid">{cards(sequels, true)}</div>
+          <div className="discover-grid">{cards(sequels, true, seasonal?.sequels)}</div>
         </section>
       )}
       <section>
@@ -297,7 +341,7 @@ export function DiscoverPage({
           <p className="ranking-note">Using local picks while Claude is unavailable.</p>
         )}
         {picks.length ? (
-          <div className="discover-grid">{cards(picks, sequels.length === 0, measureSeason)}</div>
+          <div className="discover-grid">{cards(picks, sequels.length === 0, seasonal?.picks)}</div>
         ) : (
           <p className="discover-empty">No more seasonal picks. Your upcoming lineup is below.</p>
         )}
@@ -339,7 +383,7 @@ export function DiscoverPage({
           </label>
         )}
         {filtered.length ? (
-          <div className="discover-grid">{cards(shown, false)}</div>
+          <div className="discover-grid">{cards(shown, false, seasonal?.upcoming)}</div>
         ) : (
           <p className="discover-empty">
             {service

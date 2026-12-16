@@ -78,3 +78,11 @@ for (const [problem, contents] of Object.entries(damaged)) {
     verify(root, 1);
   });
 }
+
+void test("Railway can build the image using only supported cache mounts", () => {
+  const dockerfile = readFileSync("Dockerfile", "utf8").replace(/\\\r?\n/gu, " ");
+  for (const [, options] of dockerfile.matchAll(/--mount=([^\s]+)/gu)) {
+    assert.ok(options);
+    assert.ok(options.split(",").includes("type=cache"), "Unsupported Railway mount " + options);
+  }
+});

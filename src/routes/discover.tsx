@@ -1,9 +1,10 @@
 import { readDetails, readRating } from "../features/preview/command";
 import { whereToWatch } from "../features/streaming/commands";
 import { createFileRoute } from "@tanstack/react-router";
+import type { Roster } from "../features/discover/measurement/roster";
 import type { OnView } from "../features/discover/measurement/observe";
 import { useState, useEffect, useCallback, useLayoutEffect, useRef } from "react";
-import { createEditionCache } from "../features/discover/edition-cache";
+import { bindViewReporter, createEditionCache } from "../features/discover/edition-cache";
 import {
   reportView,
   discover,
@@ -32,7 +33,7 @@ type Edition = DiscoverData & { issue: string | null; catalogConfigured: boolean
 // The server never stores an edition. React effects only run in the signed-in browser.
 const cache = createEditionCache<Edition>();
 const archiveCache = createEditionCache<DiscoverData["picks"]>();
-function sendView(issue: string, view: Parameters<OnView>[0]) {
+function sendView(issue: string, view: Parameters<OnView>[0] | Roster) {
   return reportView({ data: { issue, ...view } });
 }
 function DiscoverRoute() {
@@ -58,7 +59,7 @@ function DiscoverEdition({
   const [edition, setEdition] = useState<Edition | "failed" | null>(() => cache.peek(revision));
   // Midnight and background saves refresh the spotlight. Only entry and an
   // explicit retry can start a ranking, even if the loader sees a new revision.
-  const [request, setRequest] = useState({ revision });
+  const [request, setRequest] = useState(() => ({ revision, send: bindViewReporter(sendView) }));
   useEffect(() => {
     let active = true;
     void cache
@@ -82,10 +83,10 @@ function DiscoverEdition({
   const issue = edition && edition !== "failed" ? edition.issue : null;
   const onView = useCallback<OnView>(
     (view) => {
-      if (issue) return sendView(issue, view);
+      if (issue) return request.send(issue, view);
       return undefined;
     },
-    [issue],
+    [issue, request],
   );
   // The retry button is replaced by the opening. Keep keyboard focus on the
   // chapter until it settles, unless the reader has moved elsewhere.
@@ -118,7 +119,7 @@ function DiscoverEdition({
               chapter?.focus();
             }
             setEdition(null);
-            setRequest({ revision });
+            setRequest({ revision, send: bindViewReporter(sendView) });
           }}
         >
           Try again
@@ -132,8 +133,10 @@ function DiscoverEdition({
       loadArchive={loadArchive}
       initialArchive={archiveCache.peek(request.revision)}
       eligibility={request.revision === revision ? undefined : eligibility}
+      issue={issue}
+      onRoster={request.send}
       onView={issue ? onView : undefined}
-      onArchiveView={sendView}
+      onArchiveView={request.send}
       {...(edition.catalogConfigured ? { read: readDetails } : {})}
       rate={readRating}
       lookup={edition.catalogConfigured ? whereToWatch : undefined}

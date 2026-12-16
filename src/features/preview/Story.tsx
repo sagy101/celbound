@@ -7,6 +7,7 @@ import { StoryPlate } from "./StoryPlate";
 import { WhereToWatch } from "../streaming/WhereToWatch";
 import type { Listings } from "../streaming/listings";
 import type { Details } from "./details";
+import type { TrailerInteraction } from "../research/exposure-event";
 import { Trailer } from "../screening/Trailer";
 import { revealSeasons } from "./reveal-seasons";
 import { useDialogPress } from "../../ui/use-dialog-press";
@@ -25,6 +26,7 @@ interface StoryProps {
   trailer?: string | null;
   playTrailer?: boolean;
   onScreeningStart?: () => void;
+  onTrailer?: ((kind: TrailerInteraction) => void) | undefined;
   read?: ((id: number) => Promise<Details>) | undefined;
   lookup?: ((id: number) => Promise<Listings>) | undefined;
   close: () => void;
@@ -135,6 +137,7 @@ function Spread({
   trailer,
   playTrailer = false,
   onScreeningStart,
+  onTrailer,
   read,
   lookup,
   close,
@@ -200,6 +203,7 @@ function Spread({
             title={name}
             start={playTrailer && !seriesTrailer}
             onStart={onScreeningStart}
+            onTrailer={onTrailer}
           />
         )}
         {read && (

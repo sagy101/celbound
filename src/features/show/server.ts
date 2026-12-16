@@ -1,3 +1,5 @@
+import { recordDetails } from "../research/providers.server";
+import { interval, record } from "../research/store.server";
 import { recordReaction } from "../discover/measurement/record-reaction";
 import { animeTvIds, isVerifiedAnime, requireAnime } from "../../integrations/idmap/client";
 import { eq, inArray } from "drizzle-orm";
@@ -11,9 +13,10 @@ import {
 } from "../../integrations/tmdb/client";
 import { getShow, requireShow } from "./library";
 import { forgetUndoRevision } from "./undo-revision";
-import { forgetFinishVote } from "./finish-votes";
+import { forgetFinishVote, readFinishVote } from "./finish-votes";
 import { rememberDrop } from "./watch-provenance";
 import { markRange } from "./tracking";
+import { recordCatalogChange } from "./record-catalog-change";
 import type { LibraryShow, SearchHit, WatchRange } from "./types";
 
 export { getShow, listLibrary } from "./library";
@@ -84,9 +87,12 @@ export async function addShow(
   tmdbId: number,
   watchedUpTo: WatchRange = { kind: "nothing" },
   onInserted?: () => void,
+  origin: "direct" | "search" | { animeId: number } = "direct",
 ): Promise<LibraryShow> {
   const existing = getShow(tmdbId);
   if (existing) return existing;
+  const expected = interval("library");
+  const providers = interval("providers");
   await requireAnime(tmdbId);
   const metadata = await downloadShow(tmdbId);
   return getDatabase().transaction(
@@ -102,9 +108,23 @@ export async function addShow(
         if (!isVerifiedAnime(tmdbId))
           throw new Error("The anime catalog has changed. Reload and try again.");
         storeEpisodes(metadata);
-        if (watchedUpTo.kind !== "nothing") markRange(tmdbId, watchedUpTo);
+        record(
+          "library",
+          () => ({
+            kind: "actions",
+            action: "add",
+            tmdbId,
+            addedAt: now,
+            progress: watchedUpTo.kind,
+            source: typeof origin === "string" ? origin : "discover",
+            animeId: typeof origin === "string" ? null : origin.animeId,
+          }),
+          expected,
+        );
+        if (watchedUpTo.kind !== "nothing") markRange(tmdbId, watchedUpTo, false, expected);
         onInserted?.();
-        recordReaction(tmdbId, { kind: "added", at: Date.parse(now) });
+        recordDetails(metadata, "add", providers);
+        recordReaction(tmdbId, { kind: "added", at: Date.parse(now) }, expected);
       }
       return requireShow(tmdbId);
     },
@@ -113,12 +133,22 @@ export async function addShow(
 }
 
 // addShow is idempotent. Only the winning transaction may print an Add receipt.
-export async function addWithReceipt(tmdbId: number, range?: WatchRange, onInserted?: () => void) {
+export async function addWithReceipt(
+  tmdbId: number,
+  range?: WatchRange,
+  onInserted?: () => void,
+  animeId?: number,
+) {
   let inserted = false;
-  const show = await addShow(tmdbId, range, () => {
-    onInserted?.();
-    inserted = true;
-  });
+  const show = await addShow(
+    tmdbId,
+    range,
+    () => {
+      onInserted?.();
+      inserted = true;
+    },
+    animeId === undefined ? "search" : { animeId },
+  );
   return { inserted, name: show.name };
 }
 
@@ -127,6 +157,8 @@ export async function refreshShow(
   checkOwnership?: () => void,
 ): Promise<LibraryShow> {
   const previous = requireShow(tmdbId);
+  const expected = interval("library");
+  const providers = interval("providers");
   const metadata = await downloadShow(tmdbId);
   return getDatabase().transaction(
     (tx) => {
@@ -141,7 +173,10 @@ export async function refreshShow(
         .run();
       tx.update(episodes).set({ active: false }).where(eq(episodes.showId, tmdbId)).run();
       storeEpisodes(metadata);
-      return requireShow(tmdbId);
+      const refreshed = requireShow(tmdbId);
+      recordCatalogChange(current, refreshed, expected);
+      recordDetails(metadata, "refresh", providers);
+      return refreshed;
     },
     { behavior: "immediate" },
   );
@@ -150,8 +185,21 @@ export async function refreshShow(
 export function removeShow(tmdbId: number) {
   getDatabase().transaction((tx) => {
     const at = Date.now();
-    const deleted = tx.delete(shows).where(eq(shows.tmdbId, tmdbId)).run();
-    if (deleted.changes) recordReaction(tmdbId, { kind: "removed", at });
+    const deleted = tx
+      .delete(shows)
+      .where(eq(shows.tmdbId, tmdbId))
+      .returning({ addedAt: shows.addedAt, manualStatus: shows.manualStatus })
+      .get();
+    if (deleted) {
+      record("library", () => ({
+        kind: "actions",
+        action: "remove",
+        tmdbId,
+        ...deleted,
+        priorVote: readFinishVote(tmdbId),
+      }));
+      recordReaction(tmdbId, { kind: "removed", at });
+    }
     rememberDrop(tmdbId, null);
     forgetFinishVote(tmdbId);
     forgetUndoRevision(tmdbId);

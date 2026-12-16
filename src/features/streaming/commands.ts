@@ -1,5 +1,8 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { interactionGrant, recordInteraction } from "../research/grant.server";
+import { streamingEvent } from "../research/streaming-event";
+import type { ReportDirectory } from "./directory-observation";
 import { seriesDestinations } from "../../integrations/wikidata/series";
 import { getSeriesEntity, getWatchProviders } from "../../integrations/tmdb/client";
 import { countryCode } from "../../integrations/tmdb/schemas";
@@ -13,13 +16,29 @@ import { episodeRequest, requestedTarget, type EpisodeChoice } from "./episode-r
 // Private progress stays separate from public catalog requests and caches.
 const currentTarget = createServerFn({ method: "POST" })
   .validator(episodeRequest)
-  .handler(({ data }) =>
-    requestedTarget(getShow(data.id), new Date().toISOString().slice(0, 10), data),
-  );
+  .handler(({ data }) => ({
+    grant: interactionGrant("streaming/" + String(data.id)),
+    target: requestedTarget(getShow(data.id), new Date().toISOString().slice(0, 10), data),
+  }));
 
-export function readTarget(id: number, season?: number, choice?: EpisodeChoice) {
-  return currentTarget({ data: { id, season, choice } });
+export async function readTarget(
+  id: number,
+  season?: number,
+  choice?: EpisodeChoice,
+  authorize?: (grant: string | null, activeForMs: number) => void,
+) {
+  const { grant, target } = await currentTarget({ data: { id, season, choice } });
+  authorize?.(grant?.proof ?? null, grant?.activeForMs ?? 0);
+  return target;
 }
+
+const directory = createServerFn({ method: "POST" })
+  .validator(z.strictObject({ grant: z.string().max(100), event: streamingEvent }))
+  .handler(({ data: { grant, event } }) => {
+    recordInteraction(grant, "streaming/" + String(event.tmdbId), () => event);
+  });
+export const reportDirectory: ReportDirectory = (grant, event) =>
+  directory({ data: { grant, event } });
 
 const seriesOffers = createServerFn({ method: "GET" })
   .validator(z.int().positive())

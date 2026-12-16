@@ -5,9 +5,26 @@ import { expect, it, vi } from "vitest";
 import { openDatabase } from "../../../db/client";
 import { kv } from "../../../db/schema";
 import { registerIssue, recordView } from "./exposure";
-import { measurementStatus } from "./status.server";
+import { changeResearch, interval, researchStatus } from "../../research/store.server";
+import { researchEvent } from "../../research/events";
+import { randomUUID } from "node:crypto";
 
-it("requires opt-in, accepts published slots only and counts a title once per issue across devices", () => {
+type Db = ReturnType<typeof openDatabase>;
+function enable(db: Db, revision = 0, archive = false, interactions = false) {
+  return changeResearch({ action: "start", revision, archive, interactions, days: 90 }, db);
+}
+function rowsFor(db: Db, prefix: string) {
+  return db
+    .select()
+    .from(kv)
+    .all()
+    .filter((r) => r.key.startsWith(prefix));
+}
+function events(db: Db) {
+  return rowsFor(db, "research/event/").map((r) => researchEvent.parse(JSON.parse(r.value)));
+}
+
+it("requires opt-in, accepts published slots only and keeps the daily diagnostic across separate issues", () => {
   const directory = mkdtempSync(join(tmpdir(), "exposure-"));
   const db = openDatabase(directory);
   const rows = () =>
@@ -27,9 +44,10 @@ it("requires opt-in, accepts published slots only and counts a title once per is
     expect(registerIssue(db, cards, "unavailable", now)).toBeNull();
     expect(db.select().from(kv).all()).toEqual([]);
     vi.stubEnv("DISCOVER_MEASUREMENT", "1");
+    const start = enable(db);
     const issue = registerIssue(db, cards, "unavailable", now);
     if (!issue) throw Error("No issue");
-    expect(registerIssue(db, cards, "unavailable", now + 5000)).toBe(issue);
+    expect(registerIssue(db, cards, "unavailable", now + 5000)).not.toBe(issue);
     expect(rows()).toEqual([]);
     const input = { issue, id: 11, position: 1, lead: true, kind: "dwell" as const };
     expect(() => {
@@ -62,11 +80,6 @@ it("requires opt-in, accepts published slots only and counts a title once per is
       fallback: "unavailable",
       kind: "dwell",
     });
-    vi.stubEnv("DISCOVER_MEASUREMENT", "");
-    expect(() => {
-      recordView(db, { ...input, id: 13 }, now + 12000);
-    }).toThrow(/disabled/);
-    vi.stubEnv("DISCOVER_MEASUREMENT", "1");
     const day = 86400000;
     expect(() => {
       recordView(db, input, now + 2 * day);
@@ -74,7 +87,11 @@ it("requires opt-in, accepts published slots only and counts a title once per is
     expect(registerIssue(db, cards, "unavailable", now + day)).not.toBe(issue);
     registerIssue(db, cards, "local", now + 91 * day);
     expect(rows()).toEqual([]);
-    expect(db.select().from(kv).all()).toHaveLength(1);
+    expect(rowsFor(db, "discover/")).toHaveLength(1);
+    changeResearch({ action: "stop", revision: start.revision }, db);
+    expect(() => {
+      recordView(db, input, now);
+    }).toThrow(/disabled/);
   } finally {
     db.$client.close();
     vi.unstubAllEnvs();
@@ -89,9 +106,10 @@ it("requires explicit archive collection and a published non-lead slot even beyo
   const cards = Array.from({ length: 7 }, (_, i) => ({ id: i + 1, tmdbId: i + 10 }));
   try {
     vi.stubEnv("DISCOVER_MEASUREMENT", "1");
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "");
+    const first = enable(db);
     expect(registerIssue(db, cards, "archive", now)).toBeNull();
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
+    const off = changeResearch({ action: "stop", revision: first.revision }, db);
+    const second = enable(db, off.revision, true);
     const issue = registerIssue(db, cards, "archive", now);
     if (!issue) throw Error("Missing archive issue");
     const input = { issue, id: 7, position: 7, lead: false, kind: "dwell" as const };
@@ -102,12 +120,13 @@ it("requires explicit archive collection and a published non-lead slot even beyo
       recordView(db, { ...input, id: 6 }, now);
     }).toThrow(/position/);
     recordView(db, input, now);
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "");
+    expect(events(db).map((e) => e.scope)).toEqual(["archive", "archive"]);
+    registerIssue(db, cards.slice(0, 1), "local", now + 90 * 86400000);
+    expect(rowsFor(db, "discover/")).toHaveLength(1);
+    changeResearch({ action: "stop", revision: second.revision }, db);
     expect(() => {
       recordView(db, input, now);
     }).toThrow(/disabled/);
-    registerIssue(db, cards.slice(0, 1), "local", now + 90 * 86400000);
-    expect(db.select().from(kv).all()).toHaveLength(1);
   } finally {
     db.$client.close();
     vi.unstubAllEnvs();
@@ -121,7 +140,7 @@ it.each([
   ["1", "0", true, false],
   ["1", "1", true, true],
 ] as const)(
-  "reports the effective measurement gates for seasonal %s and archive %s",
+  "ignores legacy flags %s and %s then requires explicit scopes",
   (main, extra, seasonal, archive) => {
     const directory = mkdtempSync(join(tmpdir(), "measurement-status-"));
     const db = openDatabase(directory);
@@ -129,7 +148,12 @@ it.each([
     try {
       vi.stubEnv("DISCOVER_MEASUREMENT", main);
       vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", extra);
-      expect(measurementStatus()).toEqual({ seasonal, archive });
+      expect(registerIssue(db, cards, "local")).toBeNull();
+      expect(registerIssue(db, cards, "archive")).toBeNull();
+      expect(db.select().from(kv).all()).toEqual([]);
+      vi.stubEnv("DISCOVER_MEASUREMENT", "0");
+      vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "0");
+      if (seasonal) enable(db, 0, archive);
       expect(Boolean(registerIssue(db, cards, "local"))).toBe(seasonal);
       expect(Boolean(registerIssue(db, cards, "archive"))).toBe(archive);
     } finally {
@@ -139,3 +163,221 @@ it.each([
     }
   },
 );
+
+it("binds actual views to the returned ranking, even when the issue has no picks", ({
+  onTestFinished,
+}) => {
+  const directory = mkdtempSync(join(tmpdir(), "edition-"));
+  const db = openDatabase(directory);
+  onTestFinished(() => {
+    db.$client.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  const card = { id: 33, tmdbId: 44, wildcard: true, title: "Private title" };
+  const first = enable(db);
+  const publication = randomUUID();
+  const delivery = {
+    expected: interval("seasonal", db),
+    publication,
+    sequels: [card],
+    upcoming: [{ ...card, id: 34 }],
+  };
+  const now = Date.now();
+  const issue = registerIssue(db, [], "local", now, delivery);
+  if (!issue) throw Error("Missing edition");
+  const published = events(db);
+  expect(published).toHaveLength(2);
+  expect(published.map((e) => e.payload)).toContainEqual({
+    kind: "exposure",
+    issue: publication,
+    section: "sequels",
+    observation: { type: "published", cards: [{ animeId: 33, tmdbId: 44, wildcard: true }] },
+  });
+  expect(JSON.stringify(db.select().from(kv).all())).not.toContain(card.title);
+  const input = {
+    issue,
+    id: 33,
+    section: "sequels" as const,
+    kind: "action" as const,
+    position: 1,
+    lead: true,
+  };
+  expect(() => {
+    recordView(db, { ...input, section: "upcoming" });
+  }).toThrow(/position/);
+  expect(() => {
+    recordView(db, { ...input, kind: "preview" });
+  }).toThrow(/disabled/);
+  recordView(db, input);
+  recordView(db, { ...input, kind: "dwell" });
+  expect(events(db)).toHaveLength(3);
+  expect(events(db).map((e) => e.payload)).toContainEqual({
+    kind: "exposure",
+    issue: publication,
+    section: "sequels",
+    observation: {
+      type: "action",
+      animeId: 33,
+      tmdbId: 44,
+      wildcard: true,
+      position: 1,
+      publishedPosition: 1,
+      lead: true,
+    },
+  });
+  expect(rowsFor(db, "discover/view/")).toHaveLength(0);
+  const off = changeResearch({ action: "stop", revision: first.revision }, db);
+  enable(db, off.revision, true, true);
+  expect(registerIssue(db, [card], "local", now, delivery)).toBeNull();
+  expect(registerIssue(db, [card], "archive", now, { expected: null })).toBeNull();
+  expect(() => {
+    recordView(db, input);
+  }).toThrow(/published/);
+  expect(events(db)).toHaveLength(3);
+  const archive = registerIssue(db, [card], "archive");
+  if (!archive) throw Error("No archive");
+  const play = { issue: archive, kind: "play" as const, id: 33, position: 1, lead: false };
+  recordView(db, play);
+  recordView(db, play);
+  expect(events(db).filter((e) => e.scope === "interactions")).toHaveLength(2);
+  expect(rowsFor(db, "discover/view/")).toHaveLength(0);
+});
+
+function researchDb() {
+  const directory = mkdtempSync(join(tmpdir(), "roster-"));
+  const db = openDatabase(directory);
+  enable(db, 0, true);
+  return {
+    db,
+    close: () => {
+      db.$client.close();
+      rmSync(directory, { recursive: true, force: true });
+    },
+  };
+}
+
+it("keeps a qualified event and flags a gap when its legacy diagnostic fails", ({
+  onTestFinished,
+}) => {
+  const { db, close } = researchDb();
+  onTestFinished(close);
+  const issue = registerIssue(db, [{ id: 4, tmdbId: 22 }], "local");
+  if (!issue) throw Error("Missing issue");
+  db.$client.exec(
+    "CREATE TRIGGER broken BEFORE INSERT ON kv WHEN new.key GLOB 'discover/follow/*' BEGIN SELECT RAISE(ABORT, 'fault'); END",
+  );
+  recordView(db, { issue, id: 4, kind: "action", position: 1, lead: true });
+  expect(events(db)).toHaveLength(2);
+  expect(rowsFor(db, "discover/view/")).toHaveLength(0);
+  expect(researchStatus(db).gaps).toBe(1);
+  db.$client.exec("DROP TRIGGER broken");
+  recordView(db, { issue, id: 4, kind: "action", position: 1, lead: true });
+  expect(events(db)).toHaveLength(2);
+  expect(rowsFor(db, "discover/view/")).toHaveLength(1);
+});
+
+it("withholds view tokens after a failed publication", ({ onTestFinished }) => {
+  const { db, close } = researchDb();
+  onTestFinished(close);
+  db.$client.exec(
+    "CREATE TRIGGER broken BEFORE INSERT ON kv WHEN new.key GLOB 'research/event/*' BEGIN SELECT RAISE(ABORT, 'fault'); END",
+  );
+  expect(registerIssue(db, [{ id: 4, tmdbId: 22 }], "archive")).toBeNull();
+  expect(researchStatus(db).gaps).toBe(1);
+  expect(rowsFor(db, "discover/issue/")).toHaveLength(0);
+});
+
+it("records printed archive order and reveal once, independently of views and interactions", ({
+  onTestFinished,
+}) => {
+  const { db, close } = researchDb();
+  onTestFinished(close);
+  const cards = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, tmdbId: i + 10 }));
+  const issue = registerIssue(db, cards, "archive");
+  if (!issue) throw Error("Missing issue");
+  const first = {
+    issue,
+    section: "archive" as const,
+    kind: "surfaced" as const,
+    ids: [2, 3, 4, 5, 6, 7],
+    limit: 6,
+    lead: false,
+    filtered: false,
+  };
+  recordView(db, first);
+  recordView(db, first);
+  for (const invalid of [
+    { ids: [2, 2] },
+    { ids: [4, 3] },
+    { ids: [20] },
+    { limit: 1 },
+    { lead: true },
+    { filtered: true },
+    { section: "upcoming" as const },
+  ]) {
+    expect(() => {
+      recordView(db, { ...first, ...invalid });
+    }).toThrow();
+  }
+  const more = { ...first, kind: "revealed" as const, ids: [...first.ids, 8], limit: 12 };
+  recordView(db, more);
+  recordView(db, more);
+  const printed = events(db);
+  expect(printed.map((e) => e.scope)).toEqual(["archive", "archive", "archive"]);
+  const revealed = printed.find(
+    ({ payload }) => payload.kind === "exposure" && payload.observation.type === "revealed",
+  )?.payload;
+  if (revealed?.kind !== "exposure" || revealed.observation.type !== "revealed")
+    throw Error("Missing reveal");
+  expect(revealed.observation.cards.at(-1)).toEqual({
+    animeId: 8,
+    tmdbId: 17,
+    publishedPosition: 8,
+    wildcard: false,
+  });
+  expect(rowsFor(db, "discover/view/")).toHaveLength(0);
+  recordView(db, { issue, id: 8, position: 7, lead: false, kind: "dwell" });
+  expect(events(db)).toHaveLength(4);
+  expect(rowsFor(db, "discover/view/")).toHaveLength(1);
+});
+
+it("requires current interaction consent for trailer outcomes and keeps them out of view counts", ({
+  onTestFinished,
+}) => {
+  const { db, close } = researchDb();
+  onTestFinished(close);
+  const publish = () => {
+    const issue = registerIssue(db, [{ id: 11, tmdbId: 33 }], "archive");
+    if (!issue) throw Error("Missing issue");
+    return { issue, id: 11, lead: false, position: 1 };
+  };
+  const disabled = publish();
+  expect(() => {
+    recordView(db, { ...disabled, kind: "trailer-frame" });
+  }).toThrow(/disabled/);
+  const restart = () => {
+    const off = changeResearch({ action: "stop", revision: researchStatus(db).revision }, db);
+    enable(db, off.revision, true, true);
+  };
+  restart();
+  const card = publish();
+  const kinds = [
+    "play",
+    "trailer-frame",
+    "trailer-replay",
+    "trailer-timeout",
+    "trailer-external",
+  ] as const;
+  for (const kind of kinds) recordView(db, { ...card, kind });
+  const observed = events(db).flatMap(({ scope, payload }) =>
+    scope === "interactions" && payload.kind === "exposure" && payload.section === "archive"
+      ? [payload.observation.type]
+      : [],
+  );
+  expect(observed).toEqual(kinds);
+  expect(rowsFor(db, "discover/view/")).toHaveLength(0);
+  restart();
+  expect(() => {
+    recordView(db, { ...card, kind: "trailer-frame" });
+  }).toThrow(/published/);
+});

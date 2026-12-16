@@ -1,3 +1,4 @@
+import type { DirectoryObserver } from "./directory-observation";
 import { restoreViewingFocus, ViewingAction } from "./ViewingAction";
 import { useEffect, useState, type ReactNode } from "react";
 import { deepEqual } from "@tanstack/react-router";
@@ -57,6 +58,7 @@ interface ProgressProps {
   title: string;
   season?: number | undefined;
   progressKeys?: ProgressKeys | undefined;
+  observer?: DirectoryObserver | undefined;
   children: (target: Target) => ReactNode;
 }
 export function ViewingProgress({
@@ -135,6 +137,7 @@ function ProgressCheck({
   title,
   season,
   progressKeys,
+  observer,
   choice,
   choiceName,
   children,
@@ -151,7 +154,7 @@ function ProgressCheck({
       if (!readTarget || document.visibilityState === "hidden") return;
       const request = ++generation;
       setLatest(undefined);
-      void readTarget(id, season, choice).then(
+      void readTarget(id, season, choice, observer?.request()).then(
         (target) => {
           if (generation !== request) return;
           setShown((previous) =>
@@ -172,7 +175,7 @@ function ProgressCheck({
       generation++;
       document.removeEventListener("visibilitychange", check);
     };
-  }, [id, season, choice, choiceName, readTarget, attempt, issueDate, scopeKey]);
+  }, [id, season, choice, choiceName, readTarget, attempt, issueDate, scopeKey, observer]);
   const view = progressView(shown, latest, !!choice);
   if (view.status === "unavailable") return <Unavailable />;
   const { status, target, next } = view;

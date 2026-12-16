@@ -1,3 +1,4 @@
+import { recordTracking } from "./record-tracking";
 import { recordReaction } from "../discover/measurement/record-reaction";
 import { and, eq } from "drizzle-orm";
 import { getDatabase } from "../../db/client";
@@ -25,8 +26,9 @@ function writeMarks(
   showId: number,
   episodeIds: number[],
   watched: boolean,
-  gesture: "single" | "bulk" | "initialize" = "initialize",
+  gesture: "single" | "season" | "through" | "initialize" = "initialize",
   at = Date.now(),
+  expected?: string | null,
 ) {
   const undoable = gesture !== "initialize";
   const db = getDatabase();
@@ -63,6 +65,7 @@ function writeMarks(
       .run();
   }
   db.update(shows).set({ lastActivityAt: changedAt }).where(eq(shows.tmdbId, showId)).run();
+  recordTracking(showId, at, { gesture, rows: changed, state }, expected);
   return undoable
     ? rememberWatchChange({ showId, activity: show.activity, watched, changedAt, rows: changed })
     : null;
@@ -138,7 +141,7 @@ export function setSeasonWatched(tmdbId: number, seasonNumber: number, watched: 
         tmdbId,
         entries.map((e) => e.tmdbId),
         watched,
-        "bulk",
+        "season",
       );
     },
     { behavior: "immediate" },
@@ -165,14 +168,21 @@ export function restoreWatchStates(
   );
 }
 
-export function markRange(tmdbId: number, range: WatchRange, undoable = false) {
+export function markRange(
+  tmdbId: number,
+  range: WatchRange,
+  undoable = false,
+  expected?: string | null,
+) {
   const today = new Date().toISOString().slice(0, 10);
   const entries = selectRange(requireShow(tmdbId).episodes, range, today);
   return writeMarks(
     tmdbId,
     entries.map((e) => e.tmdbId),
     true,
-    undoable ? "bulk" : "initialize",
+    undoable ? "through" : "initialize",
+    Date.now(),
+    expected,
   );
 }
 export function markUpTo(tmdbId: number, seasonNumber: number, episodeNumber: number) {
@@ -187,6 +197,11 @@ export function setManualStatus(tmdbId: number, status: ManualStatus) {
   getDatabase().transaction(
     (tx) => {
       const at = Date.now();
+      const prior = tx
+        .select({ status: shows.manualStatus })
+        .from(shows)
+        .where(eq(shows.tmdbId, tmdbId))
+        .get();
       const revision = nextWatchRevision(at);
       const result = tx
         .update(shows)
@@ -194,6 +209,8 @@ export function setManualStatus(tmdbId: number, status: ManualStatus) {
         .where(eq(shows.tmdbId, tmdbId))
         .run();
       if (!result.changes) throw new Error("Show is not in the library.");
+      if (prior && prior.status !== status)
+        recordTracking(tmdbId, at, { gesture: "status", priorStatus: prior.status });
       rememberDrop(tmdbId, status === "dropped" ? revision : null);
       if (status === "dropped")
         recordReaction(tmdbId, {

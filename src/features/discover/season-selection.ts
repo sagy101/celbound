@@ -1,6 +1,7 @@
 import { choosePicks, type Candidate, type RankedPick } from "../../domain/recommend/rank";
 import type { Features } from "../../domain/taste/profile";
 import type { RankingInput } from "../../integrations/anthropic/client";
+import type { RankingRun } from "../../integrations/anthropic/usage";
 import type { Ranking } from "./types";
 
 // A tie can cross the ballot cutoff. Rebuild the same request in every process locale.
@@ -20,7 +21,7 @@ export function preference([name, weight]: [string, number]): [string, number] {
 }
 
 // Keep title, recommendation source, account history and stable IDs out of the request.
-function ballot(candidates: Candidate[], weights: Features): RankingInput {
+export function ballot(candidates: Candidate[], weights: Features): RankingInput {
   const preferences = traits(weights).slice(0, 16).map(preference);
   return {
     preferences,
@@ -43,6 +44,19 @@ export function publishedRanking(
   return ranking === "claude" && ranked.length < 2 ? "local" : ranking;
 }
 
+// Request-local evidence stays out of the returned cards and the model payload.
+export interface RankingTrace {
+  local?: number[];
+  request?: { input: RankingInput; slots: number[] };
+  attempt?: {
+    source: "request" | "pending" | "cached" | "cooldown" | "unknown";
+    started: number | null;
+    fingerprint: string | null;
+    run?: RankingRun;
+  };
+  response?: number[] | { retained: number[] } | null | "local";
+}
+
 interface Selection {
   ranking: Ranking;
   picks: RankedPick[];
@@ -55,20 +69,23 @@ export async function selectSeason(
     input: RankingInput,
     ids: readonly number[],
   ) => Promise<number[] | { retained: number[] } | null | "local">,
+  trace?: RankingTrace,
 ): Promise<Selection> {
   // A longer ballot can retain a match on a later page. For a visible
   // fallback use the same six-pick policy as an ordinary local request.
   const local = { ranking: "local", picks: choosePicks(candidates, weights) } satisfies Selection;
-  if (!orderFor || local.picks.length < 2) return local;
+  if (trace) trace.local = local.picks.map((pick) => pick.id);
+  if ((!orderFor && !trace) || local.picks.length < 2) return local;
   const shortlist = choosePicks(candidates, weights, 30);
   const byId = new Map(candidates.map((c) => [c.id, c]));
   const pool = shortlist.flatMap((p) => byId.get(p.id) ?? []);
   const input = ballot(pool, weights);
   if (!input.preferences.length) return local;
-  const response = await orderFor(
-    input,
-    pool.map((c) => c.id),
-  );
+  const slots = pool.map((c) => c.id);
+  if (trace) trace.request = { input, slots };
+  if (!orderFor) return local;
+  const response = await orderFor(input, slots);
+  if (trace) trace.response = response;
   if (response === "local") return local;
   if (!response) return { ranking: "unavailable", picks: local.picks };
 

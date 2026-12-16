@@ -1,5 +1,10 @@
 import { useRouter } from "@tanstack/react-router";
-import { resolveSeries, readTarget, whereToWatchSeason } from "../features/streaming/commands";
+import {
+  resolveSeries,
+  readTarget,
+  reportDirectory,
+  whereToWatchSeason,
+} from "../features/streaming/commands";
 import { ViewingContext } from "../features/settings/viewing";
 import { SettingsSheet } from "../features/settings/SettingsSheet";
 import { useViewingPreferences } from "../features/settings/use-viewing-preferences";
@@ -82,6 +87,7 @@ function RootComponent() {
   const viewing = {
     issueDate: date,
     readTarget,
+    reportDirectory,
     loadSeason: whereToWatchSeason,
     resolveSeries,
     country: account.preferences.country ?? account.deviceCountry,

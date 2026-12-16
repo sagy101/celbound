@@ -157,6 +157,11 @@ async function downloadSeason(showId: number, seasonNumber: number, seenIds: Set
 }
 export async function downloadShow(id: number) {
   const show = await getTVDetails(id);
+  const audience = {
+    observedAt: Date.now(),
+    score: show.vote_average ?? null,
+    votes: show.vote_count ?? null,
+  };
   const ids = new Set<number>();
   const episodes = [];
   // Serialize season downloads to bound upstream load for long-running shows.
@@ -164,5 +169,5 @@ export async function downloadShow(id: number) {
     const rows = await downloadSeason(id, seasonNumber, ids);
     for (const row of rows) episodes.push(row);
   }
-  return { show: showMetadata(show), episodes };
+  return { show: showMetadata(show), episodes, audience };
 }

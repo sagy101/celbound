@@ -5,7 +5,13 @@ import { readSearchDetails } from "../features/preview/command";
 import { whereToWatch } from "../features/streaming/commands";
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { SearchPage } from "../features/search/SearchPage";
-import { addToLibrary, findShows, loadSearchTitles, seasons } from "../features/show/commands";
+import {
+  addToLibrary,
+  findShows,
+  loadSearchTitles,
+  reportSearchChoice,
+  seasons,
+} from "../features/show/commands";
 
 const search = (query: string) => findShows({ data: query });
 export const Route = createFileRoute("/search")({
@@ -31,6 +37,7 @@ function SearchRoute() {
       shows={shows}
       catalogConfigured={catalog === "tmdb-configured"}
       search={search}
+      onChoice={(data) => reportSearchChoice({ data })}
       preview={(tmdbId) => seasons({ data: tmdbId })}
       add={async (tmdbId, range) => {
         const origin = router.history.location.state.__TSR_key;

@@ -2,6 +2,8 @@
 
 Use this procedure for a **local Docker Compose installation** with the named volume at `/data`. The app pauses for a backup. Recovery uses a new project so you can keep the original volume intact. No cloud account or provider key is needed. Run one writer per library. Never use `docker compose down -v` to upgrade or recover.
 
+**Research privacy during recovery.** Keep the original backup private. Before starting the app on a restored volume, leave out or remove only `/data/.research-binding` on the restored copy, including on Railway. Do this with the writer stopped. A full volume snapshot can reproduce both the database and its enrollment marker. Without the marker, startup clears restored research records and leaves ordinary tracking intact. Confirm **Settings → Recommendation research** is Off before using the restored library. A new collection period requires fresh consent. Independent exports and backups have their own retention.
+
 Use Bash, Docker Compose 2.30 or newer and GNU coreutils including `sha256sum` and `ln -T`. In each new shell on the Docker host, enter the matching release directory and [select the Compose file](compose.md#select-the-compose-file) before any Compose command. Inherited settings can change the target volume or image name. Keep enough free memory for a working copy of the database and its journal. The helper uses a temporary memory-backed filesystem. Keep automatic restarts and other volume users stopped until the operation finishes.
 
 ## Save a checkpoint
@@ -94,14 +96,25 @@ Record the new project name, instance file path and port. Export the same settin
 
 ## R2 recovery limits
 
-**This package has no verified read-only R2 recovery procedure.** Keep a separately tested Compose checkpoint or Railway snapshot. The local helper accepts a standalone SQLite checkpoint. It cannot retrieve an R2 replica. The bundled drills use a local file replica and a simulated storage endpoint.
+**Never start a second service against the original bucket.** The normal entrypoint can start replication. A read-only check uses just the Litestream binary and a separate key scoped to **Object Read only** on that bucket. Keep an independent backup too. Replication can lag or copy an unintended edit.
 
-**Never start a second service against the original bucket.** When all four R2 settings are present, the default command starts replication even if it first recovers a missing database. A test installation could become a second writer to the same replica.
+### Check a replica without starting Celbound
 
-A safe recovery drill would need all of these safeguards before you could rely on it.
+On a trusted Linux Docker host, set `image` to the local image ID for your deployed build. Use a fresh shell with tracing disabled and only the reader credentials. Supply `R2_ENDPOINT` and `R2_BUCKET` for the original replica and export `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` from your **reader** key. Export the endpoint and bucket too. Keep credentials out of command history and Git. Anyone with Docker administrator access can inspect container environments.
 
-- Retrieve a copy with a dedicated read-only key scoped to the original bucket. Use an independent restore tool with a fresh empty volume. Stop on a missing replica, failed retrieval or failed integrity check.
-- Before opening the copy, remove storage access and omit all four R2 settings. Keep providers disabled and isolate the app and browser from external services. Use fresh local sign-in credentials.
-- Verify a known mark and a recent correction after a restart. Preserve the original volume and replica. If the recovered library becomes the active installation, use a fresh empty bucket for future replication.
+Run this outside Git, Docker build contexts, upload directories and synced folders. The new folder contains personal data. If a command fails, stop, unset all four R2 variables, revoke the temporary reader and remove any partial copy.
 
-Until that workflow is independently verified, use the tested backup for your host.
+```bash
+umask 077
+copy=$(mktemp -d "$PWD/replica.XXXXXXXX") &&
+  docker run --rm --pull=never --read-only --user "$(id -u):$(id -g)" \
+    --mount "type=bind,src=$copy,dst=/data" --env DATA_DIR=/data \
+    --env R2_ENDPOINT --env R2_BUCKET --env R2_ACCESS_KEY_ID --env R2_SECRET_ACCESS_KEY \
+    --env AWS_EC2_METADATA_DISABLED=true --entrypoint /usr/local/bin/litestream \
+    "$image" restore -config /etc/litestream.yml -integrity-check full \
+    -o /data/copy.db /data/tracktv.sqlite
+```
+
+After a successful restore, unset the four R2 variables and revoke the temporary reader. Inspect `copy.db` offline with a read-only SQLite viewer. Require `PRAGMA integrity_check` to return `ok`, no rows from `PRAGMA foreign_key_check`, and a recent known mark or correction with the right timestamp in `watch_state`. A valid but outdated database fails this check. Securely remove the private copy when finished.
+
+This checks the replica on disk. It does not switch your installation or restore a Railway volume. The Compose helper accepts its own checkpoint format. Keep the original volume and bucket intact. If you recover into a replacement installation, follow the research privacy guidance above, verify progress after restart with replication disconnected, and use a fresh empty bucket for future writes.

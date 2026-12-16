@@ -7,6 +7,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { getDatabase } from "../../../db/client";
 import { episodes, kv, shows } from "../../../db/schema";
 import { hashPassphrase } from "../../../lib/passphrase";
+import { changeResearch, researchStatus } from "../../research/store.server";
 import { recordView, registerIssue } from "./exposure";
 import { outcomes } from "./outcomes";
 
@@ -21,9 +22,25 @@ beforeAll(async () => {
   vi.stubEnv("SESSION_SECRET", randomBytes(32).toString("hex"));
   vi.stubEnv("APP_PASSPHRASE_HASH", await hashPassphrase("test-only login"));
 });
+export function startMeasurement(archive = true) {
+  changeResearch({
+    action: "start",
+    revision: researchStatus().revision,
+    archive,
+    interactions: false,
+    days: 180,
+  });
+}
+
+export function stopMeasurement() {
+  changeResearch({ action: "stop", revision: researchStatus().revision });
+}
+
 beforeEach(() => {
-  vi.stubEnv("DISCOVER_MEASUREMENT", "1");
   vi.useFakeTimers({ toFake: ["Date"] });
+  // Some diagnostics cover the prior publication day and expiry on day 90.
+  clock(-1);
+  startMeasurement();
   clock(0);
 });
 afterEach(() => {

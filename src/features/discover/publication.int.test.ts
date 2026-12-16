@@ -1,7 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { comparisonBallots } from "./evaluation/inputs";
-import { caseFile, readCapture, windowName } from "./evaluation/pilot-window";
-import { mkdtempSync, rmSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, expect, it, vi } from "vitest";
@@ -9,6 +7,7 @@ import { z } from "zod";
 import { getDatabase } from "../../db/client";
 import { kv } from "../../db/schema";
 import { hashPassphrase } from "../../lib/passphrase";
+import { changeResearch } from "../research/store.server";
 import { createEditionCache } from "./edition-cache";
 import { loadIdMap } from "../../integrations/idmap/client";
 import { currentProfile, dismissedIds, rememberCard, saveProfile } from "./state";
@@ -308,90 +307,55 @@ it.each([false, true])(
   },
 );
 
-it("freezes the ranking request before a late dismissal and never sends it to the reader", async () => {
-  const path = mkdtempSync(join(dir, "private-"));
-  const start = Date.now() + 2 * 86400000;
-  vi.setSystemTime(start);
-  const trial = fixture(start, { localFirst: false });
-  vi.stubEnv("DISCOVER_PILOT_DIR", path);
-  vi.stubEnv("DISCOVER_MEASUREMENT", "1");
-  const files = () =>
-    readdirSync(path)
-      .filter((name) => caseFile.test(name))
-      .map((file) => join(path, file));
-  try {
-    const [first, second] = (await getDiscover()).picks;
-    if (!first || !second) throw Error("Missing picks");
-    expect(files()).toHaveLength(0);
-    const families = join(dir, "reviewed.json");
-    writeFileSync(
-      families,
-      JSON.stringify({ version: 1, verifiedAt: start, tmdb: [], anilist: [[first.id, 804321]] }),
-      { mode: 0o600 },
-    );
-    vi.stubEnv("DISCOVER_PILOT_FAMILIES", families);
-    await dismissPick(first.id, first.tmdbId);
-    vi.setSystemTime(start + 250);
-    const visit = getDiscover();
-    await trial.ranked;
-    vi.setSystemTime(start + 500);
-    await dismissPick(second.id, second.tmdbId);
-    trial.releaseModel.resolve();
-    const edition = await visit;
-    expect(JSON.stringify(edition)).not.toMatch(/candidates|events|context|weights|cutoff/);
-    expect(files()).toHaveLength(1);
-    const file = files()[0];
-    if (!file) throw Error("Missing case");
-    expect(statSync(file).mode & 0o777).toBe(0o600);
-    const contents = readFileSync(file, "utf8");
-    expect(contents).not.toContain(first.title);
-    expect(contents).not.toMatch(/https:|fictional-key/);
-    const saved = readCapture(contents);
-    expect(readdirSync(path)).toHaveLength(2);
-    expect(readdirSync(path)).toContain(windowName);
-    expect(saved.cases[0]).toMatchObject({
-      cutoff: start + 250,
-      publishedAt: start + 500,
-
-      events: [{ source: "dismiss", at: start, weight: -2, family: 804321 }],
-      stale: [second.id],
-    });
-    expect(saved.cases[0]?.candidates.find((c) => c.id === second.id)?.anilistAt).toBe(start);
-    expect(JSON.stringify(edition)).not.toContain("anilistAt");
-    expect(saved.cases[0]?.dismissed).toContain(first.id);
-    expect(saved.slots[0]).toContain(second.id);
-    const [ballot] = await comparisonBallots(saved);
-    expect(JSON.stringify(ballot?.input)).toEqual(trial.requests[0]);
-    expect(JSON.stringify([edition, trial.requests])).not.toMatch(/804321|reviewed\.json/);
-    expect(trial.attempts()).toBe(1);
-    vi.stubEnv("DISCOVER_MEASUREMENT", "0");
-    await getDiscover();
-    expect(files()).toHaveLength(1);
+it.each([false, true])(
+  "does not export personal rankings to a legacy pilot directory or send research inputs to the reader (enrolled %s)",
+  async (enrolled) => {
+    const path = mkdtempSync(join(dir, "private-"));
+    const start = Date.now() + 2 * 86400000;
+    vi.setSystemTime(start);
+    const trial = fixture(start, { localFirst: false });
+    if (enrolled)
+      changeResearch({
+        action: "start",
+        revision: 0,
+        archive: false,
+        interactions: false,
+        days: 90,
+      });
+    vi.stubEnv("DISCOVER_PILOT_DIR", path);
     vi.stubEnv("DISCOVER_MEASUREMENT", "1");
-    vi.setSystemTime(start + 501);
-    const next = await getDiscover();
-    expect(files()).toHaveLength(2);
-    vi.setSystemTime(start + 800);
-    const same = await getDiscover();
-    expect(files()).toHaveLength(2);
-    expect(readdirSync(path)).toHaveLength(3);
-    expect(same.picks).toEqual(next.picks);
-    expect(trial.attempts()).toBe(1);
-    vi.stubEnv("DISCOVER_PILOT_DIR", join(dir, "missing-private-path"));
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
     try {
-      expect((await getDiscover()).picks).toEqual(next.picks);
-      expect(warn).toHaveBeenCalledWith("Discover pilot snapshot unavailable");
-      expect(JSON.stringify(warn.mock.calls)).not.toContain(dir);
+      const [first, second] = (await getDiscover()).picks;
+      if (!first || !second) throw Error("Missing picks");
+      expect(readdirSync(path)).toEqual([]);
+      const families = join(dir, "reviewed.json");
+      writeFileSync(
+        families,
+        JSON.stringify({ version: 1, verifiedAt: start, tmdb: [], anilist: [[first.id, 804321]] }),
+        { mode: 0o600 },
+      );
+      vi.stubEnv("DISCOVER_PILOT_FAMILIES", families);
+      await dismissPick(first.id, first.tmdbId);
+      vi.setSystemTime(start + 250);
+      const visit = getDiscover();
+      await trial.ranked;
+      vi.setSystemTime(start + 500);
+      await dismissPick(second.id, second.tmdbId);
+      trial.releaseModel.resolve();
+      const edition = await visit;
+      expect(JSON.stringify(edition)).not.toMatch(/candidates|events|context|weights|cutoff/);
+      expect(readdirSync(path)).toEqual([]);
+      expect(JSON.stringify(edition)).not.toContain("anilistAt");
+      expect(JSON.stringify([edition, trial.requests])).not.toMatch(/804321|reviewed\.json/);
+      expect(trial.attempts()).toBe(1);
+      expect(edition.picks.map((pick) => pick.id)).not.toContain(second.id);
     } finally {
-      warn.mockRestore();
+      vi.stubEnv("DISCOVER_PILOT_FAMILIES", undefined);
+      vi.stubEnv("DISCOVER_PILOT_DIR", "");
+      vi.stubEnv("DISCOVER_MEASUREMENT", "0");
     }
-  } finally {
-    vi.stubEnv("DISCOVER_PILOT_FAMILIES", undefined);
-    vi.stubEnv("DISCOVER_PILOT_DIR", "");
-    vi.stubEnv("DISCOVER_MEASUREMENT", "0");
-  }
-});
+  },
+);
 
 async function aliasFixture() {
   vi.setSystemTime(Date.now() + 3 * 86400000);

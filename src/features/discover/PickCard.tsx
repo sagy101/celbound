@@ -126,7 +126,7 @@ export function PickCard({
   added: boolean;
   inserted: boolean;
   lookup: Lookup | undefined;
-  preview: (id: number, play?: boolean) => void;
+  preview: (id: number, play?: { trusted: boolean }) => void;
 }) {
   const measure = useCallback(
     (el: HTMLElement | null) => {
@@ -152,6 +152,25 @@ export function PickCard({
   return (
     <article
       ref={onView ? measure : undefined}
+      onClick={
+        onView
+          ? (event) => {
+              if (!event.isTrusted || !(event.target instanceof Element)) return;
+              // The title, plate and cover prevent navigation only when opening a story.
+              if (
+                !tracked &&
+                event.defaultPrevented &&
+                event.target.closest("a")?.getAttribute("href") === href
+              )
+                void onView({ id: card.id, position, lead, kind: "preview" });
+              if (
+                !event.defaultPrevented &&
+                event.target.closest("details.pick-insert:not([open]) > summary")
+              )
+                void onView({ id: card.id, position, lead, kind: "explanation" });
+            }
+          : undefined
+      }
       className={"discover-card" + (lead ? " discover-lead" : "")}
       data-banner={Boolean(card.banner)}
       data-stock={pickStock(card)}
@@ -223,8 +242,13 @@ export function PickCard({
               title="Trailer"
               aria-label={"Trailer · " + card.title}
               aria-haspopup="dialog"
-              onClick={() => {
-                preview(card.id, true);
+              onClick={(event) => {
+                const trusted =
+                  event.isTrusted &&
+                  !event.defaultPrevented &&
+                  document.visibilityState === "visible";
+                if (trusted) void onView?.({ id: card.id, position, lead, kind: "play" });
+                preview(card.id, { trusted });
               }}
             >
               <Icon name="trailer" />

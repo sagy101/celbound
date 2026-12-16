@@ -1,3 +1,6 @@
+import { interval } from "../research/store.server";
+import { recordSearchChoice, searchGrants } from "../search/choice.server";
+import { searchChoice } from "../search/choice";
 import { tmdbAvailability, tmdbConfigured } from "../../integrations/tmdb/client";
 import { changeSpine } from "./spine";
 import { episodeRevision } from "./episode-revision";
@@ -60,7 +63,7 @@ export const changeSpineEpisode = createServerFn({ method: "POST" })
   )
   .handler(({ data }) => changeSpine(data.showId, data.episodeId, data.watched, data.expected));
 export const loadSearchTitles = createServerFn({ method: "GET" }).handler(() => ({
-  shows: listSearchTitles(),
+  shows: searchGrants(listSearchTitles(), "library", interval("interactions")),
   catalog: tmdbAvailability(),
 }));
 export const loadShow = createServerFn({ method: "GET" })
@@ -85,7 +88,15 @@ export const saveFinishVote = createServerFn({ method: "POST" })
   .handler(({ data }) => setFinishVote(data.tmdbId, data.choice, data.expected, data.addedAt));
 export const findShows = createServerFn({ method: "GET" })
   .validator(z.string().trim().min(1).max(256))
-  .handler(({ data }) => searchTMDB(data));
+  .handler(async ({ data }) => {
+    const expected = interval("interactions");
+    return searchGrants(await searchTMDB(data), "catalog", expected);
+  });
+export const reportSearchChoice = createServerFn({ method: "POST" })
+  .validator(searchChoice)
+  .handler(({ data }) => {
+    recordSearchChoice(data);
+  });
 export const seasons = createServerFn({ method: "GET" })
   .validator(id)
   .handler(({ data }) => previewSeasons(data));

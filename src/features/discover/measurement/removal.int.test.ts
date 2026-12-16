@@ -1,9 +1,19 @@
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { getDatabase } from "../../../db/client";
 import { removeShow } from "../../show/server";
 import { changeEpisode } from "../../show/tracking";
 import { recordView, registerIssue } from "./exposure";
-import { clock, day, expose, id, library, pick, read } from "./measurement-fixture";
+import {
+  clock,
+  day,
+  expose,
+  id,
+  library,
+  pick,
+  read,
+  startMeasurement,
+  stopMeasurement,
+} from "./measurement-fixture";
 import { recordReaction } from "./record-reaction";
 
 function add() {
@@ -13,7 +23,6 @@ function add() {
 
 // A second device can report a view of an open Discover card after Search Add.
 function delayedView(section: "local" | "archive") {
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
   const db = getDatabase();
   const issue = registerIssue(db, [pick], section);
   if (!issue) throw Error("Missing issue");
@@ -70,8 +79,8 @@ it.each([
   (section, state, offset, excluded) => {
     delayedView(section);
     clock(14, 2 + offset);
-    if (state === "off") vi.stubEnv("DISCOVER_MEASUREMENT", "");
-    if (state === "seasonal only") vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "");
+    if (state !== "on") stopMeasurement();
+    if (state === "seasonal only") startMeasurement(false);
     removeShow(id);
     const report = read();
     expect(section === "archive" ? report.archive.total : report.total).toMatchObject({

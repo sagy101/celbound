@@ -1,5 +1,5 @@
 import { eq } from "drizzle-orm";
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { getDatabase } from "../../../db/client";
 import { episodes } from "../../../db/schema";
 import { changeEpisode } from "../../show/tracking";
@@ -10,7 +10,6 @@ it.each(["seasonal", "archive"])(
   "does not substitute another watch for a corrected %s completion after a catalog refresh",
   (section) => {
     const archive = section === "archive";
-    vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
     if (archive) archiveView();
     else expose();
     const finishes = () => {

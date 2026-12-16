@@ -1,7 +1,7 @@
 // Mount this test in a network-disabled container. Only the bundled CLI ships.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import {
   appendFileSync,
   chmodSync,
@@ -14,6 +14,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 
 const cli = "/app/operator/capture-discover.mjs";
 const key = "fictional-smoke";
@@ -73,9 +74,67 @@ function fakeProvider() {
   };
 }
 
+function smokeResearch(root: string) {
+  const file = join(root, "tracktv.sqlite");
+  const db = new DatabaseSync(file);
+  db.exec("CREATE TABLE kv(key TEXT PRIMARY KEY, value TEXT NOT NULL)");
+  function research(...args: string[]) {
+    const read = spawnSync(process.execPath, ["/app/operator/research.mjs", ...args], {
+      encoding: "utf8",
+      env: { DISCOVER_MEASUREMENT: "1", DISCOVER_ARCHIVE_MEASUREMENT: "1" },
+      timeout: 10000,
+    });
+    assert.equal(read.status, 0, read.stderr);
+    return read.stdout;
+  }
+  assert.deepEqual(JSON.parse(research("readiness", root)), {
+    version: 1,
+    active: false,
+    events: 0,
+    activeScopes: [],
+    intervals: [],
+  });
+  assert.deepEqual(readdirSync(root), ["tracktv.sqlite"]);
+
+  // Only the standalone bundle ships. An empty opted-in period loads the projection code.
+  const since = Date.now();
+  const period = {
+    id: randomUUID(),
+    since,
+    until: null,
+    expiresAt: since + 90 * 86400000,
+    notice: 1,
+    days: 90,
+    archive: false,
+    interactions: false,
+    providers: true,
+    count: 0,
+    gaps: 0,
+    bytes: 0,
+  };
+  const binding = randomUUID();
+  db.prepare("INSERT INTO kv VALUES('research/control', ?)").run(
+    JSON.stringify({ revision: 1, binding, intervals: [period] }),
+  );
+  db.close();
+  const marker = join(root, ".research-binding");
+  writeFileSync(marker, "", { flag: "wx", mode: 0o600 });
+  const { ino, birthtimeNs } = statSync(marker, { bigint: true });
+  writeFileSync(
+    marker,
+    [binding, statSync(file, { bigint: true }).ino, ino, birthtimeNs].join("."),
+  );
+  assert.partialDeepStrictEqual(JSON.parse(research("project", root, String(since))), {
+    included: 0,
+    remaining: 20,
+    sha256: null,
+  });
+}
+
 function smoke() {
   assert.notEqual(process.getuid?.(), 0);
   const root = mkdtempSync(join(tmpdir(), "operator-"));
+  smokeResearch(root);
   const manifestPath = join(root, "input.json");
   writeFileSync(manifestPath, JSON.stringify(manifest()), { mode: 0o600 });
   const calls = join(root, "calls");

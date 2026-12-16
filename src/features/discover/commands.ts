@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
-import { measurementStatus } from "./measurement/status.server";
+import { interval, researchGap } from "../research/store.server";
+import type { DiscoverData } from "./types";
 import { aniListEnabled } from "../../integrations/anilist/client";
 import { tmdbConfigured } from "../../integrations/tmdb/client";
 import { getDatabase } from "../../db/client";
@@ -18,24 +19,41 @@ export const loadEditionRevision = createServerFn({ method: "GET" }).handler(() 
   };
 });
 export const discover = createServerFn({ method: "GET" }).handler(async () => {
-  const data = await getDiscover();
+  const expected = interval("seasonal");
+  const { researchPublication, ...data }: DiscoverData = await getDiscover();
   let issue: string | null = null;
-  if (measurementStatus().seasonal) {
+  if (expected && researchPublication) {
     try {
-      issue = registerIssue(getDatabase(), data.picks, data.ranking ?? "local");
+      issue = registerIssue(getDatabase(), data.picks, data.ranking ?? "local", Date.now(), {
+        expected,
+        publication: researchPublication,
+        sequels: data.sequels,
+        upcoming: data.upcoming,
+      });
     } catch {
+      if (interval("seasonal") === expected) researchGap();
       console.warn("Discover measurement unavailable for this issue");
     }
   }
-  return { ...data, issue, catalogConfigured: tmdbConfigured() };
+  return {
+    ...data,
+    issue,
+    researchInteractions: !!issue && interval("interactions") === expected,
+    catalogConfigured: tmdbConfigured(),
+  };
 });
 export const archive = createServerFn({ method: "GET" }).handler(async () => {
+  const expected = interval("archive");
   const cards = await getArchive();
-  if (measurementStatus().archive) {
+  if (expected) {
     try {
-      const archiveIssue = registerIssue(getDatabase(), cards, "archive");
-      if (archiveIssue) return cards.map((card) => ({ ...card, archiveIssue }));
+      const archiveIssue = registerIssue(getDatabase(), cards, "archive", Date.now(), { expected });
+      if (archiveIssue) {
+        const archiveInteractions = interval("interactions") === expected;
+        return cards.map((card) => ({ ...card, archiveIssue, archiveInteractions }));
+      }
     } catch {
+      if (interval("archive") === expected) researchGap();
       console.warn("Discover measurement unavailable for this archive");
     }
   }

@@ -57,6 +57,10 @@ it("keeps the loaded version readable through opening, failure and retry with do
     expect(version.element()).toBeVisible();
     await expect.element(sheet.getByRole("button", { name: "Discover privacy" })).toHaveFocus();
 
+    await userEvent.tab();
+    await expect
+      .element(sheet.getByRole("button", { name: "Recommendation research" }))
+      .toHaveFocus();
     await document.fonts.ready;
     const label = version.element();
     const text = document.createRange();
@@ -66,7 +70,7 @@ it("keeps the loaded version readable through opening, failure and retry with do
     expect(label.scrollHeight).toBeLessThanOrEqual(label.clientHeight);
     expect(sheet.element().scrollWidth).toBeLessThanOrEqual(sheet.element().clientWidth);
     const targets = sheet.element().querySelectorAll<HTMLElement>("*");
-    expect([...targets].filter((el) => el.tabIndex >= 0 && el.checkVisibility())).toHaveLength(2);
+    expect([...targets].filter((el) => el.tabIndex >= 0 && el.checkVisibility())).toHaveLength(3);
   } finally {
     root.unmount();
     host.remove();

@@ -4,7 +4,7 @@ import * as schema from "../../db/schema.ts";
 import type { downloadShow } from "../../integrations/tmdb/client.ts";
 
 export type HistoryDatabase = BetterSQLite3Database<typeof schema>;
-export type Metadata = Awaited<ReturnType<typeof downloadShow>>;
+export type Metadata = Pick<Awaited<ReturnType<typeof downloadShow>>, "show" | "episodes">;
 type Connection = Pick<HistoryDatabase, "select" | "insert" | "update">;
 const receiptPrefix = "history.dropped.";
 export function readCatalog(db: Connection, additions: readonly Metadata[]) {

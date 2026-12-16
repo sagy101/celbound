@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { expect, it } from "vitest";
 import { getDatabase } from "../../../db/client";
 import { kv } from "../../../db/schema";
 import { changeEpisode, markRange, setManualStatus, setSeasonWatched } from "../../show/tracking";
@@ -15,7 +15,6 @@ it.each([
   ["archive", 30, 0],
   ["archive", 30, 1],
 ] as const)("keeps a bulk mark at %s day %i + %i ms on its gesture clock", (section, days, ms) => {
-  vi.stubEnv("DISCOVER_ARCHIVE_MEASUREMENT", "1");
   if (section === "archive") archiveView();
   else expose();
   clock(1);
