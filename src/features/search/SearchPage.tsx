@@ -1,6 +1,6 @@
 import { remakeLabels } from "../show/remake-labels";
 import { isNavigationClick } from "../../ui/navigation-click";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { Story } from "../preview/Story";
 import { previewHref, usePreview } from "../preview/use-preview";
 import type { Details } from "../preview/details";
@@ -45,9 +45,14 @@ function Result({
 }: {
   hit: SearchHit;
   title: string;
-  open: (id: number, link: HTMLAnchorElement) => void;
+  open: (hit: SearchHit, link: HTMLAnchorElement) => void;
   pick: (hit: SearchHit) => void;
 }) {
+  function follow(event: MouseEvent<HTMLAnchorElement>) {
+    if (!isNavigationClick(event)) return;
+    if (!hit.inLibrary) event.preventDefault();
+    open(hit, event.currentTarget);
+  }
   const content = (
     <>
       <span className="search-poster" aria-hidden="true">
@@ -70,7 +75,9 @@ function Result({
   return (
     <li id={rowId(hit.tmdbId)}>
       {hit.inLibrary ? (
-        <a href={`/show/${String(hit.tmdbId)}`}>{content}</a>
+        <a href={`/show/${String(hit.tmdbId)}`} onClick={follow}>
+          {content}
+        </a>
       ) : (
         <>
           <a
@@ -87,11 +94,7 @@ function Result({
             onLostPointerCapture={(e) => {
               e.currentTarget.removeAttribute("data-pressed");
             }}
-            onClick={(e) => {
-              if (!isNavigationClick(e)) return;
-              e.preventDefault();
-              open(hit.tmdbId, e.currentTarget);
-            }}
+            onClick={follow}
           >
             {content}
           </a>

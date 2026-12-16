@@ -230,3 +230,59 @@ it("returns a successful chapter retry to the chapter heading above the dock", a
     window.scrollTo(0, 0);
   }
 });
+
+it.each(["Retry", "Search", "manual scroll"])(
+  "respects %s when chapter recovery rotates at double text",
+  async (action) => {
+    await page.viewport(360, 800);
+    const host = document.createElement("div");
+    const root = createRoot(host);
+    const previous = document.documentElement.style.fontSize;
+    document.body.append(host);
+    document.documentElement.style.fontSize = "200%";
+    try {
+      const router = getRouter();
+      router.update({ history: createMemoryHistory({ initialEntries: ["/"] }) });
+      root.render(<RouterProvider router={router} />);
+      await expect.element(retry).toHaveFocus();
+      await document.fonts.ready;
+      const button = retry.element();
+      const visible = () => {
+        const box = button.getBoundingClientRect();
+        return [box.top + 1, box.top + box.height / 2, box.bottom - 1].every((y) =>
+          button.contains(document.elementFromPoint(box.left + box.width / 2, y)),
+        );
+      };
+      expect(visible()).toBe(true);
+      if (action === "Search") await userEvent.tab({ shift: true });
+      await page.viewport(800, 360);
+      if (action === "Search") {
+        await new Promise(requestAnimationFrame);
+        await expect.element(page.getByRole("link", { name: "Search" })).toHaveFocus();
+        expect(window.scrollY).toBe(0);
+        return;
+      }
+      await expect.poll(visible, { timeout: 800 }).toBe(true);
+      if (action === "manual scroll") {
+        window.scrollTo({ top: 0, behavior: "instant" });
+        expect(visible()).toBe(false);
+        await page.viewport(800, 320);
+        await new Promise(requestAnimationFrame);
+        expect(window.scrollY).toBe(0);
+      } else {
+        await page.viewport(360, 800);
+        // Let the browser deliver the portrait resize before turning again.
+        await new Promise(requestAnimationFrame);
+        expect(visible()).toBe(true);
+        await page.viewport(800, 360);
+        await expect.poll(visible, { timeout: 800 }).toBe(true);
+      }
+      expect(button).toHaveFocus();
+    } finally {
+      root.unmount();
+      host.remove();
+      document.documentElement.style.fontSize = previous;
+      window.scrollTo(0, 0);
+    }
+  },
+);

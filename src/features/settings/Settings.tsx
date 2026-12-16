@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Button } from "../../ui/primitives/button";
 import { listCountries } from "../streaming/commands";
 import type { Preferences } from "./preferences";
@@ -136,7 +136,7 @@ export function Settings({
   const region = values.country ?? deviceCountry;
   const dirty = draft !== null;
   const saving = status === "saving";
-  useEffect(() => {
+  useLayoutEffect(() => {
     onDirty?.(dirty);
   }, [dirty, onDirty]);
 

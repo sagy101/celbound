@@ -40,7 +40,7 @@ export function useSearchInsert(
   const origin = useRef<{ link: HTMLAnchorElement; top: number } | null>(null);
   const [picked, setPicked] = useState<SearchHit | null>(null);
   const bookmark = useRef<{ id: string; top: number; linkTop: number } | null>(null);
-  const [savedResult, saveResult] = useEntryText("added-result", "");
+  const [savedResult, saveResult] = useEntryText("opened-result", "");
   const arrival = useRef(savedResult);
   const fromPreview = useRef<SearchHit | null>(null);
 
@@ -111,6 +111,21 @@ export function useSearchInsert(
     return turnInsert(row.querySelector(".search-poster"), false);
   }, [input, picked]);
 
+  // Back can interrupt Show before Search unmounts. Keep native focus and
+  // discard the outgoing bookmark so it cannot affect a later return.
+  useLayoutEffect(() => {
+    if (!savedResult || arrival.current) return;
+    const discard = () => {
+      consume();
+    };
+    const stop = cancelOnInput(discard);
+    window.addEventListener("popstate", discard);
+    return () => {
+      stop();
+      window.removeEventListener("popstate", discard);
+    };
+  }, [savedResult]);
+
   // A saved series can move to the local list immediately or reappear only
   // after its catalogue alias arrives. Never focus another result at its slot.
   useLayoutEffect(() => {
@@ -164,9 +179,14 @@ export function useSearchInsert(
   return {
     picked,
     pick,
-    open: (id: number, link: HTMLAnchorElement) => {
-      origin.current = { link, top: link.getBoundingClientRect().top };
-      openPreview(id);
+    open: (hit: SearchHit, link: HTMLAnchorElement) => {
+      const top = link.getBoundingClientRect().top;
+      if (hit.inLibrary) {
+        saveResult(rowId(hit.tmdbId) + ":" + String(top));
+        return;
+      }
+      origin.current = { link, top };
+      openPreview(hit.tmdbId);
     },
     added: () => {
       const place = bookmark.current;
