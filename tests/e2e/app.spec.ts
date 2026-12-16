@@ -386,7 +386,9 @@ async function blockChanges(page: Page, count: number) {
 }
 
 test.describe("Changes in flight", () => {
-  test.afterEach(() => {
+  // Nested teardown runs before file-level cleanup. Finish reads before deleting fixtures.
+  test.afterEach(async ({ page }) => {
+    await page.unrouteAll({ behavior: "wait" });
     const db = testDatabase();
     try {
       db.pragma("foreign_keys = ON");
