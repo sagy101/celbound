@@ -60,13 +60,13 @@ For offsite backups, Litestream copies SQLite changes to a private R2 bucket. Yo
 
 ## Quick start
 
-**This beta ships as source.** For a local installation, use Bash, Node.js 24.24.0 and Docker with BuildKit enabled and Compose 2.30 or newer. The first build downloads dependencies and creates a local image. For hosted setup, follow the [Railway guide](./docs/railway.md) after unpacking.
+**Celbound ships as source.** For a local installation, use Bash, Node.js 24.24.0 and Docker with BuildKit enabled and Compose 2.30 or newer. The first build downloads dependencies and creates a local image. For hosted setup, follow the [Railway guide](./docs/railway.md) after unpacking.
 
 ### Unpack the source
 
-Choose one way to get [sagy101/celbound](https://github.com/sagy101/celbound). Keep the source ID below for recovery. Use the publisher’s version as your installation label if supplied. Otherwise, use the source ID.
+Choose a version on [Releases](https://github.com/sagy101/celbound/releases). Keep the source ID below for recovery. Use the publisher’s version as your installation label if supplied. Otherwise, use the source ID.
 
-**Downloaded archive.** In the download directory, run this command with your archive’s filename.
+**Downloaded archive.** Download the source archive for that version. In the download directory, run this command with your archive’s filename.
 
 ```sh
 sha256sum source.tar
@@ -74,7 +74,7 @@ sha256sum source.tar
 
 The source ID is the full 64-character digest. Compare it with the separately supplied digest for that archive when available. **Stop on a mismatch.** A local digest alone cannot authenticate the publisher. The included `SHA256SUMS` covers third-party notices and licenses only. Keep the original archive and extract it into a new empty directory, including hidden files.
 
-**Git clone.** Check out the revision you want. From the clone’s root, run this in Bash to export only committed files, excluding local edits and untracked files.
+**Git clone.** In a clone of [sagy101/celbound](https://github.com/sagy101/celbound), check out that version’s tag. From the clone’s root, run this in Bash to export only committed files, excluding local edits and untracked files.
 
 ```bash
 (
