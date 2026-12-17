@@ -136,7 +136,7 @@ The browser encrypts the token using AES-GCM and stores the ciphertext and a non
 
 Celbound checks ready MP4 and WebM files before ready MKV files, even when the MKV is smaller. It checks details for at most three downloads per lookup. An unsuitable multi-file download can use one of those checks, so the list may omit a ready file.
 
-When several releases qualify, **Choose a release** shows up to three verified options for the same episode. Select one, check the permission box, then press **Play**. Switching releases clears that permission. Selecting a row never creates a transfer or marks the episode watched.
+When several ready files qualify, **Choose a release** shows up to three verified options for the same episode. Select one, check the permission box, then press **Play**. If none is ready, private Railway mode can offer [**Prepare & play**](#prepare-an-episode-on-private-railway) for a release that still needs verification. Switching releases clears that permission. Selecting a row never creates a transfer or marks the episode watched.
 
 The speaker and caption icons reflect your audio and subtitle choices for this episode, including any override.
 
@@ -169,11 +169,13 @@ Tap the picture or use the button beside the timeline to pause or play. Celbound
 
 With this [research option](recommendation-research.md#cinema-playback) on, a lookup can create a record before you choose **Play** or **Prepare & play**, even if nothing matches. It includes the show and episode IDs, season and episode numbers, lookup type, outcome and counts. For up to five results in provider order, it records the container, resolution category and acceptance or rejection reason. It omits search text, filenames, links, hashes and credentials. Acceptance means the release passed the matching rules. It doesn’t prove the file was ready or selected.
 
-Only the expanded opt-in allows a separate selection record. It can include up to three unnamed options with file container, resolution and reported seeder count when available. It also records the action, number of ready choices and selected position if known. Global cache status stays unknown. A selection cannot prove that playback started. Playback events are recorded separately.
+In private Railway mode, the expanded opt-in also covers the menu and your confirmed choice. It can include up to three unnamed options with file container, resolution and reported seeder count when available. It also records the action, number of ready choices and selected position if known. Global cache status stays unknown. A selection cannot prove that playback started. Playback events are recorded separately.
 
 **Trailers.** While Cinema is connected, select **Watch on YouTube** to open a trailer externally. The ordinary tracker retains its inline trailer option when Cinema is disconnected or disabled. [YouTube can serve ads in privacy-enhanced embeds](https://support.google.com/youtube/answer/171780?hl=en). A trailer never counts as episode playback.
 
 ## Prepare an episode on private Railway
+
+**Experimental.** The packaged player passed a test with simulated providers, including a restart and resume in a second browser. In the live Railway trial, search found a matching release, but preparation stopped before playback. Keep **Where to watch** available while evaluating this feature.
 
 **Check for a ready file first.** Celbound looks for an exact match in your Real-Debrid account. The [official Real-Debrid API](https://api.real-debrid.com/) documents no global cache lookup. The anonymous Torrentio results used here include no cache status either. An empty ready list says nothing about the global cache.
 
