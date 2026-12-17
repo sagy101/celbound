@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { z } from "zod";
-import { authorize } from "./transport";
+import { authorize, failureSchema } from "./transport";
 
 const request = vi.fn<typeof fetch>();
 const signal = new AbortController().signal;
@@ -113,4 +113,145 @@ it("rejects a successful HTTP status other than the expected creation or selecti
   } finally {
     session.disconnect();
   }
+});
+
+const refusal = { error_code: 35, error: "untrusted provider text " + link };
+async function account(mode: "remote" | "browser" = "remote") {
+  const session = await authorize("fixture", signal, mode);
+  onTestFinished(() => {
+    session.disconnect();
+  });
+  const create = (operation = signal) =>
+    session.api(operation, add, z.object({ id: z.string() }), { magnet }, 201);
+  return { session, create };
+}
+
+it.each([
+  [400, 28, "file-refused"],
+  [451, 35, "file-refused"],
+  [400, 21, "transfer-limit"],
+  [403, 36, "transfer-limit"],
+  [403, 22, "network-refused"],
+  [400, 29, "transfer-invalid"],
+  [400, 30, "transfer-invalid"],
+  [403, 23, "traffic-exhausted"],
+  [503, 24, "file-unavailable"],
+] as const)(
+  "maps only the numeric hosted add refusal on HTTP %i, code %i",
+  async (status, number, code) => {
+    const { session, create } = await account();
+    request.mockResolvedValueOnce(Response.json({ ...refusal, error_code: number }, { status }));
+    await expect(create()).rejects.toMatchObject({ code, message: code });
+    expect(failureSchema.parse(code)).toBe(code);
+    expect(session.signal.aborted).toBe(false);
+    expect(request).toHaveBeenCalledTimes(2);
+  },
+);
+
+const json = { "Content-Type": "application/json" };
+it.each([
+  Response.json({ error_code: 33 }, { status: 400 }),
+  Response.json({ error_code: "35" }, { status: 400 }),
+  Response.json({ error_code: 28.5 }, { status: 400 }),
+  Response.json({ error: "file_not_allowed" }, { status: 400 }),
+  Response.json({ ...refusal, id }, { status: 400 }),
+  Response.json({ error_code: 28, error: "x".repeat(5000) }, { status: 400 }),
+  new Response(JSON.stringify(refusal), { status: 400 }),
+  new Response("{bad json", { status: 503, headers: json }),
+  Response.json(refusal, { status: 200 }),
+  Response.json(refusal, { status: 201 }),
+  Response.json(refusal, { status: 302 }),
+])("keeps an ambiguous magnet write unavailable for reconciliation %#", async (response) => {
+  const { create } = await account();
+  request.mockResolvedValueOnce(response);
+  await expect(create()).rejects.toMatchObject({ code: "unavailable", message: "unavailable" });
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  Response.json(refusal, { status: 401 }),
+  Response.json({ error_code: 9 }, { status: 403 }),
+  new Response("untrusted", { status: 403, headers: json }),
+])("retains authorization failure and disconnect for invalid credentials %#", async (response) => {
+  const { session, create } = await account();
+  request.mockResolvedValueOnce(response);
+  await expect(create()).rejects.toMatchObject({ code: "authorization", message: "authorization" });
+  expect(session.signal.aborted).toBe(true);
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("keeps cooldown priority even when a 429 contains a known refusal", async () => {
+  const { create } = await account();
+  request.mockResolvedValueOnce(
+    Response.json(refusal, { status: 429, headers: { "Retry-After": "60" } }),
+  );
+  await expect(create()).rejects.toMatchObject({ code: "rate-limit" });
+  await expect(async () => create()).rejects.toMatchObject({ code: "rate-limit" });
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it.each([400, 403])("preserves cancellation for a known HTTP %i refusal", async (status) => {
+  const { session, create } = await account();
+  const operation = new AbortController();
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        operation.abort();
+        controller.enqueue(new TextEncoder().encode(JSON.stringify(refusal)));
+        controller.close();
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  request.mockResolvedValueOnce(new Response(stream, { status, headers: json }));
+  await expect(create(operation.signal)).rejects.toMatchObject({ code: "cancelled" });
+  expect(session.signal.aborted).toBe(false);
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it.each([
+  [403, "AbortError", "authorization"],
+  [403, "TimeoutError", "authorization"],
+  [400, "AbortError", "cancelled"],
+  [400, "TimeoutError", "timeout"],
+] as const)("handles an unreadable HTTP %i body after %s", async (status, reason, code) => {
+  const { session, create } = await account();
+  const operation = new AbortController();
+  const stream = new ReadableStream<Uint8Array>(
+    {
+      pull(controller) {
+        const error = new DOMException("Interrupted", reason);
+        operation.abort(error);
+        controller.error(error);
+      },
+    },
+    { highWaterMark: 0 },
+  );
+  request.mockResolvedValueOnce(new Response(stream, { status, headers: json }));
+  await expect(create(operation.signal)).rejects.toMatchObject({ code });
+  expect(session.signal.aborted).toBe(status === 403);
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it("keeps known codes on other hosted endpoints on the original failure path", async () => {
+  const { session } = await account();
+  request.mockImplementation(() => Promise.resolve(Response.json(refusal, { status: 400 })));
+  await expect(session.api(signal, select, z.null(), { files }, 204)).rejects.toMatchObject({
+    code: "unavailable",
+  });
+  await expect(
+    session.api(signal, "unrestrict/link", z.object({}), { link }),
+  ).rejects.toMatchObject({ code: "unavailable" });
+  await expect(
+    session.api(signal, "torrents?limit=5000", z.array(z.object({}))),
+  ).rejects.toMatchObject({ code: "unavailable" });
+  expect(request).toHaveBeenCalledTimes(4);
+});
+
+it("preserves browser-side add failures", async () => {
+  vi.stubGlobal("window", { isSecureContext: true, location: new URL("https://tracker.example") });
+  const { create } = await account("browser");
+  request.mockResolvedValueOnce(Response.json(refusal, { status: 400 }));
+  await expect(create()).rejects.toMatchObject({ code: "unavailable" });
+  expect(request).toHaveBeenCalledTimes(2);
 });

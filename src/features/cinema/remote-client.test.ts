@@ -35,6 +35,7 @@ it.each([
   null,
   { error: "Bad Gateway" },
   { ok: false, error: "proxy" },
+  { ok: false, error: "file-refused" },
   { ok: true },
   { ok: true, value: { ...media, bytes: 0 } },
   { ok: true, value: { ...media, url: "https://example.org/video" } },
@@ -133,6 +134,7 @@ it("refuses pre-cancellation and never issues after cancellation in the progress
 it.each([
   undefined,
   { ok: false, error: "unexpected" },
+  { ok: false, error: "file-refused", detail: "private" },
   { ok: true, value: { ready: "yes", progress: 100 } },
   { ok: true, value: { ready: true, progress: 99 } },
   { ok: true, value: { ready: false, progress: -1 } },
@@ -190,5 +192,45 @@ it("preserves a definitive refusal and retires the client on authorization loss"
   await expect(start()).rejects.toMatchObject({ code: "authorization" });
   expect(client.signal.aborted).toBe(true);
   expect(prepare).toHaveBeenCalledOnce();
+  expect(issue).not.toHaveBeenCalled();
+});
+
+it.each([
+  "file-refused",
+  "transfer-limit",
+  "network-refused",
+  "transfer-invalid",
+  "traffic-exhausted",
+  "file-unavailable",
+])("reports %s once and blocks all further writes until reconnect", async (error) => {
+  const { client, controller, start, progress, headers } = await transfer();
+  prepare.mockResolvedValueOnce({ ok: false, error });
+  await expect(start()).rejects.toMatchObject({ code: error, message: error });
+  await vi.advanceTimersByTimeAsync(9000);
+  await expect(start()).rejects.toMatchObject({ code: "reconcile" });
+  await expect(client.issue(choice, controller.signal)).rejects.toMatchObject({
+    code: "reconcile",
+  });
+  expect(prepare).toHaveBeenCalledOnce();
+  expect(progress).not.toHaveBeenCalled();
+  expect(issue).not.toHaveBeenCalled();
+  client.disconnect();
+
+  const next = await remoteClient(headers, controller.signal);
+  issue.mockResolvedValueOnce({ ok: true, value: media });
+  await expect(next.issue(choice, controller.signal)).resolves.toEqual(media);
+  next.disconnect();
+});
+
+it("treats a creation refusal on a later preparation step as an ambiguous write", async () => {
+  const { start } = await transfer();
+  prepare
+    .mockResolvedValueOnce(pending)
+    .mockResolvedValueOnce({ ok: false, error: "file-refused" });
+  const result = expect(start()).rejects.toMatchObject({ code: "reconcile" });
+  await vi.advanceTimersByTimeAsync(3000);
+  await result;
+  await expect(start()).rejects.toMatchObject({ code: "reconcile" });
+  expect(prepare).toHaveBeenCalledTimes(2);
   expect(issue).not.toHaveBeenCalled();
 });

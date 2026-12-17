@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { episodeCode } from "../show/components/show-print";
 import { recoveryTarget, type Recovery } from "./DeliveryRecovery";
 import type { Device } from "./connection";
+import { locksWrites } from "../../integrations/real-debrid/client";
 import { RealDebridError } from "../../integrations/real-debrid/transport";
 import type { PlaybackTarget } from "../../lib/cinema";
 import { deliverEpisode, resolveEpisode, type PickedFile } from "./resolve";
@@ -122,14 +123,15 @@ export function useSource(
           : { ...request, status: "stale" },
       );
     } catch (error) {
-      const uncertain = error instanceof RealDebridError && error.code === "reconcile";
+      const locked =
+        error instanceof RealDebridError && locksWrites(error.code) ? error.code : null;
       // Cancelling the sheet cannot roll back a provider write. Mirror the client's
       // lock even when the sheet has closed, without affecting a new connection.
-      if (client.client.signal.aborted || (signal.aborted && !uncertain)) return;
-      if (uncertain) restrict({ ...destination, warn: signal.aborted });
+      if (client.client.signal.aborted || (signal.aborted && !locked)) return;
+      if (locked) restrict({ ...destination, warn: signal.aborted });
       verify(null);
       if (signal.aborted) return;
-      set({ ...request, status: uncertain ? "reconcile" : "failed" });
+      set({ ...request, status: locked ?? "failed" });
     }
   }
   return {

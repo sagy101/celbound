@@ -189,6 +189,10 @@ If no ready file qualifies, Celbound may offer up to three exact matches with **
 
 ## When playback fails
 
+**If playback locks during preparation**, check your Real-Debrid transfers and link history before reconnecting in **Settings → Playback**. Celbound blocks further writes on that connection. You can still use **Where to watch**.
+
+Private Railway mode translates recognized [Real-Debrid error codes](https://api.real-debrid.com/) into short messages about file restrictions, unavailable files, invalid transfers, network access, transfer limits or traffic limits. Celbound discards the provider’s message. When the result is uncertain, a transfer or link may already exist. Check your account before taking another action.
+
 If a stream is missing or the player fails, choose **Where to watch**. From Up Next or the guide, this checks the same episode against your library before showing regional listings. From an open directory it returns to your existing selection. Opening listings never requests another playback link.
 
 | Symptom | Next step |

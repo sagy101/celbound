@@ -140,7 +140,7 @@ export async function withLoopbackProxy(
 // the same ephemeral login, offline provider preload and compiled app.
 export async function withHostedServer(
   run: (page: Page, db: Database.Database) => Promise<void>,
-  remote?: { responses: string[]; matroska?: boolean; prepare?: boolean },
+  remote?: { responses: string[]; matroska?: boolean; prepare?: boolean | "refused" },
 ) {
   const preload = remote ? "./scripts/check-remote-cinema-e2e.ts" : "./scripts/check-cinema-e2e.ts";
   const passphrase = testPassphrase();
@@ -154,6 +154,7 @@ export async function withHostedServer(
       E2E_FIXTURE_DIR: dir,
       ...(remote?.matroska ? { E2E_CINEMA_MKV: "1" } : {}),
       ...(remote?.prepare ? { E2E_CINEMA_PREPARE: "1" } : {}),
+      ...(remote?.prepare === "refused" ? { E2E_CINEMA_REFUSE: "1" } : {}),
       E2E_OWNER_PASSPHRASE: passphrase,
       APP_PASSPHRASE_HASH: process.env.APP_PASSPHRASE_HASH,
       SESSION_SECRET: process.env.SESSION_SECRET,

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from "react";
+import type { LockedWriteCode } from "../../integrations/real-debrid/client";
 import { Button } from "../../ui/primitives/button";
 import { Icon } from "../../ui/primitives/icon";
 import { useDialogPress } from "../../ui/use-dialog-press";
@@ -10,7 +11,21 @@ import type { PlaybackPreferences, VideoCandidate } from "../../lib/cinema";
 import { ReleasePicker } from "./ReleasePicker";
 import "./source-sheet.css";
 
+const checkAccount =
+  " Playback is locked. Check your Real-Debrid account before reconnecting in Settings.";
+const lockedMessages = {
+  "file-refused": "Real-Debrid refused this file." + checkAccount,
+  "transfer-limit": "Real-Debrid reports a transfer limit on this account." + checkAccount,
+  "network-refused": "Real-Debrid refused access from this network." + checkAccount,
+  "transfer-invalid": "Real-Debrid says this transfer is invalid or unsupported." + checkAccount,
+  "traffic-exhausted":
+    "Real-Debrid reports a traffic limit. Review your Remote Traffic allowance." + checkAccount,
+  "file-unavailable": "This file is unavailable on Real-Debrid." + checkAccount,
+  reconcile: "A transfer or link may already exist. Don’t retry." + checkAccount,
+} satisfies Record<LockedWriteCode, string>;
+
 const messages = {
+  ...lockedMessages,
   searching: "Checking for this episode…",
   ready: "Open this episode in the Celbound player.",
   preparable:
@@ -20,8 +35,6 @@ const messages = {
   stale:
     "The episode selection changed. Close this sheet and choose the episode again in Where to watch.",
   failed: "Couldn’t open this episode. Try again or check Where to watch on the show.",
-  reconcile:
-    "A transfer or link may already exist. Don’t retry. Check your Real-Debrid account before reconnecting.",
 };
 
 export type SourceStatus = keyof typeof messages;
@@ -111,7 +124,7 @@ export function SourceSheet({
           <Icon name="retry" /> Retry
         </Button>
       )}
-      {onListings && (canRetry || status === "reconcile") && (
+      {onListings && (canRetry || Object.hasOwn(lockedMessages, status)) && (
         <Button
           type="button"
           onClick={() => {

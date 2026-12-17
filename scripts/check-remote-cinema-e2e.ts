@@ -104,6 +104,11 @@ globalThis.fetch = async (input, init) => {
       form.size === 1 &&
       form.get("magnet") === "magnet:?xt=urn:btih:" + hash
     ) {
+      if (env.E2E_CINEMA_REFUSE === "1")
+        return record(
+          "refused add",
+          Response.json({ error_code: 35, error: "sensitive placeholder" }, { status: 451 }),
+        );
       stage = "waiting";
       return record("add", Response.json({ id }, { status: 201 }));
     }

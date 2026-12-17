@@ -11,6 +11,7 @@ const deliveryCalls = ["list", "info", "unrestrict", "redirect HEAD", "final HEA
 
 function expectPrivate(traffic: string) {
   expect(traffic.includes(remoteFixture.token)).toBe(false);
+  expect(traffic.includes("sensitive placeholder")).toBe(false);
   expect(traffic.includes("private-offline-link")).toBe(false);
   expect(traffic.includes(intermediateHost)).toBe(false);
 }
@@ -182,6 +183,58 @@ test("hosted Prepare & play requires permission, transfers once and offers the r
       await traffic.check();
     },
     { responses, matroska: true, prepare: true },
+  );
+});
+
+test("hosted Prepare & play explains a Real-Debrid file refusal without leaking details or retrying", async () => {
+  const responses: string[] = [];
+  await withHostedServer(
+    async (page, db) => {
+      seedCinema(db);
+      const log = join(dirname(db.name), remoteFixture.log);
+      const calls = () => readFileSync(log, "utf8").split("\n").filter(Boolean);
+      const traffic = await monitorTraffic(page, responses, true);
+      const messages: string[] = [];
+      page.on("console", (message) => messages.push(message.text()));
+      page.on("pageerror", (error) => messages.push(error.message));
+      await page.clock.install();
+      await unlockHome(page);
+      await expect(page.locator(".key-guide:enabled")).toBeAttached();
+      await page.goto("/show/3111");
+      await button(page, "Settings").click();
+      await button(page, "Connect Real-Debrid").click();
+      await expect(button(page, "Disconnect")).toBeVisible();
+      await page.keyboard.press("Escape");
+      await button(page, "Find a stream for S01E02").click();
+      await page.getByLabel(/permission to copy and play/).check();
+      expect(calls()).toEqual(["user", "list"]);
+      await button(page, "Prepare & play").click();
+
+      const refused = ["user", "list", "list", "refused add"];
+      await expect.poll(calls).toEqual(refused);
+      const sheet = page.getByRole("dialog", { name: /S01E02 · Sky Courier · The Old Hangar/ });
+      await expect(sheet.getByRole("status")).toContainText("before reconnecting");
+      const reason = await sheet.getByRole("status").innerText();
+      await expect(button(page, "Retry")).toHaveCount(0);
+      await expect(button(page, "Prepare & play")).toHaveCount(0);
+      await traffic.check();
+      // Pass two normal polling intervals before opening the service listings.
+      await page.clock.fastForward(6000);
+      await button(page, "Where to watch").click();
+      const listings = page.getByRole("dialog", { name: "Where to watch S01E02" });
+      await expect(listings).toContainText("The Old Hangar");
+      await expect(listings.getByRole("button", { name: /stream|Play S01E02/ })).toHaveCount(0);
+      expect(calls()).toEqual(refused);
+      expect(traffic.ranges).toEqual([]);
+      expect(db.prepare("SELECT episode_id FROM playback_session").all()).toEqual([]);
+      expect(db.prepare("SELECT episode_id FROM playback_progress").all()).toEqual([]);
+      expect(db.prepare("SELECT episode_id FROM watch_state").all()).toEqual([]);
+      expectPrivate(JSON.stringify(db.prepare("SELECT key, value FROM kv").all()));
+      expectPrivate(messages.join("\n"));
+      await traffic.check();
+      expect(reason).toContain("Real-Debrid refused this file.");
+    },
+    { responses, matroska: true, prepare: "refused" },
   );
 });
 

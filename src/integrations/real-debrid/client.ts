@@ -1,10 +1,16 @@
-import { authorize, check, RealDebridError, type Api } from "./transport";
+import { authorize, check, RealDebridError, refusalCodes, type Api } from "./transport";
 import { readyChoices, readyFile, deliver } from "./delivery";
 import { hostedPreparation, prepare, type TransferState } from "./transfer";
 import type { PlaybackMedia, VideoCandidate } from "../../lib/cinema";
 
 export { supportsRealDebrid } from "./transport";
 export type { TransferState } from "./transfer";
+
+export type LockedWriteCode = "reconcile" | (typeof refusalCodes)[number];
+
+export function locksWrites(code: RealDebridError["code"]): code is LockedWriteCode {
+  return code === "reconcile" || refusalCodes.some((refusal) => refusal === code);
+}
 
 export interface RealDebrid {
   readonly signal: AbortSignal;
@@ -41,7 +47,7 @@ export function device(
   resolveMedia: ((media: PlaybackMedia, signal: AbortSignal) => Promise<PlaybackMedia>) | null,
 ): RealDebrid {
   let writing = false;
-  let reconcile = false;
+  let writesLocked = false;
   const api: Api = async (signal, path, schema, fields, status) => {
     try {
       return await session.api(signal, path, schema, fields, status);
@@ -60,14 +66,14 @@ export function device(
   async function write<T>(signal: AbortSignal, action: (operation: AbortSignal) => Promise<T>) {
     check(signal);
     check(session.signal);
-    if (reconcile) throw new RealDebridError("reconcile");
+    if (writesLocked) throw new RealDebridError("reconcile");
     if (writing) throw new RealDebridError("conflict");
     writing = true;
     const operation = AbortSignal.any([signal, session.signal, AbortSignal.timeout(120000)]);
     try {
       return await action(operation);
     } catch (error) {
-      if (error instanceof RealDebridError && error.code === "reconcile") reconcile = true;
+      if (error instanceof RealDebridError && locksWrites(error.code)) writesLocked = true;
       throw error;
     } finally {
       writing = false;

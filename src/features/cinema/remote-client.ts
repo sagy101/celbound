@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { locksWrites } from "../../integrations/real-debrid/client";
 import { deliveryOrigin, waitForTransfer } from "../../integrations/real-debrid/delivery";
 import { check, failureSchema, RealDebridError } from "../../integrations/real-debrid/transport";
 import { connectHosted, deliverHosted, findHosted, prepareHosted } from "./commands";
@@ -35,7 +36,7 @@ export async function remoteClient(headers: { "x-cinema-tab": string }, signal: 
   const session = new AbortController();
   const timeout = setTimeout(disconnect, 7200000);
   let writing = false;
-  let reconcile = false;
+  let writesLocked = false;
   function disconnect() {
     clearTimeout(timeout);
     session.abort();
@@ -45,7 +46,7 @@ export async function remoteClient(headers: { "x-cinema-tab": string }, signal: 
     if (result.error === "authorization") disconnect();
     throw new RealDebridError(result.error);
   }
-  async function post<T>(request: () => Promise<Result<T>>) {
+  async function post<T>(request: () => Promise<Result<T>>, canAddTransfer = false) {
     let reply: Result<T>;
     try {
       reply = await request();
@@ -53,14 +54,19 @@ export async function remoteClient(headers: { "x-cinema-tab": string }, signal: 
       // A lost or substituted response may hide a completed account write.
       throw new RealDebridError("reconcile");
     }
+    // Only the initial preparation step can identify an addMagnet refusal.
+    if (!reply.ok && !canAddTransfer && locksWrites(reply.error))
+      throw new RealDebridError("reconcile");
     return read(reply);
   }
   async function prepare(choice: Choice, operation: AbortSignal, progress: (n: number) => void) {
     for (let step = 0; step < 40; step++) {
       if (step) await waitForTransfer(operation);
       check(operation);
-      const state = await post(async () =>
-        preparationReply.parse(await prepareHosted({ headers, signal: operation, data: choice })),
+      const state = await post(
+        async () =>
+          preparationReply.parse(await prepareHosted({ headers, signal: operation, data: choice })),
+        step === 0,
       );
       check(operation);
       progress(state.progress);
@@ -84,13 +90,13 @@ export async function remoteClient(headers: { "x-cinema-tab": string }, signal: 
   ) {
     const operation = AbortSignal.any([session.signal, request]);
     check(operation);
-    if (reconcile) throw new RealDebridError("reconcile");
+    if (writesLocked) throw new RealDebridError("reconcile");
     if (writing) throw new RealDebridError("conflict");
     writing = true;
     try {
       return await run(operation);
     } catch (error) {
-      if (error instanceof RealDebridError && error.code === "reconcile") reconcile = true;
+      if (error instanceof RealDebridError && locksWrites(error.code)) writesLocked = true;
       throw error;
     } finally {
       writing = false;

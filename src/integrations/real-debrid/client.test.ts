@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { VideoCandidate } from "../../lib/cinema";
 import { connectRealDebrid, supportsRealDebrid } from "./client";
 import { deliveryOrigin } from "./delivery";
+import { connectRemoteDebrid } from "./remote.server";
 
 const root = "https://api.real-debrid.com/rest/1.0/";
 const token = "fictional-token";
@@ -911,5 +912,47 @@ it.each([false, true])(
       root + "torrents/info/1",
       root + "torrents/info/2",
     ]);
+  },
+);
+
+it.each([
+  [28, 400, "file-refused"],
+  [21, 400, "transfer-limit"],
+  [22, 403, "network-refused"],
+  [29, 400, "transfer-invalid"],
+  [23, 403, "traffic-exhausted"],
+  [24, 503, "file-unavailable"],
+] as const)(
+  "preserves refusal %i on HTTP %i as %s and blocks further hosted writes until reconnect",
+  async (errorCode, status, code) => {
+    vi.stubGlobal("window", undefined);
+    const { signal } = controller;
+    respond(
+      Response.json(account),
+      empty(),
+      Response.json({ error_code: errorCode, error: "private detail" }, { status }),
+    );
+    const client = await connectRemoteDebrid(token, signal);
+    if (!client.prepareStep) throw Error("Missing hosted preparation");
+    await expect(client.prepareStep(healthy(), signal)).rejects.toMatchObject({
+      code,
+      message: code,
+    });
+    await expect(client.prepareStep(healthy(), signal)).rejects.toMatchObject({
+      code: "reconcile",
+    });
+    await expect(client.deliver(candidate, signal)).rejects.toMatchObject({ code: "reconcile" });
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+      root + "user",
+      root + "torrents?limit=5000",
+      root + "torrents/addMagnet",
+    ]);
+    client.disconnect();
+
+    respond(Response.json(account), empty(), added());
+    const next = await connectRemoteDebrid(token, signal);
+    if (!next.prepareStep) throw Error("Missing hosted preparation");
+    await expect(next.prepareStep(healthy(), signal)).resolves.toMatchObject({ ready: false });
+    next.disconnect();
   },
 );

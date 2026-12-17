@@ -2,7 +2,17 @@ import { secureCinemaLocation } from "../../lib/cinema-enabled";
 import { readBoundedJson } from "../../lib/bounded-json";
 import { z } from "zod";
 
+export const refusalCodes = [
+  "file-refused",
+  "transfer-limit",
+  "network-refused",
+  "transfer-invalid",
+  "traffic-exhausted",
+  "file-unavailable",
+] as const;
+
 export const failureSchema = z.enum([
+  ...refusalCodes,
   "authorization",
   "cancelled",
   "conflict",
@@ -34,7 +44,7 @@ async function request<T>(
   url: string,
   parent: AbortSignal,
   options: RequestInit,
-  read: (response: Response) => Promise<T>,
+  read: (response: Response, signal: AbortSignal) => Promise<T>,
 ): Promise<T> {
   const signal = AbortSignal.any([parent, AbortSignal.timeout(12000)]);
   check(signal);
@@ -49,7 +59,7 @@ async function request<T>(
     });
     check(signal);
     if (response.redirected) throw new RealDebridError("unsafe");
-    const parsed = await read(response);
+    const parsed = await read(response, signal);
     check(signal);
     return parsed;
   } catch (error) {
@@ -68,6 +78,34 @@ function retryAt(header: string | null) {
 
 const root = "https://api.real-debrid.com/rest/1.0/";
 const profile = z.object({ type: z.string(), premium: z.int().nonnegative() });
+
+// Numeric errors documented at https://api.real-debrid.com/. Never forward
+// provider text or interpret a mixed success and error response as a refusal.
+const refusals = new Map<number, (typeof refusalCodes)[number]>([
+  [28, "file-refused"],
+  [35, "file-refused"],
+  [21, "transfer-limit"],
+  [36, "transfer-limit"],
+  [22, "network-refused"],
+  [29, "transfer-invalid"],
+  [30, "transfer-invalid"],
+  [23, "traffic-exhausted"],
+  [24, "file-unavailable"],
+]);
+const refusalBody = z.strictObject({ error_code: z.int(), error: z.string().optional() });
+
+async function addRefusal(response: Response) {
+  try {
+    // The shared JSON reader accepts successful responses only. Reuse its
+    // streaming byte limit on this error body after checking the HTTP status.
+    const body = new Response(response.body, { headers: response.headers });
+    const { error_code } = await readBoundedJson(body, refusalBody, 4096);
+    return refusals.get(error_code);
+  } catch {
+    // Keep the original authorization or uncertain-write handling on parse failure.
+    return undefined;
+  }
+}
 
 export function restrictedLink(link: string | undefined): link is string {
   return !!link && /^https:\/\/real-debrid\.com\/d\/[A-Za-z0-9_-]+$/.test(link);
@@ -152,7 +190,19 @@ export async function authorize(token: string, signal: AbortSignal, mode: "brows
       root + path,
       AbortSignal.any([connection.signal, operation]),
       options,
-      async (response) => {
+      async (response, signal) => {
+        if (
+          remote &&
+          path === "torrents/addMagnet" &&
+          response.status >= 400 &&
+          response.status !== 401 &&
+          response.status !== 429
+        ) {
+          const refusal = await addRefusal(response);
+          // An unclassified 403 must still disconnect if the body read was interrupted.
+          if (refusal || response.status !== 403) check(signal);
+          if (refusal) throw new RealDebridError(refusal);
+        }
         if (response.status === 401 || response.status === 403) {
           disconnect();
           throw new RealDebridError("authorization");
