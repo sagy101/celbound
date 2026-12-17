@@ -30,7 +30,7 @@ function probe(script: string, wrap = true) {
       CELBOUND_CINEMA_ORIGIN: "https://private.invalid",
       TMDB_API_TOKEN: "private",
       ANILIST_ENABLED: "1",
-      REAL_DEBRID_TOKEN: "private",
+      REAL_DEBRID_API_TOKEN: "private",
     },
   });
 }
@@ -44,7 +44,7 @@ void test("serves only the fictional series, reverse lookup, season and exact st
     assert.equal(process.env.CELBOUND_CINEMA_ORIGIN,undefined);
     assert.equal(process.env.TMDB_API_TOKEN,"cinema-fixture");
     assert.equal(process.env.ANILIST_ENABLED,undefined);
-    assert.equal(process.env.REAL_DEBRID_TOKEN,undefined);
+    assert.equal(process.env.REAL_DEBRID_API_TOKEN,undefined);
     const prefix = "https://api.themoviedb.org/3/";
     const read = async (url) => (await fetch(url)).json();
     const series = await read(prefix+"tv/3111?append_to_response=external_ids");
@@ -84,6 +84,7 @@ void test("refuses to initialize with a non-disposable database", () => {
 
 for (const key of [
   "TMDB_API_TOKEN",
+  "REAL_DEBRID_API_TOKEN",
   "CELBOUND_CINEMA",
   "CELBOUND_CINEMA_ORIGIN",
   "NITRO_HOST",

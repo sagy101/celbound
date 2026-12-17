@@ -65,6 +65,10 @@ const cinemaForRequest = createServerOnlyFn(() =>
   cinemaEnabled() ? cinemaRequestURL(getRequest())?.origin : undefined,
 );
 
+const usesRemoteAccount = createServerOnlyFn(() =>
+  Boolean(process.env.CELBOUND_CINEMA_ORIGIN && process.env.REAL_DEBRID_API_TOKEN),
+);
+
 function RootComponent() {
   // Keep the document's release label even if the server upgrades between visits.
   const [appVersion] = useState(() =>
@@ -75,6 +79,11 @@ function RootComponent() {
   );
   // A proxy can rewrite Host to loopback and strip every forwarding header.
   const cinema = !import.meta.env.SSR && cinemaOrigin === window.location.origin;
+  const [remote] = useState(() =>
+    import.meta.env.SSR
+      ? Boolean(cinemaOrigin && usesRemoteAccount())
+      : document.documentElement.dataset.cinemaRemote === "1",
+  );
   const path = useRouterState({
     select: (state) => state.resolvedLocation?.pathname ?? state.location.pathname,
   });
@@ -132,9 +141,9 @@ function RootComponent() {
     },
   });
   return (
-    <RootDocument appVersion={appVersion} cinemaOrigin={cinemaOrigin}>
+    <RootDocument remote={remote} appVersion={appVersion} cinemaOrigin={cinemaOrigin}>
       <ViewingContext value={viewing}>
-        <Cinema enabled={cinema && path !== "/login"}>
+        <Cinema remote={remote} enabled={cinema && path !== "/login"}>
           <Shell
             {...(standalone ? {} : { openSettings })}
             path={path}
@@ -162,13 +171,20 @@ function RootDocument({
   children,
   appVersion,
   cinemaOrigin,
+  remote,
 }: Readonly<{
+  remote: boolean;
   cinemaOrigin: string | undefined;
   children: ReactNode;
   appVersion: string | undefined;
 }>) {
   return (
-    <html lang="en" data-cinema={cinemaOrigin} data-app-version={appVersion}>
+    <html
+      lang="en"
+      data-cinema={cinemaOrigin}
+      data-cinema-remote={remote ? "1" : undefined}
+      data-app-version={appVersion}
+    >
       <head>
         {cinemaOrigin && (
           <meta httpEquiv="Content-Security-Policy" content="media-src 'self' data:" />

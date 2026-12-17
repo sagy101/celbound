@@ -24,10 +24,18 @@ const key = (target: Pick<PlaybackTarget, "episodeId" | "addedAt">) =>
   target.addedAt + "/" + String(target.episodeId);
 
 const subscribe = () => () => undefined;
-export default function Cinema({ children, enabled }: { children: ReactNode; enabled: boolean }) {
+export default function Cinema({
+  children,
+  enabled,
+  remote = false,
+}: {
+  children: ReactNode;
+  enabled: boolean;
+  remote?: boolean;
+}) {
   const available = useSyncExternalStore(subscribe, supportsRealDebrid, () => false);
   const connected = enabled && available;
-  const account = useConnection(connected);
+  const account = useConnection(connected, remote);
   const device = account.device;
   const [alternative, showAlternative] = useState<{
     target: PlaybackTarget;
@@ -79,11 +87,14 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
     };
   }, [client]);
   const access: CinemaAccess = {
+    remote,
     status: device ? "connected" : "setup",
     connect: account.connect,
-    connectSaved: account.connectSaved,
-    hasSaved: account.hasSaved,
-    forget: account.forget,
+    ...(!remote && {
+      connectSaved: account.connectSaved,
+      hasSaved: account.hasSaved,
+      forget: account.forget,
+    }),
     disconnect: account.disconnect,
     preferences: account.preferences,
     save: account.save,

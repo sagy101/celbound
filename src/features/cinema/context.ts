@@ -7,6 +7,7 @@ export interface EpisodePlayback {
   tracks?: PlaybackPreferences;
 }
 export interface CinemaAccess {
+  remote?: boolean;
   status: "setup" | "connected";
   erase?: () => Promise<void>;
   sample?: (trigger: HTMLElement) => void;

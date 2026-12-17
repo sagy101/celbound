@@ -4,6 +4,8 @@ import { Button } from "../../ui/primitives/button";
 import type { CinemaAccess } from "../cinema/context";
 
 const connectionErrors = {
+  server:
+    "Couldn’t connect. Ask the server operator to check the Real-Debrid configuration and subscription.",
   unavailable: "This browser couldn’t complete the Real-Debrid account check. Try again later.",
   timeout: "Real-Debrid took too long to respond. Try again later.",
   "rate-limit": "Real-Debrid received too many requests. Wait before trying again.",
@@ -63,8 +65,9 @@ export function PlaybackSetup({
     () => window.isSecureContext,
     () => false,
   );
+  const remote = cinema.remote === true;
   const { device, forgotten } = useDevice(
-    secure && cinema.connectSaved && cinema.forget ? cinema.hasSaved : undefined,
+    !remote && secure && cinema.connectSaved && cinema.forget ? cinema.hasSaved : undefined,
   );
   useLayoutEffect(() => {
     if (device === "forgotten") input.current?.focus();
@@ -76,13 +79,14 @@ export function PlaybackSetup({
   async function changeConnection() {
     if (canceling || forgetting) return;
     const field = input.current;
-    if (!connecting && !reconnect && !field?.reportValidity()) return;
+    if (!connecting && !remote && !reconnect && !field?.reportValidity()) return;
     const attempt = ++request.current;
     const optIn = remember.current?.checked;
     setStatus(connecting ? "canceling" : "connecting");
     onSaving(true);
     try {
       if (connecting) await cinema.disconnect();
+      else if (remote) await cinema.connect("");
       else if (reconnect) await reconnect();
       else if (field) {
         const token = field.value;
@@ -94,10 +98,16 @@ export function PlaybackSetup({
     } catch (error) {
       if (request.current !== attempt) return;
       if (connecting) setStatus("cancelFailed");
+      else if (
+        error instanceof RealDebridError &&
+        (error.code === "timeout" || error.code === "rate-limit")
+      )
+        setStatus(error.code);
+      else if (remote) setStatus("server");
       else if (error instanceof RealDebridError) {
-        const code = error.code;
-        if (code === "authorization") setStatus(reconnect ? "rejectedSaved" : code);
-        else setStatus(code === "timeout" || code === "rate-limit" ? code : "unavailable");
+        if (error.code === "authorization")
+          setStatus(reconnect ? "rejectedSaved" : "authorization");
+        else setStatus("unavailable");
       } else setStatus(reconnect ? "reconnectFailed" : optIn ? "rememberFailed" : "failed");
     } finally {
       if (request.current === attempt) {
@@ -124,16 +134,26 @@ export function PlaybackSetup({
   if (device === "checking") return <p role="status">Checking this device…</p>;
   return (
     <>
+      {remote ? (
+        <p>
+          Connect to the Real-Debrid account configured on this private server. Video streams
+          directly from Real-Debrid to this device. Choosing Play for an episode uses Remote
+          Traffic.
+        </p>
+      ) : (
+        <p>
+          Your token grants access to your Real-Debrid account. This browser sends it directly to
+          Real-Debrid.{" "}
+          {reconnect
+            ? "This browser has a saved token."
+            : "By default, it stays in memory for this tab only."}
+        </p>
+      )}
       <p>
-        Your token grants access to your Real-Debrid account. This browser sends it directly to
-        Real-Debrid.{" "}
-        {reconnect
-          ? "This browser has a saved token."
-          : "By default, it stays in memory for this tab only."}
-      </p>
-      <p>
-        Only play media you have rights to. Lookups share public episode IDs with Torrentio.
-        Transfers can use your allowance and appear in your account history.
+        Only play media you have rights to. Lookups share public episode IDs with Torrentio.{" "}
+        {remote
+          ? "Playback can appear in the server account’s history."
+          : "Transfers can use your allowance and appear in your account history."}
       </p>
       {device === "unavailable" && (
         <p role="status">
@@ -144,7 +164,7 @@ export function PlaybackSetup({
       {device === "forgotten" && status === "idle" && (
         <p role="status">Saved token removed from this browser.</p>
       )}
-      {!reconnect && (
+      {!remote && !reconnect && (
         <label className="playback-token">
           Real-Debrid API token
           <input

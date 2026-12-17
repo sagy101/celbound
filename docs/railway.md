@@ -2,7 +2,7 @@
 
 Start with the self-hosting release, a Railway account, the [Railway CLI](https://docs.railway.com/cli) and Node.js 24.24.0. Use Bash for the shell commands. This guide sets up one private library behind an HTTPS sign-in. Railway hosts the service and its storage. Review [current prices](https://docs.railway.com/pricing/plans) for compute, network traffic and storage, including backups. Set a budget before deploying. For the first watch, you also need permission to use TMDB and the public anime ID map, plus your own TMDB API Read Access Token. Optional providers can charge separately.
 
-Start with playback off. After sign-in and storage checks, you can [enable browser playback](#optional-browser-playback) on one HTTPS origin. Never upload a Real-Debrid token to Railway.
+Start with playback off. After sign-in and storage checks, you can [enable browser playback](#optional-browser-playback) on one HTTPS origin. Leave the Real-Debrid token unset unless you choose [private Railway mode](#private-railway-mode).
 
 **Before you deploy**, check [backup availability](#protect-the-library) for your workspace. Railway may require a Pro workspace for manual backups and schedules.
 
@@ -87,9 +87,31 @@ Check the [HTTPS proxy requirements](playback.md#https-proxy-requirements) for y
 
 Deploy the change. Reload that exact HTTPS address in a [compatible browser](playback.md#browser-compatibility) and open **Settings → Playback**. Follow [Connect and test the player](playback.md#connect-and-test-the-player). Without the origin, setup is limited to localhost and `127.0.0.1`. Health checks cannot confirm playback.
 
-The viewing device needs no Docker installation. Its browser contacts Real-Debrid directly for account access and video. Each tab connects for up to two hours. By default, the token stays in memory. [Remember this device](playback.md#remember-this-device) optionally saves an encrypted copy in that browser. After reopening, choose **Reconnect Real-Debrid** in Playback settings. Real-Debrid did not allow the browser’s account check from either tested Railway origin. Try **Settings → Playback → Test player** without a token. If the account check is blocked, stay disconnected and use **Where to watch**.
+The viewing device needs no Docker installation. Start with **Settings → Playback → Test player**. The bundled clip tests your browser without contacting Real-Debrid. Live hosted episode playback remains unverified.
 
-To disable setup, disconnect every tab. To remove a saved token, choose **Forget this device** in each browser profile before removing both variables and deploying the change.
+**Browser mode** applies when `REAL_DEBRID_API_TOKEN` is absent. Account requests go directly from the browser to Real-Debrid. Both Railway origins tested lacked the provider’s required cross-origin permission. Changing the token cannot grant that permission. If blocked, use **Where to watch** or review the separate option below.
+
+#### Private Railway mode
+
+For a fresh preview, use a separate service with disposable data and its own sign-in. Keep personal volumes, backup destinations and production secrets out of it. Configure these runtime variables in the same service and environment. Never copy values into source files, build arguments or support messages.
+
+| Variable | Purpose | Check |
+| --- | --- | --- |
+| `TMDB_API_TOKEN` | Sealed TMDB API Read Access Token for anime search and episode identity | Search for a new title and open its season guide. Local library search alone does not prove catalog access. |
+| `CELBOUND_CINEMA` | Set to `1` to opt into playback | Leave unset for tracking only. |
+| `CELBOUND_CINEMA_ORIGIN` | Full canonical HTTPS origin, without a path or trailing slash | Open that exact address after deploying. |
+| `REAL_DEBRID_API_TOKEN` | Sealed personal API token for the private mode below | Connect in Settings. A token field means the browser mode is still active. |
+
+**Only for your own single-user installation.** You must be the sole Real-Debrid account holder and the only person able to sign in to Celbound. Anyone with a signed-in session can connect and spend your allowance. Never enable this on a shared site, a public demo or a service running untrusted code. Real-Debrid [warns against private tokens in public applications](https://api.real-debrid.com/). Its [terms](https://real-debrid.com/terms) prohibit sharing accounts or generated links and require **Remote Traffic** for cloud use. Check availability, remaining allowance and the extra cost beyond your subscription before enabling it.
+
+1. Confirm the service, environment, release and exact HTTPS address. Keep `CELBOUND_CINEMA=1` and the matching `CELBOUND_CINEMA_ORIGIN` above. Disconnect playback in every tab. If you saved a browser token, use [Forget this device](playback.md#disconnect-erase-or-disable) in each profile before switching.
+2. In that service’s **Variables** tab, add `REAL_DEBRID_API_TOKEN` with your own private API token as its value. Use the token alone, without a Bearer prefix. Keep a secure recovery copy. Never paste this secret into Celbound, a shell command, Git, a build argument or a support report.
+3. Open the variable’s three-dot menu and choose **Seal**. [Railway sealing](https://docs.railway.com/variables#sealed-variables) hides the value from later dashboard and API reads. Builds and deployments still receive it. Restrict who can deploy code or read logs. Keep request bodies and authorization headers out of logs.
+4. Review and deploy the staged changes. Reload the exact site. Under **Settings → Playback**, choose **Connect Real-Debrid** in each tab you want to use. There is no token field or **Remember this device** in this mode. If you see a token field, stop and check the deployment. Each tab connects for up to two hours. Reconnect explicitly after a reload.
+
+The server checks your account on connection. Episode lookups return only matching files marked ready there. When you confirm permission and choose **Play**, the server rechecks the file and requests a link with [`remote=1`](https://api.real-debrid.com/). It never starts a transfer in this mode. The server handles the generated URL briefly to return it to your device. Your browser downloads video directly from the delivery host. Celbound never relays media. A failed attempt can still leave link history or consume allowance. Check the account before trying again.
+
+**Roll back.** Disconnect each tab. Remove `REAL_DEBRID_API_TOKEN` and deploy to return to browser mode. To keep only the tracker, remove `CELBOUND_CINEMA` and `CELBOUND_CINEMA_ORIGIN` in the same change. Reload and verify the expected settings. Disconnecting does not remove the Railway secret. Removing it does not revoke the token at Real-Debrid. Revoke it there if exposed. Check historical deployment variables before restoring an earlier release.
 
 ### Optional integrations
 
@@ -114,7 +136,7 @@ If an upgrade fails, stop edits. [Deployment rollback](https://docs.railway.com/
 ### Restore a Railway snapshot
 
 1. Practice on a disposable installation. Back up one mark, change it and stop edits. If you haven’t added a show yet, confirm that Library says **Your library is empty** before taking the snapshot. Use **Clear filters** if you see **No matching shows**. Before restoring a real library, take a current backup. Changes since the chosen snapshot will be absent.
-2. **Isolate the replacement before it starts.** Keep private recovery copies of your settings. In the staged service configuration, remove all four R2 variables together and leave optional integrations off. Remove both playback settings. Remove `TMDB_API_TOKEN` because the metadata job checks for updates at startup. A restored database connected to the old replica could send older data to that bucket.
+2. **Isolate the replacement before it starts.** Keep private recovery copies of your settings. In the staged service configuration, remove all four R2 variables together and leave optional integrations off. Remove `REAL_DEBRID_API_TOKEN`, `CELBOUND_CINEMA` and `CELBOUND_CINEMA_ORIGIN`. Remove `TMDB_API_TOKEN` because the metadata job checks for updates at startup. A restored database connected to the old replica could send older data to that bucket.
 3. Select the earlier snapshot, choose **Restore** and review **Details** for the intended replacement volume at `/data`, matching release and sign-in settings. Verify that the replacement deployment excludes all four R2 variables and optional providers. Before choosing **Deploy**, follow the [research recovery precautions](recovery.md#back-up-and-recover-celbound) with the writer stopped. If you cannot exclude the enrollment marker from the restored volume or verify the settings, stop.
 4. Check health, sign in and confirm the mark you backed up. Expect an empty library only if it was empty at backup. Restart and check again. Repeat an empty rehearsal with a known mark once you have one. If anything differs, stop edits and keep both volumes. Keep the detached volume until verified. Only then reconnect the integrations you need. For replication, keep the old replica isolated. Create a fresh empty bucket and a new key scoped to that bucket. Follow the [off-site setup](#optional-off-site-copy) with all four matching values.
 

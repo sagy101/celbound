@@ -12,6 +12,8 @@ import { choiceSchema, targetSchema } from "./requests";
 import { checkpointSchema } from "./checkpoint-contract";
 import { erasePlayback, listPositions } from "./checkpoint.server";
 import { issueGrant, verifyGrant, revokeGrant } from "./grant.server";
+import { remoteConnect, remoteDeliver, remoteSearch } from "./remote-flow.server";
+import { closeRemote } from "./remote-session.server";
 import { currentChoice, openMovie, saveSample, search } from "./flow.server";
 
 export const commandContext = createServerOnlyFn((request: Request) => {
@@ -44,6 +46,17 @@ export const playbackAccount = createServerFn({ method: "POST" })
     preferences: getPlaybackPreferences(),
     positions: listPositions(),
   }));
+export const connectHosted = createServerFn({ method: "POST" })
+  .middleware([scoped])
+  .handler(({ context }) => remoteConnect(context.owner, context.signal));
+export const findHosted = createServerFn({ method: "POST" })
+  .middleware([scoped])
+  .validator(targetSchema)
+  .handler(({ data, context }) => remoteSearch(context.owner, data, context.signal));
+export const deliverHosted = createServerFn({ method: "POST" })
+  .middleware([scoped])
+  .validator(choiceSchema)
+  .handler(({ data, context }) => remoteDeliver(context.owner, data, context.signal));
 export const saveDefaults = createServerFn({ method: "POST" })
   .middleware([scoped])
   .validator(playbackPreferencesSchema)
@@ -74,7 +87,7 @@ export const recordSample = createServerFn({ method: "POST" })
 export const closeConnection = createServerFn({ method: "POST" })
   .middleware([access])
   .handler(({ context }) => {
-    revokeGrant(context.account, context.tab);
+    closeRemote(revokeGrant(context.account, context.tab));
   });
 export const deletePositions = createServerFn({ method: "POST" })
   .middleware([scoped])

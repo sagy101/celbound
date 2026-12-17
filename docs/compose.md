@@ -104,7 +104,7 @@ TMDB_API_TOKEN=replace-with-your-read-access-token
 | Optional settings | Effect |
 | --- | --- |
 | `TMDB_API_TOKEN` | Search the remote catalog, add shows and refresh metadata. Search terms and metadata requests go to TMDB. |
-| `CELBOUND_CINEMA=1` | Enable experimental [browser playback setup](playback.md). Off by default. Without an origin, only `localhost` and `127.0.0.1` qualify. Never add a Real-Debrid token here. |
+| `CELBOUND_CINEMA=1` | Enable experimental [browser playback setup](playback.md). Off by default. Without an origin, only `localhost` and `127.0.0.1` qualify. For browser mode leave `REAL_DEBRID_API_TOKEN` unset. |
 | `CELBOUND_CINEMA_ORIGIN=https://celbound.example` | For hosted playback, replace the example with your exact public HTTPS origin, without a port or trailing slash. Both playback settings are nonsecret. Remove both and recreate the service to disable setup. |
 | `ANILIST_ENABLED=1` | Enable AniList recommendations and airing times only if you have permission. |
 | `MAL_CLIENT_ID` | Request MyAnimeList scores for matching releases in Discover. |
@@ -113,6 +113,8 @@ TMDB_API_TOKEN=replace-with-your-read-access-token
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Set all four together only for a dedicated private backup destination. Storage and requests may incur charges. Never share a replica between installs. |
 
 **Before enabling R2**, use the S3 endpoint without a bucket suffix, a new empty private bucket and a bucket-scoped Object Read & Write key. A partial configuration prevents startup. Keep the default start command. If the local database is missing, Litestream attempts to restore from this bucket before launching Celbound. Keep all four settings out of isolated restore tests and verify replication independently of the health check. Keep a tested local checkpoint. Read [R2 recovery limits](recovery.md#r2-recovery-limits) before relying on the replica.
+
+**Keep the Real-Debrid token out of this Compose setup.** The [private Railway mode](railway.md#private-railway-mode) gives the server account access. Copying `REAL_DEBRID_API_TOKEN` into a self-hosted environment can expose it to host administrators, container inspection and configuration backups. Anyone with a signed-in session could use your account. Never use a shared installation for this. [Real-Debrid’s terms](https://real-debrid.com/terms) require additional Remote Traffic on a dedicated server, VPS or cloud service. If you copied a Railway configuration, remove the secret before starting Compose. Revoke an exposed token at Real-Debrid.
 
 Leave private measurement and evaluation options unset on a normal installation. See [variables and secrets](../README.md#variables-and-secrets).
 

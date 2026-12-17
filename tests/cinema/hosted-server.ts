@@ -21,6 +21,7 @@ async function withPhone(
   dir: string,
   run: (page: Page) => Promise<void>,
   forwarding: "pinned" | "rewritten" | "stripped" = "pinned",
+  responses?: string[],
 ) {
   const path = join(dir, "test-key.pem");
   const cert = execFileSync(
@@ -62,7 +63,16 @@ async function withPhone(
       headers["x-forwarded-proto"] = "https";
       headers["x-forwarded-host"] = host;
     }
+    if (responses) headers["accept-encoding"] = "identity";
     const upstream = request(backend, { method: req.method, path: req.url, headers }, (reply) => {
+      // Chromium discards response bodies across navigations. Record the actual
+      // app replies here, before the phone receives them or dismisses the player.
+      if (responses) {
+        const chunks: Buffer[] = [];
+        responses.push(JSON.stringify(reply.headers));
+        reply.on("data", (chunk: Buffer) => chunks.push(chunk));
+        reply.on("end", () => responses.push(Buffer.concat(chunks).toString()));
+      }
       res.writeHead(reply.statusCode ?? 502, reply.headers);
       reply.pipe(res);
     });
@@ -128,27 +138,27 @@ export async function withLoopbackProxy(
 
 // The normal suite owns 4194 and its database. This independent process uses
 // the same ephemeral login, offline provider preload and compiled app.
-export async function withHostedServer(run: (page: Page, db: Database.Database) => Promise<void>) {
+export async function withHostedServer(
+  run: (page: Page, db: Database.Database) => Promise<void>,
+  remote?: { responses: string[] },
+) {
+  const preload = remote ? "./scripts/check-remote-cinema-e2e.ts" : "./scripts/check-cinema-e2e.ts";
   const passphrase = testPassphrase();
   const parent = fixtureDirectory();
   const dir = await mkdtemp(join(parent, "hosted-"));
-  const server = spawn(
-    process.execPath,
-    ["--import", "./scripts/check-cinema-e2e.ts", ".output/server/index.mjs"],
-    {
-      env: {
-        HOST: "127.0.0.1",
-        PORT: "0",
-        DATA_DIR: dir,
-        E2E_FIXTURE_DIR: dir,
-        E2E_OWNER_PASSPHRASE: passphrase,
-        APP_PASSPHRASE_HASH: process.env.APP_PASSPHRASE_HASH,
-        SESSION_SECRET: process.env.SESSION_SECRET,
-      },
-      stdio: ["ignore", "pipe", "inherit"],
-      timeout: 25000,
+  const server = spawn(process.execPath, ["--import", preload, ".output/server/index.mjs"], {
+    env: {
+      HOST: "127.0.0.1",
+      PORT: "0",
+      DATA_DIR: dir,
+      E2E_FIXTURE_DIR: dir,
+      E2E_OWNER_PASSPHRASE: passphrase,
+      APP_PASSPHRASE_HASH: process.env.APP_PASSPHRASE_HASH,
+      SESSION_SECRET: process.env.SESSION_SECRET,
     },
-  );
+    stdio: ["ignore", "pipe", "inherit"],
+    timeout: 25000,
+  });
   const closed = once(server, "close");
   try {
     for await (const line of createInterface({ input: server.stdout })) {
@@ -156,7 +166,7 @@ export async function withHostedServer(run: (page: Page, db: Database.Database) 
       if (!backend) continue;
       const db = new Database(join(dir, "tracktv.sqlite"), { fileMustExist: true });
       try {
-        await withPhone(backend, dir, (page) => run(page, db));
+        await withPhone(backend, dir, (page) => run(page, db), "pinned", remote?.responses);
       } finally {
         db.close();
       }

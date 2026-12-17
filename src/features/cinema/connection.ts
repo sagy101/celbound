@@ -1,3 +1,4 @@
+import { remoteClient } from "./remote-client";
 import { rememberTracks } from "./track-evidence";
 import { forgetToken, hasToken, readToken, rememberToken, tokenRevision } from "./device-token";
 import { useEffect, useRef, useState } from "react";
@@ -11,12 +12,12 @@ import {
 
 type Profile = Awaited<ReturnType<typeof playbackAccount>>;
 export interface Device extends Omit<Profile, "grant"> {
-  client: RealDebrid;
+  client: RealDebrid | Awaited<ReturnType<typeof remoteClient>>;
   tracks: ReturnType<typeof rememberTracks>;
   headers: { "x-cinema-tab": string };
 }
 
-export function useConnection(enabled: boolean) {
+export function useConnection(enabled: boolean, remote = false) {
   const [device, update] = useState<Device | null>(null);
   const [cleanupFailed, warn] = useState(false);
   const pending = useRef<AbortController | null>(null);
@@ -32,7 +33,7 @@ export function useConnection(enabled: boolean) {
     const operation = new AbortController();
     pending.current = operation;
     const { signal } = operation;
-    const revision = remember ? await tokenRevision(signal) : undefined;
+    const revision = !remote && remember ? await tokenRevision(signal) : undefined;
     const { grant, ...profile } = await playbackAccount({ signal });
     const headers = { "x-cinema-tab": grant };
     function release() {
@@ -46,10 +47,12 @@ export function useConnection(enabled: boolean) {
     try {
       signal.throwIfAborted();
       // Only a deliberate reconnect with a fresh tab grant may decrypt a token.
-      const credential = token ?? (await readToken(signal));
+      const credential = remote ? null : (token ?? (await readToken(signal)));
       signal.throwIfAborted();
-      if (!credential) throw Error("No saved connection");
-      const client = await connectRealDebrid(credential, signal);
+      if (!remote && !credential) throw Error("No saved connection");
+      const client = credential
+        ? await connectRealDebrid(credential, signal)
+        : await remoteClient(headers, signal);
       if (signal.aborted) {
         client.disconnect();
         return;
@@ -68,7 +71,7 @@ export function useConnection(enabled: boolean) {
         },
         { once: true },
       );
-      if (remember) await rememberToken(credential, signal, revision);
+      if (remember && credential) await rememberToken(credential, signal, revision);
       signal.throwIfAborted();
       update({ ...profile, headers, client, tracks: rememberTracks(client.signal) });
     } catch (error) {

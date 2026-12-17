@@ -50,7 +50,7 @@ export function verifyGrant(owner: string, grant: string): string {
   return session;
 }
 
-export function revokeGrant(owner: string, grant: string): void {
+export function revokeGrant(owner: string, grant: string) {
   const { key, session } = connection(owner, grant);
   getDatabase().transaction(
     (tx) => {
@@ -60,4 +60,5 @@ export function revokeGrant(owner: string, grant: string): void {
     },
     { behavior: "immediate" },
   );
+  return session;
 }

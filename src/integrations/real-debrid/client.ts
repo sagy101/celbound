@@ -22,10 +22,10 @@ export interface RealDebrid {
 }
 
 export async function connectRealDebrid(token: string, signal: AbortSignal): Promise<RealDebrid> {
-  return device(await authorize(token, signal));
+  return device(await authorize(token, signal, "browser"));
 }
 
-function device(session: Awaited<ReturnType<typeof authorize>>): RealDebrid {
+export function device(session: Awaited<ReturnType<typeof authorize>>): RealDebrid {
   let writing = false;
   let reconcile = false;
   const api: Api = async (signal, path, schema, fields, status) => {
@@ -76,6 +76,7 @@ function device(session: Awaited<ReturnType<typeof authorize>>): RealDebrid {
       return write(signal, (operation) => readyFile(api, operation, [candidate]));
     },
     prepare(candidate, signal, authorized, progress) {
+      if (session.remote) return Promise.reject(new RealDebridError("unsupported"));
       return write(signal, (operation) => prepare(api, operation, candidate, authorized, progress));
     },
   };

@@ -16,12 +16,22 @@ export async function resolveEpisode(
   target: PlaybackTarget,
   signal: AbortSignal,
 ) {
-  const lookup = await searchEpisode({ headers, data: target, signal });
+  const lookup =
+    "find" in client
+      ? await client.find(target, signal)
+      : await searchEpisode({ headers, data: target, signal });
   signal.throwIfAborted();
   if (lookup.status !== "matches") {
     if (lookup.status === "stale") return "stale";
     if (lookup.status === "unavailable" || lookup.status === "cancelled") return "failed";
     return "missing";
+  }
+  if ("find" in client) {
+    if (!lookup.files.length) return "missing";
+    return {
+      title: lookup.title,
+      files: lookup.files.map((file) => ({ ...file, action: "ready" as const })),
+    };
   }
   const candidates = lookup.files.map((file) => file.candidate);
   const ready = await client.readyChoices(candidates, signal);
@@ -57,9 +67,11 @@ export async function deliverEpisode(
   try {
     screen.check();
     const media =
-      file.action === "ready"
-        ? await client.deliver(file.candidate, screen.signal)
-        : await client.prepare(file.candidate, screen.signal, true, progress);
+      "issue" in client
+        ? await client.issue(file.choice, screen.signal)
+        : file.action === "ready"
+          ? await client.deliver(file.candidate, screen.signal)
+          : await client.prepare(file.candidate, screen.signal, true, progress);
     issued = true;
     screen.check();
     const launch = await startEpisode({

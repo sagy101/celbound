@@ -13,6 +13,7 @@ const runner = {
 };
 const privateNames = [
   "TMDB_API_TOKEN",
+  "REAL_DEBRID_API_TOKEN",
   "MAL_CLIENT_ID",
   "Myepisodes_KEY",
   "Claude_API_KEY",
@@ -27,6 +28,10 @@ const privateNames = [
   "RAILWAY_TOKEN",
   "FUTURE_PROVIDER_TOKEN",
 ];
+
+it("keeps the deployment token out of Vitest workers", () => {
+  expect("REAL_DEBRID_API_TOKEN" in process.env).toBe(false);
+});
 
 function run(child: string) {
   return spawnSync(
@@ -104,6 +109,7 @@ it("requires the disposable test runner before starting the Playwright app", () 
 
 it.each([
   "DATA_DIR",
+  "REAL_DEBRID_API_TOKEN",
   "DISCOVER_MEASUREMENT",
   "DISCOVER_ARCHIVE_MEASUREMENT",
   "DISCOVER_PILOT_DIR",

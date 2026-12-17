@@ -1,7 +1,7 @@
 import { rankCandidates } from "../../domain/playback/selection";
 import { z } from "zod";
 import type { VideoCandidate } from "../../lib/cinema";
-import { check, RealDebridError, type Api } from "./transport";
+import { check, RealDebridError, restrictedLink, type Api } from "./transport";
 
 const transfer = z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/) });
 const row = transfer.extend({
@@ -77,8 +77,7 @@ function confirmed(
     data.progress !== 100 ||
     data.files[candidate.fileIndex]?.selected !== 1 ||
     data.links.length !== 1 ||
-    !link ||
-    !/^https:\/\/real-debrid\.com\/d\/[A-Za-z0-9_-]+$/.test(link)
+    !restrictedLink(link)
   )
     throw new RealDebridError("unsafe");
   if (!selected) return null;

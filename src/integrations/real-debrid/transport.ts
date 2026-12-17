@@ -2,16 +2,18 @@ import { secureCinemaLocation } from "../../lib/cinema-enabled";
 import { readBoundedJson } from "../../lib/bounded-json";
 import { z } from "zod";
 
-type Failure =
-  | "authorization"
-  | "cancelled"
-  | "conflict"
-  | "rate-limit"
-  | "reconcile"
-  | "timeout"
-  | "unavailable"
-  | "unsafe"
-  | "unsupported";
+export const failureSchema = z.enum([
+  "authorization",
+  "cancelled",
+  "conflict",
+  "rate-limit",
+  "reconcile",
+  "timeout",
+  "unavailable",
+  "unsafe",
+  "unsupported",
+]);
+type Failure = z.infer<typeof failureSchema>;
 
 export class RealDebridError extends Error {
   constructor(readonly code: Failure) {
@@ -67,6 +69,22 @@ function retryAt(header: string | null) {
 const root = "https://api.real-debrid.com/rest/1.0/";
 const profile = z.object({ type: z.string(), premium: z.int().nonnegative() });
 
+export function restrictedLink(link: string | undefined): link is string {
+  return !!link && /^https:\/\/real-debrid\.com\/d\/[A-Za-z0-9_-]+$/.test(link);
+}
+
+function allowedRemote(path: string, fields?: Record<string, string>) {
+  if (fields)
+    return (
+      path === "unrestrict/link" && Object.keys(fields).length === 1 && restrictedLink(fields.link)
+    );
+  return (
+    path === "user" ||
+    path === "torrents?limit=5000" ||
+    /^torrents\/info\/[a-zA-Z0-9_-]{1,128}$/.test(path)
+  );
+}
+
 export function supportsRealDebrid() {
   return (
     typeof window !== "undefined" &&
@@ -75,8 +93,10 @@ export function supportsRealDebrid() {
     secureCinemaLocation(window.location)
   );
 }
-export async function authorize(token: string, signal: AbortSignal) {
-  if (!supportsRealDebrid()) throw new RealDebridError("unsupported");
+export async function authorize(token: string, signal: AbortSignal, mode: "browser" | "remote") {
+  const remote = mode === "remote";
+  if (remote ? typeof window !== "undefined" : !supportsRealDebrid())
+    throw new RealDebridError("unsupported");
   if (!/^[A-Za-z0-9._~-]{1,256}$/.test(token)) throw new RealDebridError("authorization");
   const connection = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -97,10 +117,12 @@ export async function authorize(token: string, signal: AbortSignal) {
     if (Date.now() >= expires) disconnect();
     check(connection.signal);
     if (Date.now() < retry) throw new RealDebridError("rate-limit");
+    if (remote && !allowedRemote(path, fields)) throw new RealDebridError("unsupported");
     const options: RequestInit = { headers: { Authorization: "Bearer " + token } };
     if (fields) {
       options.method = "POST";
       options.body = new URLSearchParams(fields);
+      if (remote) options.body.set("remote", "1");
     }
     return request(
       root + path,
@@ -129,7 +151,8 @@ export async function authorize(token: string, signal: AbortSignal) {
     if (data.type !== "premium" || data.premium <= 0) throw new RealDebridError("authorization");
     expires = Math.min(expires, Date.now() + 1000 * data.premium);
     timer = setTimeout(disconnect, expires - Date.now());
-    return { api, disconnect, signal: connection.signal };
+    if (remote) timer.unref();
+    return { api, disconnect, signal: connection.signal, remote };
   } catch (error) {
     disconnect();
     throw error;

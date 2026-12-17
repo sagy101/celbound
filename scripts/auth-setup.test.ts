@@ -106,7 +106,7 @@ void test("instance setup keeps a fresh usable pair outside source and never rep
   const run = (path: string) =>
     spawnSync(process.execPath, [resolve("scripts/auth-setup.ts"), "--instance", path], {
       cwd: dir,
-      env: { HOME: dir, CELBOUND_CINEMA: "1" },
+      env: { HOME: dir, CELBOUND_CINEMA: "1", REAL_DEBRID_API_TOKEN: "fixture" },
       encoding: "utf8",
       timeout: 10000,
     });

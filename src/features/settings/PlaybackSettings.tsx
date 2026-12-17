@@ -167,11 +167,19 @@ function LanguageDefaults({ cinema, onDirty, onSaving }: EditorProps) {
         </p>
       </div>
       <TestPlayer sample={cinema.sample} busy={busy} />
-      <p>
-        Disconnecting Real-Debrid ends the connection in this tab only. Your progress stays.{" "}
-        {cinema.forget && "To remove a saved token, disconnect and choose Forget this device. "}
-        Revoke the token in your Real-Debrid account.
-      </p>
+      {cinema.remote ? (
+        <p>
+          Choosing Play for an episode uses Remote Traffic on the server’s Real-Debrid account.
+          Disconnecting ends access in this tab only. Your progress and the server account stay in
+          place.
+        </p>
+      ) : (
+        <p>
+          Disconnecting Real-Debrid ends the connection in this tab only. Your progress stays.{" "}
+          {cinema.forget && "To remove a saved token, disconnect and choose Forget this device. "}
+          Revoke the token in your Real-Debrid account.
+        </p>
+      )}
       <Button
         type="button"
         aria-disabled={busy}

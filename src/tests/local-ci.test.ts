@@ -25,6 +25,7 @@ function fixture() {
   writeFileSync(
     join(bin, "mise"),
     `#!/bin/sh
+if printenv REAL_DEBRID_API_TOKEN >/dev/null; then echo inherited-token >> "$HOME/gates"; fi
 case "$*" in
   "exec -- pnpm check"|"exec -- pnpm test:coverage")
     echo "$4" >> "$HOME/gates"
@@ -49,6 +50,7 @@ esac
     LIVE_CLAUDE: "1",
     LIVE_TMDB: "1",
     CELBOUND_CINEMA: "1",
+    REAL_DEBRID_API_TOKEN: "fixture",
     LIVE_DISCOVER: "1",
     APP_PASSPHRASE_HASH: "parent",
     SESSION_SECRET: "parent",
