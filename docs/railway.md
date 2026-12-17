@@ -87,7 +87,7 @@ Check the [HTTPS proxy requirements](playback.md#https-proxy-requirements) for y
 
 Deploy the change. Reload that exact HTTPS address in a [compatible browser](playback.md#browser-compatibility) and open **Settings → Playback**. Follow [Connect and test the player](playback.md#connect-and-test-the-player). Without the origin, setup is limited to localhost and `127.0.0.1`. Health checks cannot confirm playback.
 
-The viewing device needs no Docker installation. Its browser contacts Real-Debrid directly for account access and video. Each tab connects for up to two hours. By default, the token stays in memory. [Remember this device](playback.md#remember-this-device) optionally saves an encrypted copy in that browser. After reopening, choose **Reconnect Real-Debrid** in Playback settings. Live hosted episode delivery and Android playback remain unverified.
+The viewing device needs no Docker installation. Its browser contacts Real-Debrid directly for account access and video. Each tab connects for up to two hours. By default, the token stays in memory. [Remember this device](playback.md#remember-this-device) optionally saves an encrypted copy in that browser. After reopening, choose **Reconnect Real-Debrid** in Playback settings. Real-Debrid did not allow the browser’s account check from either tested Railway origin. Try **Settings → Playback → Test player** without a token. Keep episode playback disabled until your origin can complete the account check.
 
 To disable setup, disconnect every tab. To remove a saved token, choose **Forget this device** in each browser profile before removing both variables and deploying the change.
 

@@ -78,6 +78,22 @@ function ErasePositions({
   );
 }
 
+function TestPlayer({ sample, busy }: { sample: CinemaAccess["sample"]; busy: boolean }) {
+  if (!sample) return null;
+  return (
+    <Button
+      type="button"
+      aria-haspopup="dialog"
+      aria-disabled={busy}
+      onClick={(event) => {
+        if (!busy) sample(event.currentTarget);
+      }}
+    >
+      Test player
+    </Button>
+  );
+}
+
 function LanguageDefaults({ cinema, onDirty, onSaving }: EditorProps) {
   const [draft, setDraft] = useState<PlaybackPreferences | null>(null);
   const [status, setStatus] = useState<
@@ -150,17 +166,7 @@ function LanguageDefaults({ cinema, onDirty, onSaving }: EditorProps) {
                   : null}
         </p>
       </div>
-      {cinema.sample && (
-        <Button
-          type="button"
-          aria-disabled={busy}
-          onClick={(event) => {
-            if (!busy) cinema.sample?.(event.currentTarget);
-          }}
-        >
-          Test player
-        </Button>
-      )}
+      <TestPlayer sample={cinema.sample} busy={busy} />
       <p>
         Disconnecting Real-Debrid ends the connection in this tab only. Your progress stays.{" "}
         {cinema.forget && "To remove a saved token, disconnect and choose Forget this device. "}
@@ -199,6 +205,7 @@ function LanguageDefaults({ cinema, onDirty, onSaving }: EditorProps) {
 
 export function PlaybackSettings(props: EditorProps) {
   const { status } = props.cinema;
+  const [busy, setBusy] = useState(false);
   const previous = useRef(status);
   const heading = useRef<HTMLHeadingElement>(null);
   useLayoutEffect(() => {
@@ -212,7 +219,16 @@ export function PlaybackSettings(props: EditorProps) {
         Playback
       </h3>
       {props.cinema.status === "setup" ? (
-        <PlaybackSetup {...props} />
+        <>
+          <TestPlayer sample={props.cinema.sample} busy={busy} />
+          <PlaybackSetup
+            cinema={props.cinema}
+            onSaving={(saving) => {
+              setBusy(saving);
+              props.onSaving(saving);
+            }}
+          />
+        </>
       ) : (
         <LanguageDefaults {...props} />
       )}

@@ -142,6 +142,6 @@ export async function connectCinema(page: Page, baseURL: string | undefined) {
   expect(fixture.calls).toEqual([]);
   await page.getByLabel("Real-Debrid API token").fill(fixture.token);
   await button(page, "Connect Real-Debrid").click();
-  await expect(button(page, "Test player")).toBeVisible();
+  await expect(button(page, "Disconnect")).toBeVisible();
   return fixture;
 }

@@ -110,6 +110,7 @@ it("resumes and seeks without treating skipped seconds as watched", async () => 
   const { samples, video } = render();
   await button("Play").click();
   await expect.poll(() => video.currentTime).toBeGreaterThan(1.1);
+  await expect.poll(() => samples[0]?.event).toBe("start");
   await button("Pause").click();
   const seek = page.getByRole("slider", { name: /Seek/ });
   seek.element().focus();

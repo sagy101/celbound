@@ -169,7 +169,7 @@ test("native video blocks a sibling delivery redirect and locks playback until r
     await button(page, "Disconnect").click();
     await page.getByLabel("Real-Debrid API token").fill(fixture.token);
     await button(page, "Connect Real-Debrid").click();
-    await expect(button(page, "Test player")).toBeVisible();
+    await expect(button(page, "Disconnect")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(button(page, "Find a stream for S01E02")).toBeEnabled();
   } finally {

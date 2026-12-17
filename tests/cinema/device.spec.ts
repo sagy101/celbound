@@ -124,7 +124,7 @@ test("the default connection leaves no device token after reload", async ({ page
   await expectEntry(page);
   await field(page).fill(fixture.token);
   await button(page, "Connect Real-Debrid").click();
-  await expect(button(page, "Test player")).toBeVisible();
+  await expect(button(page, "Disconnect")).toBeVisible();
   await checkStorage(page, fixture.token, false);
   const requests = [...fixture.external];
   await reloadSettings(page);
@@ -144,7 +144,7 @@ test("remembering requires successful authorization and a deliberate reconnect o
   await expectEntry(page);
   const profile = await pendingConnection(page, fixture.token);
   await profile.fallback();
-  await expect(button(page, "Test player")).toBeVisible();
+  await expect(button(page, "Disconnect")).toBeVisible();
   await checkStorage(page, fixture.token, true);
   expect(fixture.calls).toEqual(["user"]);
   const requests = [...fixture.external];
@@ -161,7 +161,7 @@ test("remembering requires successful authorization and a deliberate reconnect o
   await expect(field(fresh)).toHaveCount(0);
   expect(next.external).toEqual([]);
   await reconnect.click();
-  await expect(button(fresh, "Test player")).toBeVisible();
+  await expect(button(fresh, "Disconnect")).toBeVisible();
   expect(next.calls).toEqual(["user"]);
   await button(fresh, "Disconnect").click();
   await expect(reconnect).toBeEnabled();

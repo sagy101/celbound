@@ -29,7 +29,7 @@ function seedReleases(db: ReturnType<typeof testDatabase>) {
 async function connectAccount(page: Page, token: string) {
   await page.getByLabel("Real-Debrid API token").fill(token);
   await button(page, "Connect Real-Debrid").click();
-  await expect(button(page, "Test player")).toBeVisible();
+  await expect(button(page, "Disconnect")).toBeVisible();
   await page.keyboard.press("Escape");
 }
 

@@ -13,7 +13,8 @@ async function expectTracker(page: Page) {
   await button(page, "Settings").click();
   await expect(page.getByLabel("Real-Debrid API token")).toHaveValue("");
   await expect(button(page, "Connect Real-Debrid")).toBeVisible();
-  await expect(button(page, "Test player")).toHaveCount(0);
+  await expect(button(page, "Test player")).toBeVisible();
+  await expect(button(page, "Disconnect")).toHaveCount(0);
   await page.keyboard.press("Escape");
 }
 

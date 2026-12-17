@@ -1,6 +1,22 @@
+import { RealDebridError } from "../../integrations/real-debrid/transport";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { Button } from "../../ui/primitives/button";
 import type { CinemaAccess } from "../cinema/context";
+
+const connectionErrors = {
+  unavailable: "This browser couldn’t complete the Real-Debrid account check. Try again later.",
+  timeout: "Real-Debrid took too long to respond. Try again later.",
+  "rate-limit": "Real-Debrid received too many requests. Wait before trying again.",
+  rejectedSaved:
+    "Couldn’t connect. Check your subscription. To replace the saved token, choose Forget this device.",
+  authorization: "Couldn’t connect. Check your Real-Debrid token and subscription.",
+  failed: "Couldn’t connect. Reopen Settings and try again.",
+  rememberFailed: "Couldn’t connect. Try again without saving the token.",
+  reconnectFailed: "Couldn’t connect. Try again or forget this device to enter a new token.",
+  cancelFailed: "Couldn’t cancel. Reload this tab to end the connection.",
+  forgetFailed:
+    "Couldn’t forget this device. Try again or revoke the token in your Real-Debrid account.",
+};
 
 type Device = "checking" | "empty" | "saved" | "unavailable" | "forgotten";
 
@@ -40,14 +56,7 @@ export function PlaybackSetup({
   const remember = useRef<HTMLInputElement>(null);
   const request = useRef(0);
   const [status, setStatus] = useState<
-    | "idle"
-    | "connecting"
-    | "canceling"
-    | "failed"
-    | "rememberFailed"
-    | "cancelFailed"
-    | "forgetting"
-    | "forgetFailed"
+    "idle" | "connecting" | "canceling" | "forgetting" | keyof typeof connectionErrors
   >("idle");
   const secure = useSyncExternalStore(
     () => () => undefined,
@@ -82,9 +91,14 @@ export function PlaybackSetup({
         else await cinema.connect(token);
       }
       if (request.current === attempt) setStatus("idle");
-    } catch {
-      if (request.current === attempt)
-        setStatus(connecting ? "cancelFailed" : optIn ? "rememberFailed" : "failed");
+    } catch (error) {
+      if (request.current !== attempt) return;
+      if (connecting) setStatus("cancelFailed");
+      else if (error instanceof RealDebridError) {
+        const code = error.code;
+        if (code === "authorization") setStatus(reconnect ? "rejectedSaved" : code);
+        else setStatus(code === "timeout" || code === "rate-limit" ? code : "unavailable");
+      } else setStatus(reconnect ? "reconnectFailed" : optIn ? "rememberFailed" : "failed");
     } finally {
       if (request.current === attempt) {
         if (remember.current) remember.current.checked = false;
@@ -187,28 +201,14 @@ export function PlaybackSetup({
           {forgetting ? "Forgetting…" : "Forget this device"}
         </Button>
       )}
-      {status === "forgetFailed" && (
-        <p role="alert">
-          Couldn’t forget this device. Try again or revoke the token in your Real-Debrid account.
-        </p>
-      )}
-      {status === "cancelFailed" && (
-        <p role="alert">Couldn’t cancel. Reload this tab to end the connection.</p>
-      )}
-      {status === "rememberFailed" && (
-        <p role="alert">
-          Couldn’t connect. Check your token and subscription, or try again without saving the
-          token.
-        </p>
-      )}
-      {status === "failed" && (
-        <p role="alert">
-          Couldn’t connect.{" "}
-          {reconnect
-            ? "Try again or forget this device to enter a new token."
-            : "Check your token and subscription, then try again."}
-        </p>
-      )}
+      {status !== "idle" &&
+        status !== "connecting" &&
+        status !== "canceling" &&
+        status !== "forgetting" && (
+          <p key={status} role="alert">
+            {connectionErrors[status]}
+          </p>
+        )}
     </>
   );
 }

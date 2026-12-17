@@ -34,6 +34,7 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
     trigger: HTMLElement;
   } | null>(null);
   const [sample, setSample] = useState<HTMLElement | null>(null);
+  if (!connected && sample) setSample(null);
   const [overrides, choose] = useState(new Map<string, PlaybackPreferences>());
   const [activity, change] = useState(new Map<string, PlaybackPosition | null>());
   const saved = useMemo(
@@ -205,7 +206,7 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
             }}
           />
         ))}
-      {device && sample && (
+      {connected && sample && (
         <Player
           title="Playback test"
           trigger={sample}

@@ -1,3 +1,4 @@
+import { RealDebridError } from "../../integrations/real-debrid/transport";
 import { createRoot } from "react-dom/client";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -206,6 +207,42 @@ const remember = sheet.getByRole("checkbox", { name: "Remember this device" });
 const credential = sheet.getByLabelText("Real-Debrid API token");
 const reconnect = control("Reconnect Real-Debrid");
 const forgetDevice = control("Forget this device");
+
+it("explains how to replace a rejected saved token without deleting it", async () => {
+  const { render } = playbackEditor();
+  const storage = deviceStorage(true);
+  storage.connectSaved.mockRejectedValueOnce(new RealDebridError("authorization"));
+  render({ status: "setup", ...storage });
+  await reconnect.click();
+  await expect
+    .element(sheet.getByRole("alert"))
+    .toHaveTextContent(
+      "Couldn’t connect. Check your subscription. To replace the saved token, choose Forget this device.",
+    );
+  expect(storage.forget).not.toHaveBeenCalled();
+  expect(credential.elements()).toHaveLength(0);
+});
+
+it.each([
+  ["unavailable", "This browser couldn’t complete the Real-Debrid account check. Try again later."],
+  ["timeout", "Real-Debrid took too long to respond. Try again later."],
+  ["rate-limit", "Real-Debrid received too many requests. Wait before trying again."],
+  ["authorization", "Couldn’t connect. Check your Real-Debrid token and subscription."],
+] as const)(
+  "explains %s without exposing the token or assuming a storage failure",
+  async (code, message) => {
+    const { render, connect } = playbackEditor();
+    connect.mockRejectedValueOnce(new RealDebridError(code));
+    render({ status: "setup", ...deviceStorage(false) });
+    await credential.fill("fictional-key");
+    await remember.click();
+    await control("Connect Real-Debrid").click();
+    await expect.element(sheet.getByRole("alert")).toBeVisible();
+    expect(sheet.getByRole("alert").element().textContent).toBe(message);
+    expect(credential.element()).toHaveValue("");
+    expect(remember.element()).not.toBeChecked();
+  },
+);
 
 it("requires keyboard opt-in to remember this device and clears the token after failure", async () => {
   const { render, connect } = playbackEditor();

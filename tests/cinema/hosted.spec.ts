@@ -43,6 +43,7 @@ test("only the pinned HTTPS phone origin can connect and play native video", asy
     await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
     await expect(page.getByLabel("Real-Debrid API token")).toHaveCount(0);
     await expect(button(page, "Connect Real-Debrid")).toHaveCount(0);
+    await expect(button(page, "Test player")).toHaveCount(0);
     expect(await screenStatus()).toBe(404);
     expect(fixture.calls).toEqual([]);
 
@@ -58,7 +59,7 @@ test("only the pinned HTTPS phone origin can connect and play native video", asy
       ),
       button(page, "Connect Real-Debrid").click(),
     ]);
-    await expect(button(page, "Test player")).toBeVisible();
+    await expect(button(page, "Disconnect")).toBeVisible();
     expect(fixture.calls).toEqual(["user"]);
     expect(db.prepare("SELECT key FROM kv WHERE key GLOB 'cinema/grant/*'").all()).toHaveLength(1);
     await page.keyboard.press("Escape");
@@ -130,6 +131,7 @@ for (const mode of ["rewritten", "stripped"] as const) {
         await expect(page.getByRole("dialog", { name: "Settings" })).toBeVisible();
         await expect(page.getByLabel("Real-Debrid API token")).toHaveCount(0);
         await expect(button(page, "Connect Real-Debrid")).toHaveCount(0);
+        await expect(button(page, "Test player")).toHaveCount(0);
         if (mode === "rewritten") {
           const status = await page.evaluate(
             async () => (await fetch("/cinema-screen", { redirect: "error" })).status,
@@ -141,3 +143,103 @@ for (const mode of ["rewritten", "stripped"] as const) {
     },
   );
 }
+
+async function openSetup(page: Page) {
+  await unlockHome(page);
+  await expect(page.locator(".key-guide:enabled")).toBeAttached();
+  await button(page, "Settings").click();
+  await expect(page.getByLabel("Real-Debrid API token")).toHaveValue("");
+  await expect(button(page, "Connect Real-Debrid")).toBeVisible();
+  await expect(button(page, "Disconnect")).toHaveCount(0);
+}
+
+test("Test player works on hosted HTTPS before connecting without provider or playback activity", async () => {
+  await withHostedServer(async (page, db) => {
+    const external: string[] = [];
+    await page.route("**/*", (route) => {
+      const origin = new URL(route.request().url()).origin;
+      if (origin === hosted) return route.continue();
+      external.push(origin);
+      return route.abort();
+    });
+    const grants = db.prepare("SELECT key FROM kv WHERE key GLOB 'cinema/grant/*'");
+    await openSetup(page);
+    await button(page, "Test player").click();
+    const sample = page.getByRole("dialog", { name: "Playback test" });
+    const video = sample.locator("video");
+    await expect(sample.getByRole("combobox", { name: "Subtitles Playback test" })).toHaveValue(
+      "en",
+    );
+    await expect(video).toHaveJSProperty("paused", true);
+    expect(await video.evaluate((v: HTMLVideoElement) => new URL(v.currentSrc).origin)).toBe(
+      hosted,
+    );
+    await expect(page.locator("iframe.cinema-media")).toHaveCount(0);
+    await button(page, "Play").click();
+    await expect
+      .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+      .toBeGreaterThan(0.25);
+    expect(grants.all()).toEqual([]);
+    await button(page, "Pause").click();
+    await page.keyboard.press("Escape");
+    await expect(button(page, "Test player")).toBeFocused();
+    await expect(button(page, "Connect Real-Debrid")).toBeVisible();
+    await expect(page.getByLabel("Real-Debrid API token")).toHaveValue("");
+    expect(external).toEqual([]);
+    expect(grants.all()).toEqual([]);
+    expect(db.prepare("SELECT episode_id FROM playback_session").all()).toEqual([]);
+    expect(db.prepare("SELECT episode_id FROM playback_progress").all()).toEqual([]);
+    expect(db.prepare("SELECT episode_id FROM watch_state").all()).toEqual([]);
+    expect(db.prepare("SELECT key FROM kv WHERE key GLOB 'research/event/*'").all()).toEqual([]);
+  });
+});
+
+test("hosted HTTPS reports a browser connection failure when CORS blocks the provider profile", async () => {
+  await withHostedServer(async (page, db) => {
+    const account = "https://api.real-debrid.com/rest/1.0/user";
+    const calls: string[] = [];
+    await page.route("**/*", (route) => {
+      const request = route.request();
+      if (new URL(request.url()).origin === hosted) return route.continue();
+      if (request.url() === account && request.method() === "OPTIONS")
+        return route.fulfill({
+          status: 204,
+          headers: {
+            "access-control-allow-origin": hosted,
+            "access-control-allow-headers": "authorization",
+            "access-control-allow-methods": "GET",
+          },
+        });
+      calls.push(request.method() + " " + request.url());
+      if (request.url() !== account || request.method() !== "GET") return route.abort();
+      // A valid account would connect if Chromium could read this response.
+      // Explicitly name a different origin because Playwright adds CORS headers when omitted.
+      return route.fulfill({
+        status: 200,
+        headers: { "access-control-allow-origin": mismatch },
+        json: { type: "premium", premium: 7200 },
+      });
+    });
+    await openSetup(page);
+    await page.getByLabel("Real-Debrid API token").fill("fictional-blocked-provider");
+    await Promise.all([
+      page.waitForEvent(
+        "requestfailed",
+        (request) => request.url() === account && request.method() === "GET",
+      ),
+      button(page, "Connect Real-Debrid").click(),
+    ]);
+    await expect(
+      page.getByText(
+        "This browser couldn’t complete the Real-Debrid account check. Try again later.",
+        { exact: true },
+      ),
+    ).toBeVisible();
+    await expect(button(page, "Disconnect")).toHaveCount(0);
+    await expect(button(page, "Connect Real-Debrid")).toBeEnabled();
+    expect(calls).toEqual(["GET " + account]);
+    await expect
+      .poll(() => db.prepare("SELECT key FROM kv WHERE key GLOB 'cinema/grant/*'").all())
+      .toEqual([]);
+  });
+});

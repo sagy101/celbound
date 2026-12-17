@@ -18,6 +18,8 @@ Try a current Chromium browser. The table covers six offline runs on Linux throu
 
 We didn’t test physical Android or iOS devices, Google Chrome, Microsoft Edge, Safari, Firefox or WebKit in these runs. The results cover buffered WebM playback only. In a separate local HTTPS rehearsal, Chromium played a permitted 1080p MP4 and resumed after a server restart. That rehearsal used a real media link with simulated catalog and account responses. Speaker output and full live episode discovery remain unverified.
 
+**Hosted account check.** In Chromium on a Railway preview, the Real-Debrid API response to the browser’s preliminary request lacked the required cross-origin permission (CORS). A separate check using a second Railway origin also lacked that header. The browser stopped before sending the token. Changing tokens cannot fix this response. Leave browser protections enabled and use **Where to watch**.
+
 **Test player** uses a separate 12-second clip bundled with Celbound. A successful sample or account connection cannot confirm that a provider file will play.
 
 ## Before connecting an account
@@ -77,11 +79,12 @@ Preserve the response headers on **both HEAD and GET** for `/cinema-screen`, inc
 
 ## Connect and test the player
 
+Before connecting, open **Settings → Playback**. Leave the token field empty. Select **Test player** to open the bundled sample. Press **Play**. Over 12 seconds the screen changes from blue through red and green to orange. Each color has a higher tone and a matching English caption. Try mute, pause, seek and resume. Switch **Subtitles** to **Off**, then close the player. This test uses a bundled WebM and a caption file. It creates no watch marks, resume positions, research events or provider activity.
+
 1. On a device you control, sign in to [Real-Debrid](https://real-debrid.com/) and locate your personal API token. It grants access to your account. Paste it only into the masked **Real-Debrid API token** field in **Settings → Playback**. Never put it in an environment file, build argument, chat, URL or support report.
 2. Leave **Remember this device** unchecked for a connection that lasts only in this tab. On a trusted private device, you can [save the token in this browser](#remember-this-device) by checking the box before connecting.
-3. Choose **Connect Real-Debrid**. You can select **Cancel connection** while waiting. When the connection succeeds, **Test player** and **Disconnect** appear in place of the token field. Each connection lasts up to two hours. Reloading or closing the tab ends it sooner, even if you stay signed in to Celbound.
-4. Select **Test player** to open the bundled sample. Press **Play**. Over 12 seconds the screen changes from blue through red and green to orange. Each color has a higher tone and a matching English caption. Try mute, pause, seek and resume. Switch **Subtitles** to **Off**, then close the player. This test uses a bundled WebM and a caption file. It creates no watch marks, resume positions, research events or provider activity.
-5. To change your defaults, choose **Audio** or **Subtitles**, then **Save playback**. Japanese, English and Hebrew depend on available tracks. You can also select **Original** audio or **Off** for subtitles. **File audio** means the browser can use the file’s default audio without confirming its language.
+3. Choose **Connect Real-Debrid**. You can select **Cancel connection** while waiting. When the connection succeeds, the language settings and **Disconnect** appear in place of the token field. Each connection lasts up to two hours. Reloading or closing the tab ends it sooner, even if you stay signed in to Celbound.
+4. To change your defaults, choose **Audio** or **Subtitles**, then **Save playback**. Japanese, English and Hebrew depend on available tracks. You can also select **Original** audio or **Off** for subtitles. **File audio** means the browser can use the file’s default audio without confirming its language.
 
 The player offers only tracks the browser exposes. In our Chromium test, the browser played a file with multiple audio tracks and embedded subtitles but offered only **File audio** and **Off**. Review the warning and press **Play** if that works for you. Default choices persist. An episode override lasts for this tab’s connection.
 
