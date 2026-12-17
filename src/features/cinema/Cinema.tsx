@@ -127,6 +127,7 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
     </div>
   );
   const movie = source?.movie;
+  const preferences = (source && overrides.get(key(source.target))) ?? account.preferences;
   const status = connected && device && !movie ? receipt : null;
   const recovery =
     device && !source && !alternative && restriction !== "locked" ? restriction : null;
@@ -165,6 +166,8 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
             onCancel={cancel}
             onListings={listings}
             onClose={close}
+            preferences={preferences}
+            evidence={source.evidence}
             options={source.files?.map(({ candidate }) => candidate)}
             onPlay={(index) => {
               void play(index);
@@ -190,7 +193,8 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
                 : 0
             }
             initialDuration={movie.progress?.duration}
-            preferences={overrides.get(key(source.target)) ?? account.preferences}
+            preferences={preferences}
+            onEvidence={movie.onEvidence}
             trigger={source.trigger}
             feedback={feedback.notice?.session === movie.session ? receipt : null}
             onClose={close}

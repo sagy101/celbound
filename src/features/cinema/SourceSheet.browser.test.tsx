@@ -49,6 +49,7 @@ function render(initial: SourceStatus, listings = false, multiple = false) {
       root.render(
         <SourceSheet
           {...callbacks}
+          preferences={{ audio: "he", subtitles: "off" }}
           options={
             multiple
               ? [1080, 720].map((quality, index) => ({
@@ -242,4 +243,13 @@ it("requires a new confirmation for each release and delivers only the chosen fi
   await permission.click();
   await play.click();
   expect(onPlay).toHaveBeenCalledExactlyOnceWith(1);
+});
+
+it("shows the episode's audio and caption settings on a single release without an extra step", async () => {
+  render("ready");
+  await expect.element(sheet.getByRole("img", { name: "Hebrew audio unverified" })).toBeVisible();
+  await expect.element(sheet.getByRole("img", { name: "Subtitles off" })).toBeVisible();
+  expect(sheet.getByRole("radio").all()).toHaveLength(0);
+  await permission.click();
+  await expect.element(action("Play")).toBeEnabled();
 });

@@ -1,3 +1,4 @@
+import { trackName } from "./track-names";
 import type { PlaybackPreferences } from "../../lib/cinema";
 import { Icon } from "../../ui/primitives/icon";
 import { playbackPreferencesSchema } from "./playback-preferences";
@@ -7,16 +8,6 @@ interface Choice {
   value: string;
   label?: string;
 }
-
-const names = new Map(
-  Object.entries({
-    original: "Original",
-    ja: "Japanese",
-    en: "English",
-    he: "Hebrew",
-    off: "Off",
-  }),
-);
 
 export function PlaybackChoices({
   value,
@@ -54,7 +45,7 @@ export function PlaybackChoices({
             >
               {choices.map(({ value: key, label }) => (
                 <option value={key} key={key}>
-                  {options && key === "original" ? "File audio" : (label ?? names.get(key) ?? key)}
+                  {options && key === "original" ? "File audio" : (label ?? trackName(key))}
                 </option>
               ))}
             </select>

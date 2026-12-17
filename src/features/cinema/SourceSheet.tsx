@@ -4,7 +4,9 @@ import { Icon } from "../../ui/primitives/icon";
 import { useDialogPress } from "../../ui/use-dialog-press";
 import { ignoreHeldEnter } from "../show/components/use-show-dialog";
 import { useFrame } from "./player/use-frame";
-import type { VideoCandidate } from "../../lib/cinema";
+import type { TrackEvidence } from "./track-evidence";
+import { TrackBadges } from "./TrackBadges";
+import type { PlaybackPreferences, VideoCandidate } from "../../lib/cinema";
 import { ReleasePicker } from "./ReleasePicker";
 import "./source-sheet.css";
 
@@ -31,6 +33,8 @@ interface SourceSheetProps {
   onCancel: () => void;
   onClose: () => void;
   options?: readonly VideoCandidate[] | undefined;
+  preferences: PlaybackPreferences;
+  evidence?: readonly (TrackEvidence | undefined)[] | undefined;
   onPlay: (index: number) => void;
   onRetry: () => void;
   onListings?: () => void;
@@ -44,6 +48,8 @@ export function SourceSheet({
   onCancel,
   onClose,
   options = [],
+  preferences,
+  evidence,
   onPlay,
   onRetry,
   onListings,
@@ -93,6 +99,8 @@ export function SourceSheet({
         <ConfirmSource
           key={status + title}
           options={options}
+          preferences={preferences}
+          evidence={evidence}
           transfer={status === "preparable"}
           onPlay={onPlay}
         />
@@ -119,8 +127,10 @@ export function SourceSheet({
 function ConfirmSource({
   transfer,
   options,
+  preferences,
+  evidence,
   onPlay,
-}: {
+}: Pick<SourceSheetProps, "preferences" | "evidence"> & {
   transfer: boolean;
   options: readonly VideoCandidate[];
   onPlay: (index: number) => void;
@@ -129,8 +139,15 @@ function ConfirmSource({
   const [confirmed, setConfirmed] = useState(false);
   return (
     <>
+      {!transfer && options.length <= 1 && (
+        <div className="source-tracks">
+          <TrackBadges preferences={preferences} evidence={evidence?.[0]} />
+        </div>
+      )}
       {options.length > 1 && (
         <ReleasePicker
+          preferences={preferences}
+          evidence={evidence}
           options={options}
           selected={selected}
           onSelect={(index) => {

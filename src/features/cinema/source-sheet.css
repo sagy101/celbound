@@ -53,6 +53,9 @@
   box-shadow: 2px 2px var(--ink);
   cursor: pointer;
 }
+.source-tracks {
+  margin-top: var(--space-2);
+}
 .cinema-source progress,
 .cinema-source input {
   accent-color: var(--ink);

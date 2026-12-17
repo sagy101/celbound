@@ -1,3 +1,4 @@
+import type { TrackEvidence } from "./track-evidence";
 import type { useSaves } from "./use-saves";
 import { useEffect, useRef, useState } from "react";
 import { episodeCode } from "../show/components/show-print";
@@ -15,9 +16,13 @@ interface Opening {
   title: string;
   destination: ReturnType<typeof recoveryTarget>;
   files?: PickedFile[];
+  evidence?: (TrackEvidence | undefined)[];
   status: SourceStatus;
   progress?: number;
-  movie?: Movie & { actions: ReturnType<ReturnType<typeof useSaves>["forSession"]> };
+  movie?: Movie & {
+    onEvidence: (evidence: TrackEvidence) => void;
+    actions: ReturnType<ReturnType<typeof useSaves>["forSession"]>;
+  };
 }
 
 export function useSource(
@@ -75,7 +80,8 @@ export function useSource(
       const { files } = result;
       const status = files[0]?.action ?? "missing";
       if (status === "ready") verify(target);
-      set({ ...request, status, files, title: title + " · " + result.title });
+      const evidence = files.map(({ candidate }) => client.tracks.read(target, candidate));
+      set({ ...request, status, files, evidence, title: title + " · " + result.title });
     } catch {
       if (!signal.aborted) set({ ...request, status: "failed" });
     }
@@ -98,7 +104,13 @@ export function useSource(
           ? {
               ...request,
               status: "ready",
-              movie: { ...movie, actions: attach(movie.session, target) },
+              movie: {
+                ...movie,
+                onEvidence: (evidence) => {
+                  client.tracks.record(target, file.candidate, evidence);
+                },
+                actions: attach(movie.session, target),
+              },
             }
           : { ...request, status: "stale" },
       );

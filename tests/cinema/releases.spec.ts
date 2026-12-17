@@ -20,6 +20,19 @@ const releases = [
   },
 ] as const;
 
+function seedReleases(db: ReturnType<typeof testDatabase>) {
+  db.exec(`INSERT INTO show VALUES(3222,'Lantern Post','Lantern Post','An island courier.',NULL,NULL,'Ended','2025-03-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
+      INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date)
+      VALUES(32221,3222,1,1,'Sunrise','2025-03-01'),(32222,3222,1,2,'Lantern Bay','2025-03-08')`);
+}
+
+async function connectAccount(page: Page, token: string) {
+  await page.getByLabel("Real-Debrid API token").fill(token);
+  await button(page, "Connect Real-Debrid").click();
+  await expect(button(page, "Test player")).toBeVisible();
+  await page.keyboard.press("Escape");
+}
+
 async function connect(page: Page, baseURL: string | undefined) {
   await page.route("**/*", (route) =>
     new URL(route.request().url()).origin === baseURL ? route.continue() : route.abort(),
@@ -30,10 +43,7 @@ async function connect(page: Page, baseURL: string | undefined) {
   await page.goto("/show/3222");
   await expect(button(page, "Mark S01E02 watched")).toBeVisible();
   await button(page, "Settings").click();
-  await page.getByLabel("Real-Debrid API token").fill(fixture.token);
-  await button(page, "Connect Real-Debrid").click();
-  await expect(button(page, "Test player")).toBeVisible();
-  await page.keyboard.press("Escape");
+  await connectAccount(page, fixture.token);
   return fixture;
 }
 
@@ -67,9 +77,7 @@ test("a release requires its own permission and only the selected file plays", a
     if (request.resourceType() === "media") media.add(url.href);
   });
   try {
-    db.exec(`INSERT INTO show VALUES(3222,'Lantern Post','Lantern Post','An island courier.',NULL,NULL,'Ended','2025-03-01','[]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
-      INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date)
-      VALUES(32221,3222,1,1,'Sunrise','2025-03-01'),(32222,3222,1,2,'Lantern Bay','2025-03-08')`);
+    seedReleases(db);
     const fixture = await connect(page, baseURL);
     const permission = page.getByLabel(/permission to play/);
     const play = button(page, "Play");
@@ -128,6 +136,73 @@ test("a release requires its own permission and only the selected file plays", a
     expect(writes).toEqual([
       "/rest/1.0/unrestrict/link?" + new URLSearchParams([["link", selected.link]]).toString(),
     ]);
+  } finally {
+    db.exec("DELETE FROM show WHERE tmdb_id=3222");
+    db.close();
+  }
+});
+
+async function inspectLanguages(
+  page: Page,
+  fixture: Awaited<ReturnType<typeof cinemaFixture>>,
+  second: RegExp,
+) {
+  const count = fixture.calls.length;
+  const ranges = [...fixture.ranges];
+  const options = await openPicker(page);
+  await expect(options.nth(0)).toHaveAccessibleName(unverified);
+  await expect(options.nth(1)).toHaveAccessibleName(second);
+  // Checking the picker should only refresh the account inventory and ready files.
+  expect(fixture.calls.slice(count).sort()).toEqual([
+    "torrents/info/full",
+    "torrents/info/small",
+    "torrents?limit=5000",
+  ]);
+  expect(fixture.ranges).toEqual(ranges);
+  return options;
+}
+
+const unverified = /Japanese audio unverified.*English subtitles unverified/i;
+const captionsOffered = /Japanese audio unverified.*English subtitles verified/i;
+
+test("subtitle evidence follows only the opened release until disconnect", async ({
+  page,
+  baseURL,
+}) => {
+  const db = testDatabase();
+  try {
+    seedReleases(db);
+    const fixture = await connect(page, baseURL);
+    const options = await inspectLanguages(page, fixture, unverified);
+    await options.nth(1).click();
+    expect(fixture.calls).not.toContain("unrestrict/link");
+    expect(fixture.ranges).toEqual([]);
+    await page.getByLabel(/permission to play/).check();
+    await button(page, "Play").click();
+
+    const captions = page.getByRole("combobox", { name: /Subtitles S01E02/ });
+    await expect(captions).toHaveValue("off");
+    const video = episodeVideo(page);
+    await expect(video).toHaveJSProperty("currentSrc", releases[1].download);
+    await video.evaluate((element: HTMLVideoElement) => {
+      element.addTextTrack("subtitles", "English", "en");
+    });
+    await expect(captions).toHaveValue("en");
+    await expect(video).toHaveJSProperty("paused", true);
+    await page.keyboard.press("Escape");
+    await expect(page.locator("iframe.cinema-media")).toHaveCount(0);
+
+    await inspectLanguages(page, fixture, captionsOffered);
+    expect(
+      db.prepare("SELECT episode_id FROM playback_session WHERE episode_id=32222").all(),
+    ).toEqual([]);
+    await page.keyboard.press("Escape");
+    await button(page, "Settings").click();
+    await button(page, "Disconnect").click();
+    await connectAccount(page, fixture.token);
+    await inspectLanguages(page, fixture, unverified);
+
+    expect(fixture.calls.filter((path) => path === "unrestrict/link")).toHaveLength(1);
   } finally {
     db.exec("DELETE FROM show WHERE tmdb_id=3222");
     db.close();

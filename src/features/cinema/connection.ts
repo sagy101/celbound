@@ -1,3 +1,4 @@
+import { rememberTracks } from "./track-evidence";
 import { forgetToken, hasToken, readToken, rememberToken, tokenRevision } from "./device-token";
 import { useEffect, useRef, useState } from "react";
 import type { PlaybackPreferences } from "../../lib/cinema";
@@ -11,6 +12,7 @@ import {
 type Profile = Awaited<ReturnType<typeof playbackAccount>>;
 export interface Device extends Omit<Profile, "grant"> {
   client: RealDebrid;
+  tracks: ReturnType<typeof rememberTracks>;
   headers: { "x-cinema-tab": string };
 }
 
@@ -68,7 +70,7 @@ export function useConnection(enabled: boolean) {
       );
       if (remember) await rememberToken(credential, signal, revision);
       signal.throwIfAborted();
-      update({ ...profile, headers, client });
+      update({ ...profile, headers, client, tracks: rememberTracks(client.signal) });
     } catch (error) {
       operation.abort();
       throw error;

@@ -41,26 +41,51 @@
   font: 500 var(--caption)/1 var(--mono);
   color: var(--line);
 }
-.release-file {
-  flex: 1 1 7rem;
-  min-width: 0;
-}
-.release-file strong,
-.release-file small {
-  display: block;
-}
-.release-file strong {
+.release-options strong {
   font-weight: 900;
 }
-.release-ready {
-  padding: 1px var(--space-1);
-  font: 500 var(--caption)/1.3 var(--mono);
+.release-options .track-badges {
+  margin-inline-start: auto;
+}
+.track-badges {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+.track-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1);
   border: 1px solid var(--ink);
+  box-shadow: 1px 1px var(--ink);
+  color: var(--ink);
+  background: var(--pulp);
+  font: 900 var(--body)/1 var(--ui);
   transform: rotate(-3deg);
 }
-.release-options :checked ~ .release-ready {
-  background: var(--ink);
-  color: var(--canary);
+.track-badge + .track-badge {
+  transform: rotate(2deg);
+}
+.track-badge[data-status="verified"] {
+  background: var(--verified);
+}
+.track-badge[data-status="unverified"] {
+  background: var(--canary);
+}
+.track-badge[data-status="unavailable"] {
+  background: var(--vermilion-text);
+  color: var(--paper);
+}
+.track-badge span {
+  display: grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+}
+.track-badge span svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 3;
 }
 .release-bookmark {
   position: absolute;

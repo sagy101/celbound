@@ -103,7 +103,16 @@ The browser encrypts the token using AES-GCM and stores the ciphertext and a non
 
 ## Find and resume an episode
 
-When several releases qualify, **Choose a release** shows up to three verified options for the same episode. Compare resolution, file format and size. Select one, check the permission box, then press **Play**. Switching releases clears that permission. The player checks audio and subtitle tracks once it opens. Selecting a row never creates a transfer or marks the episode watched.
+When several releases qualify, **Choose a release** shows up to three verified options for the same episode. Select one, check the permission box, then press **Play**. Switching releases clears that permission. Selecting a row never creates a transfer or marks the episode watched.
+
+The speaker and caption icons reflect your audio and subtitle choices for this episode, including any override.
+
+- A **green check** means this browser offered that language on this release.
+- A **yellow question mark** means unverified. Expect this on first lookup. Some browsers play audio without reporting its language.
+- A **red cross** means the browser reported losing that language during playback.
+- A **gray slash** means you turned subtitles off.
+
+Celbound checks tracks when you open a release with permission. It never opens other releases to fill in the icons. The last observations stay in memory for up to 24 releases on this connection. Disconnecting clears them. The player rechecks tracks on every launch.
 
 Celbound requires a verified series and season mapping, the episode code and either the correct release year or a distinctive matching episode title. Conflicting or unsafe results stay hidden. If there is no confirmed match, use **Where to watch**.
 

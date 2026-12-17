@@ -1,5 +1,6 @@
 import { useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import type { PlaybackPreferences, PlaybackSample } from "../../../lib/cinema";
+import type { TrackEvidence } from "../track-evidence";
 import { bindTracks, type TrackChoices } from "./tracks";
 import { observePlayback } from "./samples";
 
@@ -13,6 +14,7 @@ export interface Source {
   preferences: PlaybackPreferences;
   onSample: (sample: PlaybackSample) => void;
   onTracks: (tracks: PlaybackPreferences) => void;
+  onEvidence?: (evidence: TrackEvidence) => void;
 }
 
 interface State {
@@ -134,6 +136,7 @@ function connect(
           update({ tracks: choices });
         },
         lost,
+        source.onEvidence,
       );
 
       if (initialTime > 0) video.currentTime = initialTime;
@@ -223,6 +226,9 @@ export function usePlayback(source: Source) {
   const stage = useRef<HTMLDivElement>(null);
   const onSample = useEffectEvent(source.onSample);
   const onTracks = useEffectEvent(source.onTracks);
+  const onEvidence = useEffectEvent((tracks: TrackEvidence) => {
+    source.onEvidence?.(tracks);
+  });
   const { screen, url, initialDuration, initialTime, sampleCaptions } = source;
   const [preferences] = useState(source.preferences);
   useLayoutEffect(() => {
@@ -246,7 +252,16 @@ export function usePlayback(source: Source) {
     if (!video.current) return;
     const connection = connect(
       video.current,
-      { url, initialTime, initialDuration, preferences, onSample, onTracks, sampleCaptions },
+      {
+        url,
+        initialTime,
+        initialDuration,
+        preferences,
+        onSample,
+        onTracks,
+        onEvidence,
+        sampleCaptions,
+      },
       (change) => {
         setState((current) => ({ ...current, ...change }));
       },

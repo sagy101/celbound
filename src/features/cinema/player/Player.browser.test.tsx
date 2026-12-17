@@ -1,8 +1,10 @@
+import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import type { PlaybackSample } from "../../../lib/cinema";
 import { mount } from "../../show/components/catalog-fixture";
 import "../../../ui/tokens.css";
+import type { TrackEvidence } from "../track-evidence";
 import { Player } from "./Player";
 import fixture from "./fixture.webm?url";
 
@@ -22,6 +24,7 @@ function render(url = fixture, initialDuration = 4, host: HTMLElement = document
   trigger.focus();
   const samples: PlaybackSample[] = [];
   const onTracks = vi.fn();
+  const onEvidence = vi.fn<(evidence: TrackEvidence) => void>();
   const onFailure = vi.fn();
   const close = vi.fn(() => {
     unmount();
@@ -35,6 +38,7 @@ function render(url = fixture, initialDuration = 4, host: HTMLElement = document
       initialTime={1}
       initialDuration={initialDuration}
       onTracks={onTracks}
+      onEvidence={onEvidence}
       onSample={(s) => {
         samples.push(s);
       }}
@@ -50,7 +54,7 @@ function render(url = fixture, initialDuration = 4, host: HTMLElement = document
   };
   const video = document.querySelector("video");
   if (!video) throw Error("Missing video");
-  return { trigger, samples, video, close, onTracks, onFailure };
+  return { trigger, samples, video, close, onTracks, onEvidence, onFailure };
 }
 
 it("asks before unavailable language substitution, binds real captions and stops on Escape", async () => {
@@ -187,22 +191,155 @@ it("keeps an exit and the episode in fullscreen, including at double text", asyn
   }
 });
 
-it("does not silently continue when the selected caption track disappears", async () => {
-  const { video } = render();
+it("reports only exposed languages, independently of player edits and fallback choices", async () => {
+  const { video, samples, onEvidence, onTracks } = render();
   await expect.element(button("Play")).toBeVisible();
+  expect(onEvidence).toHaveBeenCalledExactlyOnceWith({ audio: [], subtitles: [] });
+  video.addTextTrack("captions", "English", "eng");
+  video.addTextTrack("subtitles", "English alternate", "en-US");
+  video.addTextTrack("chapters", "Japanese chapters", "ja");
+  video.addTextTrack("captions", "Untagged", "und");
+  video.addTextTrack("subtitles", "Hebrew", "heb");
+  await expect.poll(() => onEvidence.mock.calls.length).toBe(6);
+  expect(onEvidence).toHaveBeenLastCalledWith({ audio: [], subtitles: ["en", "he"] });
+  await page.getByRole("combobox", { name: /Subtitles/ }).selectOptions("off");
+  expect(onEvidence).toHaveBeenCalledTimes(6);
+  expect(samples).toEqual([]);
+  expect(onTracks).not.toHaveBeenCalled();
+});
+
+it("uses the latest evidence callback without reopening the media", async () => {
+  const trigger = document.createElement("button");
+  const later = vi.fn<(evidence: TrackEvidence) => void>();
+  function Watch() {
+    const [bound, setBound] = useState(false);
+    return (
+      <Player
+        url={fixture}
+        trigger={trigger}
+        title={title}
+        initialTime={1}
+        preferences={{ audio: "ja", subtitles: "en" }}
+        onClose={() => undefined}
+        onSample={() => undefined}
+        onTracks={() => undefined}
+        onEvidence={
+          bound
+            ? later
+            : () => {
+                setBound(true);
+              }
+        }
+      />
+    );
+  }
+  cleanup = mount(<Watch />);
+  await expect.element(button("Play")).toBeVisible();
+  const video = document.querySelector("video");
+  if (!video) throw Error("Missing video");
+  video.addTextTrack("subtitles", "English", "en");
+  await expect.poll(() => later.mock.calls.length).toBe(1);
+  expect(later).toHaveBeenCalledExactlyOnceWith({ audio: [], subtitles: ["en"] });
+});
+
+it("marks only the last copy of a language removed during playback as lost", async () => {
+  const { video, onEvidence } = render();
+  const audio = Object.assign(new EventTarget(), {
+    length: 3,
+    0: { language: "jpn", enabled: true },
+    1: { language: "ja-JP", enabled: false },
+    2: { language: "eng", enabled: false },
+  });
+  Object.defineProperty(video, "audioTracks", { value: audio });
+  await expect.element(button("Play")).toBeVisible();
+  expect(onEvidence).toHaveBeenCalledExactlyOnceWith({ audio: ["ja", "en"], subtitles: [] });
+  audio.length = 2;
+  audio.dispatchEvent(new Event("removetrack"));
+  expect(onEvidence).toHaveBeenLastCalledWith({ audio: ["ja"], subtitles: [] });
+  await button("Play").click();
+  await expect.element(button("Pause")).toBeVisible();
+  audio.length = 1;
+  audio.dispatchEvent(new Event("removetrack"));
+  expect(onEvidence).toHaveBeenLastCalledWith({ audio: ["ja"], subtitles: [] });
+  expect(video.paused).toBe(false);
+  audio.length = 0;
+  audio.dispatchEvent(new Event("removetrack"));
+  expect(onEvidence).toHaveBeenLastCalledWith({
+    audio: [],
+    subtitles: [],
+    lost: { audio: ["ja"] },
+  });
+  expect(video.paused).toBe(true);
+  audio.length = 1;
+  audio.dispatchEvent(new Event("addtrack"));
+  expect(onEvidence).toHaveBeenLastCalledWith({ audio: ["ja"], subtitles: [] });
+});
+
+function captionTrack(language: string) {
   const track = document.createElement("track");
   track.kind = "captions";
-  track.srclang = "en";
+  track.srclang = language;
   track.src = "data:text/vtt,WEBVTT%0A%0A00%3A00.000%20--%3E%2000%3A03.000%0AHello%0A";
-  video.append(track);
+  return track;
+}
+
+it("keeps both losses if audio and subtitles disappear before the browser reports either", async () => {
+  const { video, onEvidence } = render();
+  const audio = Object.assign(new EventTarget(), {
+    length: 1,
+    0: { language: "ja", enabled: true },
+  });
+  Object.defineProperty(video, "audioTracks", { value: audio });
+  await expect.element(button("Play")).toBeVisible();
+  const caption = captionTrack("en");
+  video.append(caption);
+  await expect.poll(() => caption.track.mode).toBe("showing");
+  await button("Play").click();
+  await expect.element(button("Pause")).toBeVisible();
+  caption.remove();
+  audio.length = 0;
+  audio.dispatchEvent(new Event("removetrack"));
+  expect(video.paused).toBe(true);
+  expect(onEvidence).toHaveBeenLastCalledWith({
+    audio: [],
+    subtitles: [],
+    lost: { audio: ["ja"], subtitles: ["en"] },
+  });
+});
+
+it("does not silently continue when the selected caption track disappears", async () => {
+  const { video, onEvidence } = render();
+  await expect.element(button("Play")).toBeVisible();
+  const track = captionTrack("en");
+  const hebrew = captionTrack("he");
+  video.append(hebrew, track);
   await expect.poll(() => track.track.mode).toBe("showing");
   await button("Play").click();
   await expect.element(button("Pause")).toBeVisible();
+  hebrew.remove();
   track.remove();
   await expect.poll(() => video.paused, { timeout: 1200 }).toBe(true);
   await expect
     .element(page.getByRole("status"))
     .toHaveTextContent("A language became unavailable. Check your choices before playing.");
+  expect(onEvidence).toHaveBeenLastCalledWith({
+    audio: [],
+    subtitles: [],
+    lost: { subtitles: ["he", "en"] },
+  });
+  video.addTextTrack("captions", "Hebrew", "he");
+  await expect
+    .poll(() => onEvidence.mock.lastCall?.[0])
+    .toEqual({
+      audio: [],
+      subtitles: ["he"],
+      lost: { subtitles: ["en"] },
+    });
+  video.addTextTrack("captions", "English", "en-US");
+  await expect
+    .poll(() => onEvidence.mock.lastCall?.[0])
+    .toEqual({ audio: [], subtitles: ["he", "en"] });
+  expect(video.paused).toBe(true);
 });
 
 it("reveals temporary buffering and tears down pending media on unmount", async () => {
