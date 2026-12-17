@@ -1,4 +1,5 @@
 import "./check-e2e.ts";
+import { remoteRelease } from "./remote-cinema-fixture.ts";
 
 // Opt in only after the ordinary disposable database and consent checks pass.
 const env = process.env;
@@ -20,6 +21,8 @@ if (env.PORT === "0") env.CELBOUND_CINEMA_ORIGIN = "https://celbound.example";
 env.TMDB_API_TOKEN = "cinema-fixture";
 
 // The built server never forwards requests. Only the two fictional episodes can complete discovery.
+const matroska = env.E2E_CINEMA_MKV === "1";
+const sky = remoteRelease(matroska);
 const catalog = "https://api.themoviedb.org/3/";
 globalThis.fetch = (input, init) => {
   const request = new Request(input, init);
@@ -85,7 +88,14 @@ globalThis.fetch = (input, init) => {
           Response.json({
             id: 77,
             season_number: 1,
-            episodes: [{ id: 31112, season_number: 1, episode_number: 2 }],
+            episodes: [
+              {
+                id: 31112,
+                season_number: 1,
+                episode_number: 2,
+                ...(matroska ? { name: "The Old Hangar" } : {}),
+              },
+            ],
           }),
         );
       case "https://torrentio.strem.fun/stream/series/tt1234567:1:2.json":
@@ -93,9 +103,9 @@ globalThis.fetch = (input, init) => {
           Response.json({
             streams: [
               {
-                infoHash: "a".repeat(40),
+                infoHash: sky.hash,
                 fileIdx: 0,
-                behaviorHints: { filename: "Sky Courier 2024 S01E02.webm", videoSize: 751 },
+                behaviorHints: { filename: sky.filename, videoSize: sky.bytes },
               },
             ],
           }),

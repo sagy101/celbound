@@ -398,6 +398,8 @@ it("requires explicit rights, fresh positive counts, and a safe candidate before
     { ...healthy(), observedAt: Date.now() + 1000 },
     { ...healthy(), observedAt: 0 },
     { ...healthy(), filename: "video.exe" },
+    { ...healthy(), filename: "../video.mkv" },
+    { ...healthy(), filename: "video.mkv.exe" },
     { ...healthy(), hash: "invalid" },
   ]) {
     await expect(client.prepare(choice, controller.signal, true)).rejects.toMatchObject({
@@ -428,6 +430,29 @@ const waiting = {
   links: [],
   progress: 0,
 };
+it("prepares only the indexed MKV beside unselected subtitles", async () => {
+  const client = await connect();
+  const choice = { ...healthy(), filename: "Sky Courier S01E02.mkv", fileIndex: 1 };
+  const subtitles = { ...file, id: 2, path: "/Sky Courier S01E02.srt", selected: 0 };
+  const selected = { ...file, path: "/" + choice.filename };
+  respond(
+    empty(),
+    added(),
+    Response.json({ ...waiting, files: [subtitles, { ...selected, selected: 0 }] }),
+    empty(),
+    Response.json({ ...info, files: [subtitles, selected] }),
+    Response.json({ ...media, filename: choice.filename }),
+  );
+  const run = expect(client.prepare(choice, controller.signal, true)).resolves.toMatchObject({
+    url: download,
+    bytes: choice.bytes,
+  });
+  await Promise.all([run, vi.advanceTimersByTimeAsync(3000)]);
+  const selections = request.mock.calls.filter(
+    ([url]) => url === root + "torrents/selectFiles/new",
+  );
+  expect(selections.map(([, options]) => postBody(options))).toEqual(["files=7"]);
+});
 it("prepares once, selecting only the exact provider file ID and reporting bounded progress", async () => {
   const client = await connect();
   respond(
@@ -604,6 +629,18 @@ const standalone = { ...candidate, hash: independent.hash, bytes: 20_000_000 };
 const secondInfo = { ...info, ...independent, files: [{ ...file, bytes: standalone.bytes }] };
 const sibling = { ...file, id: 8, selected: 0, path: "/Sky Courier S01E01.mp4" };
 const pack = { ...info, files: [file, sibling] };
+
+it("excludes a selected MKV with a second video from ready choices and delivery", async () => {
+  const client = await connect();
+  const choice = { ...candidate, filename: "Sky Courier S01E02.mkv" };
+  const files = [{ ...file, path: "/" + choice.filename }, sibling];
+  const details = { ...info, files };
+  respond(history([row]), Response.json(details), history([row]), Response.json(details));
+  expect(await client.readyChoices([choice], controller.signal)).toEqual([]);
+  await expect(client.deliver(choice, controller.signal)).rejects.toMatchObject({ code: "unsafe" });
+  expect(request).toHaveBeenCalledTimes(5);
+  expect(request.mock.calls.every(([, options]) => !options?.body)).toBe(true);
+});
 
 it("checks one independent standalone file after a higher-ranked video pack", async () => {
   const client = await connect();
@@ -838,3 +875,41 @@ it("cancels the remaining release checks mid-inventory", async () => {
   ).rejects.toMatchObject({ code: "cancelled" });
   expect(request).toHaveBeenCalledTimes(3);
 });
+
+it.each([false, true])(
+  "reserves ready MP4 and WebM choices before smaller MKVs within three reads (reversed %s)",
+  async (reversed) => {
+    const client = await connect();
+    const webm = { ...standalone, filename: "Sky Courier S01E02.webm" };
+    const mkv = { ...thirdFile, filename: "Sky Courier S01E02.MKV", bytes: 1_000_000 };
+    const files = [
+      candidate,
+      webm,
+      mkv,
+      { ...mkv, hash: fourthRow.hash, filename: "Sky Courier S01E02.mkv", bytes: 2_000_000 },
+      { ...mkv, hash: "e".repeat(40), bytes: 3_000_000 },
+    ];
+    const entries = files.map(({ hash }, index) => ({ ...row, hash, id: String(index) }));
+    respond(history(reversed ? entries.toReversed() : entries));
+    request.mockImplementation((url) => {
+      const entry = entries.find(({ id }) => url === root + "torrents/info/" + id);
+      const source = files.find(({ hash }) => hash === entry?.hash);
+      if (!entry || !source) throw Error("Unexpected detail request");
+      const selected = { ...file, path: "/" + source.filename, bytes: source.bytes };
+      return Promise.resolve(Response.json({ ...info, ...entry, files: [selected] }));
+    });
+    const hints = files.map((choice) => (choice === webm ? { ...choice, bytes: null } : choice));
+    const choices = await client.readyChoices(
+      reversed ? hints.toReversed() : hints,
+      controller.signal,
+    );
+    expect(choices).toEqual([candidate, webm, mkv]);
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+      root + "user",
+      root + "torrents?limit=5000",
+      root + "torrents/info/0",
+      root + "torrents/info/1",
+      root + "torrents/info/2",
+    ]);
+  },
+);

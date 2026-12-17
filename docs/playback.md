@@ -20,9 +20,13 @@ Try a current Chromium browser. The table covers six offline runs on Linux throu
 
 We didn’t test physical Android or iOS devices, Google Chrome, Microsoft Edge, Safari, Firefox or WebKit in these runs. The results cover buffered WebM playback only. In a separate local HTTPS rehearsal, Chromium played a permitted 1080p MP4 and resumed after a server restart. That rehearsal used a real media link with simulated catalog and account responses. These runs did not verify speaker output.
 
+**Native MKV playback.** MKV is a container. Your browser and device must decode the video and audio codecs inside it. Subtitle display and track selection depend on which tracks the browser supports and exposes. Celbound does no transcoding. A ready file can still fail to play or lack usable audio or subtitles.
+
+In a separate offline test, Chromium 160.0.8195.19 played a local MKV sample with VP9 video and Opus audio on desktop and in Pixel 7 emulation. Both runs confirmed audio decoding, pause, seek and resume. Both rejected an invalid MKV. We didn’t test a physical phone, audio track selection, subtitles or provider delivery in this trial.
+
 **Browser-mode account check.** In Chromium on a Railway preview, the Real-Debrid API response to the browser’s preliminary request lacked the required cross-origin permission (CORS). A separate check using a second Railway origin also lacked that header. The browser stopped before sending the token. Changing tokens cannot fix this response. Keep browser protections enabled. Use **Where to watch** or review [private Railway mode](railway.md#private-railway-mode) if you operate your own single-user installation.
 
-**Private Railway account check.** In a live preview the server connected to Real-Debrid. An episode search found no ready match and kept **Where to watch** available. A separate diagnostic resolved a delivery redirect and played a verified copy of an open film already in the account. Full episode playback and resume in the live hosted app remain unverified, including on physical Android devices.
+**Private Railway account check.** In a live preview the server connected to Real-Debrid. No release passed the episode search filters, so Celbound offered **Where to watch** before checking which files were ready in the account. The separate film trial above did not test live episode discovery or MKV delivery.
 
 **Test player** uses a separate 12-second clip bundled with Celbound. A successful sample or account connection cannot confirm that a provider file will play.
 
@@ -30,7 +34,7 @@ We didn’t test physical Android or iOS devices, Google Chrome, Microsoft Edge,
 
 - Use only files you have permission to play. You need your own active Real-Debrid subscription and a matching, ready file already in your account. Celbound includes no subscription, episodes or viewing rights.
 - Review the [provider’s terms](https://real-debrid.com/terms), account limits and charges. Generating a link or playing a file can use your allowance and leave account history. Keep account tokens and playback links private.
-- [Connect TMDB](../README.md#connect-the-catalog) for episode identification. A deliberate lookup sends public identifiers to TMDB and the IMDb series ID, season and episode number to Torrentio. These requests can reveal what you want to watch.
+- [Connect TMDB](../README.md#connect-the-catalog) for episode identification. A deliberate lookup sends public identifiers to TMDB. Once TMDB confirms the series and episode mapping, Celbound sends the IMDb series ID, season and episode number to Torrentio. These requests can reveal what you want to watch.
 
 ### Choose how to connect
 
@@ -106,7 +110,7 @@ For episodes, use the instructions for your setup.
 - **Private Railway mode.** Choose **Connect Real-Debrid** in this tab. You should see neither a token field nor **Remember this device**. If a token field appears, stop and check the [service configuration](railway.md#private-railway-mode). Never enter the server secret in Celbound.
 - **Browser mode.** Continue only where the provider permits direct browser access. On a device you control, locate your personal API token at [Real-Debrid](https://real-debrid.com/). Enter it in the masked **Real-Debrid API token** field. Leave **Remember this device** unchecked for tab-only use, or [save the token in this browser](#remember-this-device) on your private device. Choose **Connect Real-Debrid**.
 
-You can choose **Cancel connection** while waiting. On success, language settings and **Disconnect** appear. Each connection lasts up to two hours. Closing or reloading ends it sooner. Connect explicitly in each tab even if you stay signed in to Celbound.
+You can choose **Cancel connection** while waiting. On success, language settings and **Disconnect** appear. Each connection lasts up to two hours. Closing or reloading the tab loses its connection, but the server can retain the session until it expires. Use **Disconnect** before closing the tab to release it promptly. Connect explicitly in each tab even if you stay signed in to Celbound.
 
 To change defaults, choose **Audio** or **Subtitles**, then **Save playback**. Japanese, English and Hebrew depend on available tracks. You can also select **Original** audio or **Off** for subtitles. **File audio** means the browser can use the file’s default audio without confirming its language.
 
@@ -130,6 +134,8 @@ The browser encrypts the token using AES-GCM and stores the ciphertext and a non
 
 ## Find and resume an episode
 
+Celbound checks ready MP4 and WebM files before ready MKV files, even when the MKV is smaller. It checks details for at most three downloads per lookup. An unsuitable multi-file download can use one of those checks, so the list may omit a ready file.
+
 When several releases qualify, **Choose a release** shows up to three verified options for the same episode. Select one, check the permission box, then press **Play**. Switching releases clears that permission. Selecting a row never creates a transfer or marks the episode watched.
 
 The speaker and caption icons reflect your audio and subtitle choices for this episode, including any override.
@@ -141,7 +147,7 @@ The speaker and caption icons reflect your audio and subtitle choices for this e
 
 Celbound checks tracks when you open a release with permission. It never opens other releases to fill in the icons. The last observations stay in memory for up to 24 releases on this connection. Disconnecting clears them. The player rechecks tracks on every launch.
 
-Celbound requires a verified series and season mapping, the episode code and either the correct release year or a distinctive matching episode title. Conflicting or unsafe results stay hidden. If there is no confirmed match, use **Where to watch**.
+Celbound checks MP4, WebM and MKV files against the same identity rules. It requires a verified series and season mapping, the episode code and either the correct release year or a distinctive matching episode title. Unknown release labels, conflicting details and unsafe filenames block a match. If there is no confirmed match, use **Where to watch**.
 
 In a fictional library, episode 6 of _Rooftop Post_ is halfway through. The watch circle and playback control act separately.
 
@@ -155,7 +161,13 @@ In a fictional library, episode 6 of _Rooftop Post_ is halfway through. The watc
 
 A lookup checks for a ready file. It never starts a transfer. If a source has uncertain availability, use **Where to watch**. Private Railway mode never starts transfers. In browser mode, if **Start transfer** appears, confirm only if you also have permission to copy the episode. The transfer can continue after you close the dialog.
 
-Tap the picture or use the button beside the timeline to pause or play. Opening a player or jumping to the credits cannot mark an episode by itself. This player uses measured completion and needs **85% unique played time**. Repeated sections count once across sessions for the same cut. Above 256 separate ranges the longest are retained, which can undercount playback. Only a future integration known to report position alone can earn **estimated** completion on a confirmed pause, stop or end at 85% or later, including after seeking. Missing measurements on a measured player never trigger this estimate.
+Tap the picture or use the button beside the timeline to pause or play. Celbound marks an episode watched once it measures **85% unique played time** for that cut. It checks at periodic checkpoints during playback and when you pause, stop or reach the end. It never estimates completion from the playhead position alone. Repeated sections count once across sessions. Jumping to the credits leaves the skipped section unwatched. If there are more than 256 separate ranges for the same cut, Celbound retains the longest, which can undercount playback.
+
+**If the picture freezes**, pause and check the last scene you saw. Your resume position can follow the audio clock while the picture stays still. Celbound counts played time supported by video frames and allows up to one second after the last reported frame. When frames return, a longer gap stays unwatched until you play it again. Seek back to the last scene you saw. If the video plays without sound, check the audio track promptly. The player can count displayed video even if you hear nothing.
+
+**Optional research.** Playback and resume work with research off. Under **Settings → Recommendation research**, **Include Cinema playback and search diagnostics** starts unchecked. To opt in for everyone using this server, select it, choose **Collect signals**, review the disclosure and confirm **Start collecting**. Navigation and media consent alone leaves Cinema off. Existing playback-only consent leaves search diagnostics off.
+
+With this [research option](recommendation-research.md#cinema-playback) on, a lookup can create a record before you press **Play**, even if nothing matches. It includes the show and episode IDs, season and episode numbers, lookup type, outcome and counts. For up to five results in provider order, it records the container, resolution category and acceptance or rejection reason. It omits search text, filenames, links, hashes and credentials. Acceptance means the release passed the matching rules. It doesn’t prove the file was ready or selected. Playback events are recorded separately.
 
 **Trailers.** While Cinema is connected, select **Watch on YouTube** to open a trailer externally. The ordinary tracker retains its inline trailer option when Cinema is disconnected or disabled. [YouTube can serve ads in privacy-enhanced embeds](https://support.google.com/youtube/answer/171780?hl=en). A trailer never counts as episode playback.
 
@@ -172,11 +184,11 @@ If a stream is missing or the player fails, choose **Where to watch**. From Up N
 | No episode Play action | Connect in this tab and request a lookup for an aired regular episode. Use **Where to watch** if the identity or edition is uncertain. |
 | No saved connection | Check that you’re using the same browser profile and site. If the saved token is unavailable, connect with your token again. |
 | Expired or denied access | Check your account and subscription directly with the provider. Reconnect privately when authorized. |
-| No ready match or uncertain source health | Use service listings. Celbound skips automatic preparation of uncached files. A seeder count cannot establish readiness. |
+| No confirmed stream | The episode mapping may be missing, no release may have passed the matching rules, or the account may have no verified ready file. Choose **Where to watch**. A seeder count cannot establish readiness. |
 | Missing language | Review the tracks exposed by your browser. Choose an acceptable track or leave the player. |
 | A link or transfer may already exist | Stop and check your Real-Debrid transfers and link history before reconnecting. Closing the dialog or restoring a backup cannot undo a provider request. |
 | Connected, but no first frame | The link may have failed the header check, the player may have blocked a further redirect or the browser may have failed to decode the file. Check your Real-Debrid history before requesting another link. Use **Where to watch**. |
-| Unsupported file, stalled video or seek failure | Only direct MP4 or WebM files with compatible codecs and working seeks are candidates. Close the player and check your saved position. Use the listings if the file cannot play or seek. |
+| Unsupported file, stalled video or seek failure | Choose **Where to watch** for the same episode. Celbound never retries the link request automatically. Check your saved position and provider history before requesting another link. |
 | Provider unavailable or rate limited | Wait before another lookup. Check account history before requesting another link. |
 | Progress is stale | Close the older player, reload the latest library state and open the exact episode again. A newer session or manual edit can invalidate an earlier save. |
 

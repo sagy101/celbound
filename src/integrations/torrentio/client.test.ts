@@ -318,3 +318,75 @@ it.each(["1.5 GB", "800 MB", "2 GiB"])(
     expect((await discoverEpisode(cinemaSelected)).status).toBe("matches");
   },
 );
+
+it("reports only the first five provider decisions after checking every hint for conflicts", async () => {
+  metadata();
+  const emit = vi.fn();
+  fetchFixture.mockResolvedValueOnce(
+    Response.json({
+      streams: [
+        hint,
+        { ...hint, fileIdx: 3, behaviorHints: { filename: "Sky.Courier.2024.S01E02.mkv" } },
+        { ...hint, fileIdx: 3, behaviorHints: { filename: "Sky.Courier.2024.S01E02.mkv" } },
+        { ...hint, fileIdx: 4, behaviorHints: { filename: "Sky.Courier.2024.S01E03.webm" } },
+        { url: "https://invalid.example/never" },
+        { ...hint, title: "S01E09" },
+        { ...hint, fileIdx: 5 },
+      ],
+    }),
+  );
+  const result = await discoverEpisode(cinemaSelected, undefined, emit);
+  expect(result).toMatchObject({
+    status: "matches",
+    candidates: [{ fileIndex: 3 }, { fileIndex: 5 }],
+  });
+  expect(emit.mock.calls).toEqual([
+    [
+      {
+        total: 7,
+        accepted: 2,
+        candidates: [
+          { rank: 1, container: "mp4", resolution: "1080p", reason: "conflict" },
+          { rank: 2, container: "mkv", resolution: "other", reason: "accepted" },
+          { rank: 3, container: "mkv", resolution: "other", reason: "duplicate" },
+          { rank: 4, container: "webm", resolution: "other", reason: "coordinates" },
+          { rank: 5, container: "other", resolution: "other", reason: "invalid" },
+        ],
+      },
+    ],
+  ]);
+});
+
+it("distinguishes plausible matches rejected for unknown metadata from missing identity", async () => {
+  const emit = vi.fn();
+  const streams = [
+    "Sky.Courier.S01E02.The.Old.Hangar.1080p.unrecognized.mkv",
+    "Sky.Courier.S01E02.The.New.Hangar.MKV",
+    "Another.Show.S01E02.The.Old.Hangar.mp4",
+    "Sky.Courier.S01E02.The.Old.Hangar.avi",
+    "Sky.Courier.S01E02-03.The.Old.Hangar.mkv",
+  ].map((filename, fileIdx) => ({ ...hint, fileIdx, behaviorHints: { filename } }));
+  for (const response of [
+    series,
+    reverse,
+    { ...season, episodes: [{ ...episode, name: "The Old Hangar" }] },
+    { streams },
+  ])
+    fetchFixture.mockResolvedValueOnce(Response.json(response));
+  expect(await discoverEpisode(cinemaSelected, undefined, emit)).toEqual({ status: "empty" });
+  expect(emit.mock.calls).toEqual([
+    [
+      {
+        total: 5,
+        accepted: 0,
+        candidates: [
+          { rank: 1, container: "mkv", resolution: "1080p", reason: "metadata" },
+          { rank: 2, container: "mkv", resolution: "other", reason: "title" },
+          { rank: 3, container: "mp4", resolution: "other", reason: "series" },
+          { rank: 4, container: "other", resolution: "other", reason: "unsupported" },
+          { rank: 5, container: "mkv", resolution: "other", reason: "ambiguous" },
+        ],
+      },
+    ],
+  ]);
+});

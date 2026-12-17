@@ -1,12 +1,13 @@
 import { mergePlayed } from "../../../domain/playback/coverage";
 import type { PlaybackSample } from "../../../lib/cinema";
 
-function intervals(ranges: TimeRanges, duration: number) {
+function intervals(ranges: TimeRanges, duration: number, start = 0, end = duration) {
   const played: [number, number][] = [];
   for (let i = 0; i < ranges.length; i++) {
     const from = ranges.start(i);
     const to = ranges.end(i);
-    if (from >= 0 && from < to && to <= duration) played.push([from, to]);
+    if (from >= 0 && from < to && to <= duration && from < end && to > start)
+      played.push([Math.max(start, from), Math.min(end, to)]);
   }
   return mergePlayed(played);
 }
@@ -15,21 +16,62 @@ export function sample(
   video: Pick<HTMLVideoElement, "duration" | "currentTime" | "played">,
   event: PlaybackSample["event"],
   send: (sample: PlaybackSample) => void,
+  presented?: [number, number][],
 ) {
   const { duration, currentTime: position } = video;
   if (!(Number.isFinite(duration) && duration > 0 && position >= 0 && position <= duration)) return;
-  send({ event, position, duration, intervals: intervals(video.played, duration) });
+  send({ event, position, duration, intervals: presented ?? intervals(video.played, duration) });
 }
 
-// A low-frame-rate clip can pause before its second frame. Count a preview
-// only when the browser confirms that playback covered that exact frame.
-function playedFrame(video: HTMLVideoElement, time: number | undefined) {
-  if (time === undefined || video.seeking) return false;
-  const { played } = video;
-  for (let i = 0; i < played.length; i++) {
-    if (played.start(i) <= time && time < played.end(i)) return true;
+// Allow the last picture to remain on screen for one second (our 1 fps
+// clips). A running audio clock alone cannot extend the visible stretch.
+const frameHold = 1;
+
+function frameCoverage(video: HTMLVideoElement) {
+  let saved: [number, number][] = [];
+  let stretch: [number, number] | undefined;
+  let boundary = 0;
+  let position = 0;
+
+  function snapshot() {
+    if (!stretch) return saved;
+    // On a rewind, played can already cover everything ahead of the cursor.
+    const [from, to] = stretch;
+    if (position <= from) return saved;
+    const current = intervals(video.played, video.duration, from, Math.min(position, to));
+    return mergePlayed([...saved, ...current]);
   }
-  return false;
+  function finish() {
+    saved = snapshot();
+    stretch = undefined;
+  }
+  function reset() {
+    finish();
+    boundary = video.currentTime;
+  }
+  function confirm(time: number | undefined) {
+    if (video.seeking) return false;
+    position = video.currentTime;
+    if (time === undefined) return false;
+    const { played } = video;
+    for (let i = 0; i < played.length; i++) {
+      const start = played.start(i);
+      if (!(start <= time && time < played.end(i))) continue;
+      const from = Math.max(start, boundary);
+      if (time + frameHold <= from) return false;
+      if (stretch && stretch[0] <= time && time <= stretch[1]) {
+        stretch[1] = Math.max(stretch[1], time + frameHold);
+      } else {
+        finish();
+        // A seek or resume can start between frames. Never backfill a longer gap
+        // from the browser's cumulative played ranges.
+        stretch = [time - from <= frameHold ? from : time, time + frameHold];
+      }
+      return true;
+    }
+    return false;
+  }
+  return { confirm, snapshot, reset };
 }
 
 export function observePlayback(
@@ -37,6 +79,7 @@ export function observePlayback(
   send: (sample: PlaybackSample) => void,
   signal: AbortSignal,
 ) {
+  const coverage = frameCoverage(video);
   let started = false;
   let pendingTracks = false;
   let playing = false;
@@ -48,27 +91,32 @@ export function observePlayback(
     if (pending !== undefined) video.cancelVideoFrameCallback(pending);
     pending = undefined;
   }
-  function confirmStart() {
-    if (started || !playing || !playedFrame(video, frame)) return;
-    cancelFrame();
+  function emit(event: PlaybackSample["event"]) {
+    sample(video, event, send, coverage.snapshot());
+  }
+  function confirmFrame() {
+    if (!playing || !coverage.confirm(frame)) return;
+    frame = undefined;
+    if (started) return;
     started = true;
-    sample(video, "start", send);
-    if (pendingTracks) sample(video, "tracks", send);
+    emit("start");
+    if (pendingTracks) emit("tracks");
   }
   function waitForFrame() {
-    if (started || signal.aborted || !("requestVideoFrameCallback" in video)) return;
+    if (signal.aborted || !("requestVideoFrameCallback" in video)) return;
     const id = video.requestVideoFrameCallback((_, metadata) => {
       if (id !== pending || signal.aborted) return;
       pending = undefined;
       // The preceding frame may just have entered the played range.
-      confirmStart();
+      confirmFrame();
       frame = metadata.mediaTime;
-      confirmStart();
+      confirmFrame();
       waitForFrame();
     });
     pending = id;
   }
   function resetFrame() {
+    coverage.reset();
     cancelFrame();
     frame = undefined;
     waitForFrame();
@@ -82,23 +130,23 @@ export function observePlayback(
       pendingTracks = true;
       return;
     }
-    confirmStart();
-    if (started) sample(video, event, send);
+    confirmFrame();
+    if (started) emit(event);
   }
   video.addEventListener(
     "playing",
     () => {
-      if (!playing && started) sample(video, "resume", send);
+      if (!playing && started) emit("resume");
       playing = true;
       lastSave = performance.now();
-      confirmStart();
+      confirmFrame();
     },
     { signal },
   );
   video.addEventListener(
     "timeupdate",
     () => {
-      confirmStart();
+      confirmFrame();
       if (playing && performance.now() - lastSave >= 15000) {
         record("checkpoint");
         lastSave = performance.now();
@@ -109,7 +157,8 @@ export function observePlayback(
   video.addEventListener(
     "pause",
     () => {
-      if (!video.ended) record("pause");
+      if (video.ended) confirmFrame();
+      else record("pause");
       playing = false;
       resetFrame();
     },
@@ -118,6 +167,7 @@ export function observePlayback(
   video.addEventListener(
     "seeked",
     () => {
+      coverage.reset();
       record("seek");
     },
     { signal },

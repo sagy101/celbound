@@ -19,8 +19,23 @@ const cors = {
   "Access-Control-Expose-Headers": "Content-Range, X-Total-Count",
 };
 
-function video(route: Route, bytes: Buffer, ranges: string[]) {
-  const headers = { "Accept-Ranges": "bytes", "Content-Type": "video/webm" };
+// Only the EBML header changes. The tiny VP9 segment is identical in both containers.
+function matroska(source: Buffer) {
+  const docType = source.indexOf("webm");
+  expect(docType).toBe(24);
+  const bytes = Buffer.concat([
+    source.subarray(0, docType),
+    Buffer.from("matroska"),
+    source.subarray(docType + 4),
+  ]);
+  bytes[4] = 0xa3; // EBML header payload grows from 31 to 35 bytes.
+  bytes[docType - 1] = 0x88; // DocType length grows from 4 to 8.
+  bytes[docType + 11] = 4; // Matroska DocTypeVersion.
+  return bytes;
+}
+
+function video(route: Route, bytes: Buffer, ranges: string[], contentType: string) {
+  const headers = { "Accept-Ranges": "bytes", "Content-Type": contentType };
   const range = route.request().headers().range;
   if (!range) return route.fulfill({ headers, body: bytes });
   ranges.push(range);
@@ -50,7 +65,9 @@ export async function cinemaFixture(
   token = "fictional-personal-token",
   releases: readonly [Release, ...Release[]] = [original],
 ) {
-  const bytes = await readFile("src/features/cinema/player/fixture.webm");
+  const webm = await readFile("src/features/cinema/player/fixture.webm");
+  const mkv = releases[0].filename.endsWith(".mkv");
+  const bytes = mkv ? matroska(webm) : webm;
   const candidate: VideoCandidate = {
     hash: releases[0].hash,
     filename: releases[0].filename,
@@ -75,7 +92,7 @@ export async function cinemaFixture(
           ["cookie", "referer", "authorization", "x-cinema-tab"].includes(key),
         ),
       ).toEqual([]);
-      return video(route, bytes, ranges);
+      return video(route, bytes, ranges, mkv ? "video/x-matroska" : "video/webm");
     }
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const auth = req.headers().authorization;

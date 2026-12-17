@@ -96,3 +96,39 @@ it("keeps the 15 minute freshness boundary and rejects conflicting timestamps", 
     ),
   ).toEqual([edge.candidate]);
 });
+
+it("keeps ready MP4 and WebM ahead of MKV while preserving each group's ranking", () => {
+  const mp4 = row(1, null, true);
+  const webm = row(2, null, true);
+  webm.candidate.filename = "Sky.Courier.2024.S01E02.webm";
+  webm.candidate.bytes = null;
+  const small = row(3, 5, true);
+  small.candidate.filename = "Sky.Courier.2024.S01E02.MKV";
+  small.candidate.bytes = 10_000_000;
+  const popular = row(4, 10, true);
+  popular.candidate.filename = "Sky.Courier.2024.S01E02.mkv";
+  for (const rows of [
+    [small, webm, popular, mp4],
+    [mp4, popular, webm, small],
+  ]) {
+    expect(rankCandidates(rows, now)).toEqual([
+      mp4.candidate,
+      webm.candidate,
+      popular.candidate,
+      small.candidate,
+    ]);
+  }
+});
+
+it("keeps ready MKV ahead of unready files and leaves preparation ranking unchanged", () => {
+  const mp4 = row(1, 10);
+  const mkv = row(2, 20);
+  mkv.candidate.filename = "Sky.Courier.2024.S01E02.mkv";
+  const ready = row(3, null, true);
+  ready.candidate.filename = mkv.candidate.filename;
+  expect(rankCandidates([mp4, mkv, ready], now)).toEqual([
+    ready.candidate,
+    mkv.candidate,
+    mp4.candidate,
+  ]);
+});

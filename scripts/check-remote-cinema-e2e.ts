@@ -1,7 +1,7 @@
 import "./check-cinema-e2e.ts";
 import { appendFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { remoteFixture } from "./remote-cinema-fixture.ts";
+import { remoteFixture, remoteRelease } from "./remote-cinema-fixture.ts";
 
 const env = process.env;
 if (env.PORT !== "0" || !env.E2E_FIXTURE_DIR || "REAL_DEBRID_API_TOKEN" in env)
@@ -10,9 +10,9 @@ env.REAL_DEBRID_API_TOKEN = remoteFixture.token;
 const log = join(env.E2E_FIXTURE_DIR, remoteFixture.log);
 writeFileSync(log, "", { flag: "wx" });
 
-const torrent = { id: "remote", hash: "a".repeat(40), status: "downloaded" };
-const filename = "Sky Courier 2024 S01E02.webm";
-const file = { id: 1, path: "/" + filename, bytes: 751, selected: 1 };
+const { id, hash, filename, bytes, contentType } = remoteRelease(env.E2E_CINEMA_MKV === "1");
+const torrent = { id, hash, status: "downloaded" };
+const file = { id: 1, path: "/" + filename, bytes, selected: 1 };
 const api = "https://api.real-debrid.com/rest/1.0/";
 const offlineCatalog = globalThis.fetch;
 
@@ -43,7 +43,7 @@ function deliveryHead(request: Request) {
       status: 200,
       headers: {
         "Content-Length": String(file.bytes),
-        "Content-Type": "video/webm",
+        "Content-Type": contentType,
         "Accept-Ranges": "bytes",
       },
     }),

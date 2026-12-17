@@ -62,11 +62,18 @@ function resolution(file: VideoCandidate) {
 // The preparation threshold is provisional. Neither branch starts a transfer.
 export function rankCandidates(rows: Choice[], now: number, minimum: 1 | 5 | 10 = 5) {
   return distinctFiles(rows)
-    .map(({ candidate, ready }) => ({ candidate, ready, seeds: health(candidate, now) }))
+    .map(({ candidate, ready }) => ({
+      candidate,
+      ready,
+      // Spend limited detail reads on MP4/WebM first. Preparation stays format-neutral.
+      readyMkv: ready && /\.mkv$/iu.test(candidate.filename),
+      seeds: health(candidate, now),
+    }))
     .filter(({ ready, seeds }) => ready || seeds >= minimum)
     .sort(
       (a, b) =>
         Number(b.ready) - Number(a.ready) ||
+        Number(a.readyMkv) - Number(b.readyMkv) ||
         b.seeds - a.seeds ||
         (a.candidate.bytes ?? Infinity) - (b.candidate.bytes ?? Infinity) ||
         resolution(b.candidate) - resolution(a.candidate) ||

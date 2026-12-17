@@ -3,7 +3,7 @@ import { existsSync } from "node:fs";
 import { randomInt, randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { cinemaEnabled } from "../../lib/cinema-enabled";
-import { cinemaGrant, cinemaPrefix } from "./cinema-consent";
+import { cinemaGrant, cinemaPrefix, cinemaSearchKey, cinemaSearchPrefix } from "./cinema-consent";
 import { getDatabase } from "../../db/client";
 import { bindingPath, matchesBinding, rotateBinding } from "./binding";
 import { researchEvent, type Payload } from "./events";
@@ -87,11 +87,17 @@ function granted(db: DB, id: string) {
   return !!db.$client.prepare(cinemaGrant).get(cinemaPrefix + id);
 }
 
-function purgeUnbound(db: DB, state: ResearchControl) {
-  const ids = state.intervals.map((p) => p.id);
+function searchGranted(db: DB, id: string) {
+  return !!db.$client.prepare(cinemaGrant).get(cinemaSearchKey(id));
+}
+
+function purgeUnbound(db: DB, ids: string[]) {
+  const grants = ids.flatMap((id) => [cinemaPrefix + id, cinemaSearchKey(id)]);
   db.$client
-    .prepare("DELETE FROM kv WHERE key GLOB ? AND key NOT IN (SELECT value FROM json_each(?))")
-    .run(cinemaPrefix + "*", JSON.stringify(ids.map((id) => cinemaPrefix + id)));
+    .prepare(
+      "DELETE FROM kv WHERE (key GLOB ? OR key GLOB ?) AND key NOT IN (SELECT value FROM json_each(?))",
+    )
+    .run(cinemaPrefix + "*", cinemaSearchPrefix + "*", JSON.stringify(grants));
   unlinkPlayback(db);
   db.$client
     .prepare(
@@ -124,10 +130,8 @@ export function sweepResearch(db = getDatabase()) {
         if (existsSync(bindingPath(dirname(db.$client.name)))) {
           resetRestored(db);
         } else {
-          db.$client
-            .prepare("DELETE FROM kv WHERE " + diagnostic + " OR " + events + " OR key GLOB ?")
-            .run(cinemaPrefix + "*");
-          unlinkPlayback(db);
+          clearDiagnostics(db);
+          purgeUnbound(db, []);
         }
         return;
       }
@@ -149,7 +153,10 @@ export function sweepResearch(db = getDatabase()) {
         state.intervals = state.intervals.filter((p) => p.expiresAt > now);
         rotate(db, state);
       }
-      purgeUnbound(db, state);
+      purgeUnbound(
+        db,
+        state.intervals.map((p) => p.id),
+      );
     })
     .immediate();
 }
@@ -184,7 +191,11 @@ function status(db: DB, state: ResearchControl | null): ResearchStatus {
     ...stats,
     revision: state?.revision ?? 0,
     active: !!current,
-    ...(current && granted(db, current.id) && { cinema: true }),
+    ...(current &&
+      granted(db, current.id) && {
+        cinema: true,
+        ...(searchGranted(db, current.id) && { cinemaSearch: true }),
+      }),
     archive: current?.archive ?? false,
     interactions: current?.interactions ?? false,
     providers: current?.providers ?? false,
@@ -227,7 +238,9 @@ export function changeResearch(input: ResearchChange, db = getDatabase()) {
           const id = randomUUID();
           if (data.cinema) {
             if (!cinemaEnabled()) throw Error("Cinema is disabled.");
-            db.$client.prepare("INSERT INTO kv(key,value) VALUES(?, '1')").run(cinemaPrefix + id);
+            const grant = db.$client.prepare("INSERT INTO kv(key,value) VALUES(?, '1')");
+            grant.run(cinemaPrefix + id);
+            if (data.cinemaSearch) grant.run(cinemaSearchKey(id));
           }
           state.intervals.push({
             id,
@@ -272,11 +285,17 @@ export function interval(scope: Scope, db = getDatabase()): string | null {
   return activePeriod(scope, db)?.id ?? null;
 }
 
-export function activePeriod(scope: Scope, db = getDatabase()) {
+export function cinemaSearchInterval(db = getDatabase()): string | null {
+  return activePeriod("cinemaSearch", db)?.id ?? null;
+}
+
+export function activePeriod(scope: Scope | "cinemaSearch", db = getDatabase()) {
   try {
     const state = load(db);
-    const current = state && bound(db, state) && allowed(db, state, scope);
-    return current ? { id: current.id, since: current.since } : null;
+    if (!state || !bound(db, state)) return null;
+    const current = allowed(db, state, scope === "cinemaSearch" ? "cinema" : scope);
+    if (!current || (scope === "cinemaSearch" && !searchGranted(db, current.id))) return null;
+    return { id: current.id, since: current.since };
   } catch {
     console.error("Recommendation research unavailable. Check private storage.");
     return null;
@@ -317,6 +336,11 @@ export function record(
         if (!period || (expected !== undefined && period.id !== expected)) return;
         const payload = make();
         if (!payload) return;
+        if (
+          payload.kind === "cinema-search" &&
+          (scope !== "cinema" || expected === undefined || !searchGranted(db, period.id))
+        )
+          return;
         if (payload.kind === "exposure" && payload.section === "archive" && !period.archive) return;
         if (
           payload.kind === "provider" &&

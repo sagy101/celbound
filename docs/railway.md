@@ -61,7 +61,7 @@ Open `/login` in a fresh browser profile. Enter your saved passphrase and choose
 
 The app starts without provider keys. Search and Add need outbound HTTPS access to TMDB at `api.themoviedb.org` and the public anime ID map at `raw.githubusercontent.com`. If the map is unavailable, the app may be unable to verify a series even with a valid token. You can leave AniList off.
 
-Set `TMDB_API_TOKEN` to your own [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application) and deploy the change.
+Set `TMDB_API_TOKEN` to your own [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application). Paste the token alone, without `Bearer`. Keep a secure copy, seal the variable and deploy the change.
 
 In **Search**, choose **Add** beside a show whose first two regular episodes have already aired. Select **Nothing watched**, then **Add to library**. Open the show under **Library → Plan to watch**. After watching episode one, select the checkmark on the show page only if **Next episode** shows **S01E01**.
 
@@ -83,7 +83,7 @@ CELBOUND_CINEMA=1
 CELBOUND_CINEMA_ORIGIN=https://celbound.example
 ```
 
-Check the [HTTPS proxy requirements](playback.md#https-proxy-requirements) for your domain. A Railway preview preserved the signed-in screen headers. Verify your own deployment separately. The app needs the public `Host` without a port and the browser’s `Origin` and `Sec-Fetch-Site` when present. The trusted proxy must strip untrusted forwarding headers, omit `Forwarded` and send a single `X-Forwarded-Proto: https` over internal HTTP. `X-Forwarded-Host` must be absent or match the public hostname exactly. Preserve the security headers on HEAD and GET for `/cinema-screen`.
+Check the [HTTPS proxy requirements](playback.md#https-proxy-requirements) for your domain. A Railway preview preserved the signed-in screen headers. Verify your own deployment separately. Preserve the public `Host` without a port. Playback commands require the browser’s exact HTTPS `Origin`. Preserve `Sec-Fetch-Site` when present. The trusted proxy must strip untrusted forwarding headers, omit `Forwarded` and send a single `X-Forwarded-Proto: https` over internal HTTP. `X-Forwarded-Host` must be absent or match the public hostname exactly. Preserve the security headers on HEAD and GET for `/cinema-screen`.
 
 Deploy the change. Reload that exact HTTPS address in a [compatible browser](playback.md#browser-compatibility) and open **Settings → Playback**. Follow [Connect and test the player](playback.md#connect-and-test-the-player). Without the origin, setup is limited to localhost and `127.0.0.1`. Health checks cannot confirm playback.
 
@@ -93,29 +93,37 @@ The viewing device needs no Docker installation. Start with **Settings → Playb
 
 #### Private Railway mode
 
-For a fresh preview, use a separate service with disposable data and its own sign-in. Keep personal volumes, backup destinations and production secrets out of it. Configure these runtime variables in the same service and environment. Never copy values into source files, build arguments or support messages.
+For a fresh preview, use a separate service with disposable data and its own sign-in. Keep personal volumes, backup destinations and production secrets out of it. Without a persistent volume at `/data`, a restart or deployment can lose the preview library and resume positions. Configure these runtime variables in the same service and environment. Never copy values into source files, build arguments or support messages.
 
 | Variable | Purpose | Check |
 | --- | --- | --- |
 | `TMDB_API_TOKEN` | Sealed TMDB API Read Access Token for anime search and episode identity | Search for a new title and open its season guide. Local library search alone does not prove catalog access. |
 | `CELBOUND_CINEMA` | Set to `1` to opt into playback | Leave unset for tracking only. |
 | `CELBOUND_CINEMA_ORIGIN` | Full canonical HTTPS origin, without a path or trailing slash | Open that exact address after deploying. |
-| `REAL_DEBRID_API_TOKEN` | Sealed personal API token for the private mode below | Connect in Settings. A token field means the browser mode is still active. |
+| `REAL_DEBRID_API_TOKEN` | Sealed personal API token for the private mode below | Look for the private server notice in Settings before connecting. |
 
 **Only for your own single-user installation.** You must be the sole Real-Debrid account holder and the only person able to sign in to Celbound. Anyone with a signed-in session can connect and spend your allowance. Never enable this on a shared site, a public demo or a service running untrusted code. Real-Debrid [warns against private tokens in public applications](https://api.real-debrid.com/). Its [terms](https://real-debrid.com/terms) prohibit sharing accounts or generated links and require **Remote Traffic** for cloud use. Check availability, remaining allowance and the extra cost beyond your subscription before enabling it.
 
 1. Confirm the service, environment, release and exact HTTPS address. Keep `CELBOUND_CINEMA=1` and the matching `CELBOUND_CINEMA_ORIGIN` above. Disconnect playback in every tab. If you saved a browser token, use [Forget this device](playback.md#disconnect-erase-or-disable) in each profile before switching.
 2. In that service’s **Variables** tab, add `REAL_DEBRID_API_TOKEN` with your own private API token as its value. Use the token alone, without a Bearer prefix. Keep a secure recovery copy. Never paste this secret into Celbound, a shell command, Git, a build argument or a support report.
 3. Open the variable’s three-dot menu and choose **Seal**. [Railway sealing](https://docs.railway.com/variables#sealed-variables) hides the value from later dashboard and API reads. Builds and deployments still receive it. Restrict who can deploy code or read logs. Keep request bodies and authorization headers out of logs.
-4. Review and deploy the staged changes. Reload the exact site. Under **Settings → Playback**, choose **Connect Real-Debrid** in each tab you want to use. There is no token field or **Remember this device** in this mode. If you see a token field, stop and check the deployment. Each tab connects for up to two hours. Reconnect explicitly after a reload.
+4. Review and deploy the staged changes. Reload the exact site. Under **Settings → Playback**, look for **Connect to the Real-Debrid account configured on this private server.** If you see a token field, **Remember this device** or **Reconnect Real-Debrid**, stop and check the deployment. A saved browser token can also hide the token field.
+5. Choose **Connect Real-Debrid** in each tab you want to use. Look for **Disconnect** to confirm the connection. Each tab connects for up to two hours. Reconnect explicitly after a reload.
 
-The server checks your account on connection. Episode lookups return only matching files marked ready there. When you confirm permission and choose **Play**, the server rechecks the file and requests a link with [`remote=1`](https://api.real-debrid.com/). It never starts a transfer in this mode.
+Allow outbound HTTPS to `api.real-debrid.com` for account checks and link requests. Episode lookups also send the public IMDb series ID, season and episode numbers to `torrentio.strem.fun`. Only matching files marked ready in your account appear. When you confirm permission and choose **Play**, the server rechecks the file and requests a link with [`remote=1`](https://api.real-debrid.com/). It never starts a transfer in this mode.
 
-Allow outbound HTTPS for the [delivery check](playback.md#private-railway-link-check). The server sends a HEAD request to the generated `*.download.real-debrid.com` URL without cookies or the API token. It accepts at most one HTTP 302 to another permitted Real-Debrid download URL and checks that target with HEAD. The final response must report the expected file size and byte-range support. Keep both URLs out of logs. The server returns the final URL to your device, which downloads video directly. Railway carries no episode video data. A failed attempt can still leave link history or consume allowance. Check the account before trying again.
+Allow outbound HTTPS for the [delivery check](playback.md#private-railway-link-check). The server sends a HEAD request to the generated `*.download.real-debrid.com` URL without cookies or the API token. It accepts at most one HTTP 302 to another permitted Real-Debrid download URL and checks that target with HEAD. The final response must report the expected file size and byte-range support. Keep both URLs out of logs. The server returns the final URL to your device, which downloads video directly. Railway carries no episode video data.
 
-**What the preview proved.** The server connected to a live account. An episode search found no ready file and left **Where to watch** available. A separate diagnostic resolved a redirect and played a verified copy of an open film already in the account. Full episode playback through the live app remains unverified.
+A matching, ready MKV file still needs [native browser support](playback.md#browser-compatibility) for its video, audio and subtitle tracks on the viewing device. The header check cannot verify decoding. Celbound never transcodes media or retries a link request automatically. If playback fails, choose **Where to watch**. Check the account before trying again because a failed attempt can still leave link history or consume allowance.
 
-**Roll back.** Disconnect each tab. Remove `REAL_DEBRID_API_TOKEN` and deploy to return to browser mode. To keep only the tracker, remove `CELBOUND_CINEMA` and `CELBOUND_CINEMA_ORIGIN` in the same change. Reload and verify the expected settings. Disconnecting does not remove the Railway secret. Removing it does not revoke the token at Real-Debrid. Revoke it there if exposed. Check historical deployment variables before restoring an earlier release.
+**What the preview proved.** The server connected to a live account. No release passed the episode search filters, so **Where to watch** appeared before the app checked account readiness for that episode. A separate trial resolved a redirect and played an open film. The preview did not establish live episode playback or playback of a provider-hosted MKV.
+
+**Before disabling playback**, close the player and let any progress save. If you want to [erase saved positions](playback.md#disconnect-erase-or-disable), do so while connected. Disconnect each tab. In browser mode, use **Forget this device** in each profile with a saved token.
+
+- **Return to browser mode.** Remove only `REAL_DEBRID_API_TOKEN`, deploy and reload. Confirm that the private server notice has disappeared.
+- **Disable playback entirely.** Remove `CELBOUND_CINEMA` and `CELBOUND_CINEMA_ORIGIN`. In the same change, remove `REAL_DEBRID_API_TOKEN` if configured. Deploy and reload. Confirm that **Settings → Playback** is absent.
+
+Disconnecting leaves the Railway secret in place. Removing the variable does not revoke the provider token. Revoke it at Real-Debrid if exposed. On a persistent volume, disabling playback preserves watch history, remaining positions and [research data](recommendation-research.md#cinema-playback). Research has separate controls for stopping collection and deleting records. Check historical deployment variables before restoring an earlier release.
 
 ### Optional integrations
 

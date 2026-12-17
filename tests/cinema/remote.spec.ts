@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { remoteFixture } from "../../scripts/remote-cinema-fixture";
+import { remoteFixture, remoteRelease } from "../../scripts/remote-cinema-fixture";
 import { unlockHome } from "../e2e/app-fixture";
 import { button, cinemaFixture, episodeVideo, seedCinema } from "./cinema-fixture";
 import { hosted, withHostedServer } from "./hosted-server";
@@ -15,8 +15,10 @@ function expectPrivate(traffic: string) {
   expect(traffic.includes(intermediateHost)).toBe(false);
 }
 
-async function monitorTraffic(page: Page, responses: string[]) {
-  const media = await cinemaFixture(page);
+async function monitorTraffic(page: Page, responses: string[], matroska = false) {
+  const release = remoteRelease(matroska);
+  const media = await cinemaFixture(page, undefined, [release]);
+  expect(media.candidate.bytes).toBe(release.bytes);
   const unexpected: string[] = [];
   await page.route("**/*", async (route) => {
     const request = route.request();
@@ -128,12 +130,18 @@ async function openRemoteEpisode(page: Page, action: string | RegExp) {
   await expect(video).toHaveJSProperty("paused", true);
 }
 
-test("Search opens the library guide for remote playback, resume, completion and correction", async () => {
+test("Search opens the library guide for remote playback, resume, completion and correction", () =>
+  watchFromSearch(false));
+
+test("a Matroska episode matched by its title and release suffix plays and resumes natively", () =>
+  watchFromSearch(true));
+
+async function watchFromSearch(matroska: boolean) {
   const responses: string[] = [];
   await withHostedServer(
     async (page, db) => {
       seedCinema(db);
-      const traffic = await monitorTraffic(page, responses);
+      const traffic = await monitorTraffic(page, responses, matroska);
       await unlockHome(page);
       await expect(page.locator(".key-guide:enabled")).toBeAttached();
       await page.getByRole("link", { name: "Search", exact: true }).click();
@@ -151,10 +159,20 @@ test("Search opens the library guide for remote playback, resume, completion and
 
       const watched = db.prepare("SELECT episode_id FROM watch_state WHERE watched=1").pluck();
       await openRemoteEpisode(page, "Find a stream for S01E02");
+      const release = remoteRelease(matroska);
+      expect(responses.some((reply) => reply.includes(release.filename))).toBe(true);
       const video = episodeVideo(page);
       const time = () => video.evaluate((element: HTMLVideoElement) => element.currentTime);
       await button(page, "Play").click();
       await expect.poll(time).toBeGreaterThan(1);
+      await expect
+        .poll(() =>
+          video.evaluate((element: HTMLVideoElement) => {
+            const quality = element.getVideoPlaybackQuality();
+            return quality.totalVideoFrames - quality.droppedVideoFrames;
+          }),
+        )
+        .toBeGreaterThan(1);
       await button(page, "Pause").click();
       await expect(video).toHaveJSProperty("paused", true);
       const paused = await time();
@@ -203,11 +221,12 @@ test("Search opens the library guide for remote playback, resume, completion and
         db.prepare("SELECT episode_id FROM playback_progress WHERE episode_id=31111").all(),
       ).toEqual([]);
       expect(db.prepare("SELECT key FROM kv WHERE key GLOB 'research/event/*'").all()).toEqual([]);
+      expect(traffic.ranges).toEqual(["bytes=0-", "bytes=0-"]);
       const launch = ["list", "info", ...deliveryCalls];
       const log = readFileSync(join(dirname(db.name), remoteFixture.log), "utf8");
       expect(log.split("\n").filter(Boolean)).toEqual(["user", ...launch, ...launch]);
       await traffic.check();
     },
-    { responses },
+    { responses, matroska },
   );
-});
+}

@@ -120,6 +120,8 @@ Leave private measurement and evaluation options unset on a normal installation.
 
 After the [image check](#check-the-installed-image) and your edits, run `docker compose up --detach --force-recreate --wait --no-build --pull never celbound`. Check health, sign in and verify your library.
 
+If you enabled playback, open the configured site in the viewing browser. Select **Settings → Playback → Test player**, then **Play**. Check the colors, tones and captions. This [bundled test](playback.md#connect-and-test-the-player) needs no provider token and saves no watch marks, positions or research events. A healthy service or successful sample cannot confirm that the browser can connect to the provider or decode an episode. Playback works with recommendation research off.
+
 After confirming permission to use TMDB and the anime ID map, use **Search** to find a show whose first two regular episodes have already aired. Choose **Add**, select **Nothing watched** and confirm **Add to library**.
 
 After watching episode one, open **Library**, select **All anime** and choose **Spines**. Select **Watch S01E01** beside the title. If both episodes have past air dates in **Episode guide**, look for episode two in **Up Next**.

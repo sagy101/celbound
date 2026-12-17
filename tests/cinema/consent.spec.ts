@@ -2,28 +2,48 @@ import { expect, test, type Page } from "@playwright/test";
 import { researchEvent } from "../../src/features/research/events";
 import { testDatabase } from "../e2e/app-fixture";
 import { button, connectCinema, episodeVideo, seedCinema } from "./cinema-fixture";
+import { hosted, withHostedServer } from "./hosted-server";
 
 test.use({ reducedMotion: "reduce" });
 
-async function enroll(page: Page) {
+async function enroll(page: Page, signals: "cinema" | "navigation" = "cinema") {
   await button(page, "Recommendation research").click();
   const panel = page.getByRole("region", { name: "Recommendation research" });
   const collect = panel.getByRole("switch", { name: "Collect signals" });
   await expect(collect).not.toBeChecked();
   await expect(panel.getByRole("checkbox", { checked: true })).toHaveCount(0);
-  await panel.getByRole("checkbox", { name: "Include Cinema playback" }).check();
+  const cinema = signals === "cinema";
+  const label = cinema
+    ? "Include Cinema playback and search diagnostics"
+    : "Include navigation and media";
+  await panel.getByRole("checkbox", { name: label, exact: true }).check();
   await collect.click();
   const confirmation = page.getByRole("dialog", { name: "Start collecting?" });
-  await expect(confirmation).toContainText(/Cinema.+positions.+language choices/);
+  if (cinema)
+    await expect(confirmation).toContainText(
+      /Cinema.+positions.+language choices.+search.+accepted or rejected/i,
+    );
+  else await expect(confirmation).not.toContainText("Cinema");
   await button(page, "Start collecting").click();
   await expect(collect).toBeChecked();
   await expect(panel).toContainText(
-    /Archive picks off.+Navigation and media off.+Provider details off.+Cinema playback on/,
+    cinema
+      ? /Archive picks off.+Navigation and media off.+Provider details off.+Cinema playback on.+Cinema search diagnostics on/
+      : /Navigation and media on.+Cinema playback off.+Cinema search diagnostics off/,
   );
 }
 
+async function searchEpisodes(page: Page) {
+  // Episode one is in this library but absent from the provider's season listing.
+  const guide = page.locator(".show-episodes");
+  await guide.getByRole("button", { name: "Find a stream for S01E01", exact: true }).click();
+  await expect(page.getByText(/No confirmed stream for this episode/)).toBeVisible();
+  await page.keyboard.press("Escape");
+  await guide.getByRole("button", { name: "Find a stream for S01E02", exact: true }).click();
+  await expect(page.getByLabel(/permission to play/)).toBeVisible();
+}
+
 async function watchEpisode(page: Page, started: () => boolean) {
-  await button(page, "Find a stream for S01E02").click();
   await page.getByLabel(/permission to play/).check();
   await button(page, "Play").click();
   const video = episodeVideo(page);
@@ -71,6 +91,46 @@ test("Cinema consent records playback separately from manual marks and deletion 
     await enroll(page);
     await page.keyboard.press("Escape");
 
+    await searchEpisodes(page);
+    const search = { kind: "cinema-search", tmdbId: 3111, season: 1, intent: "episode" };
+    expect(events().map(({ scope, payload }) => ({ scope, payload }))).toStrictEqual([
+      {
+        scope: "cinema",
+        payload: {
+          ...search,
+          episodeId: 31111,
+          episode: 1,
+          outcome: "unmapped",
+          total: 0,
+          accepted: 0,
+          candidates: [],
+        },
+      },
+      {
+        scope: "cinema",
+        payload: {
+          ...search,
+          episodeId: 31112,
+          episode: 2,
+          outcome: "matches",
+          total: 1,
+          accepted: 1,
+          candidates: [{ rank: 1, container: "webm", resolution: "other", reason: "accepted" }],
+        },
+      },
+    ]);
+    const stored = JSON.stringify(rows.all());
+    for (const marker of [
+      fixture.token,
+      fixture.candidate.filename,
+      fixture.candidate.hash,
+      "Sky Courier",
+      "The Old Hangar",
+      "real-debrid.com",
+      "torrentio.strem.fun",
+    ])
+      expect(stored.includes(marker)).toBe(false);
+    expect(fixture.calls).not.toContain("unrestrict/link");
     await watchEpisode(page, () => playback().some((event) => event.event === "start"));
     await expect.poll(() => playback().map((event) => event.event)).toContain("end");
     await button(page, "Mark S01E01 watched").click();
@@ -101,7 +161,7 @@ test("Cinema consent records playback separately from manual marks and deletion 
     await button(page, "Confirm deletion").click();
     await expect(page.getByRole("switch", { name: "Collect signals" })).not.toBeChecked();
     expect(events()).toEqual([]);
-    expect(db.prepare("SELECT 1 FROM kv WHERE key GLOB 'research/cinema/*'").get()).toBeUndefined();
+    expect(db.prepare("SELECT 1 FROM kv WHERE key GLOB 'research/cinema*'").get()).toBeUndefined();
     expect(linked()).toEqual([]);
     expect(
       db
@@ -115,14 +175,24 @@ test("Cinema consent records playback separately from manual marks and deletion 
   }
 });
 
-test("Test player plays local sound and captions without sending activity to the account or study", async ({
-  page,
-  baseURL,
-}) => {
-  const db = testDatabase();
-  try {
+test("navigation research alone saves no Cinema searches", async () => {
+  await withHostedServer(async (page, db) => {
     seedCinema(db);
-    const fixture = await connectCinema(page, baseURL);
+    const fixture = await connectCinema(page, hosted);
+    await enroll(page, "navigation");
+    await page.keyboard.press("Escape");
+    await searchEpisodes(page);
+    await page.keyboard.press("Escape");
+    await expect(button(page, "Play S01E02")).toBeVisible();
+    expect(fixture.calls).toEqual(["user", "torrents?limit=5000", "torrents/info/test"]);
+    expect(db.prepare("SELECT key FROM kv WHERE key GLOB 'research/event/*'").all()).toEqual([]);
+  });
+});
+
+test("Test player plays local sound and captions without sending activity to the account or study", async () => {
+  await withHostedServer(async (page, db) => {
+    seedCinema(db);
+    const fixture = await connectCinema(page, hosted);
     await enroll(page);
     const calls = [...fixture.calls];
     await button(page, "Test player").click();
@@ -176,8 +246,5 @@ test("Test player plays local sound and captions without sending activity to the
     expect(db.prepare("SELECT episode_id FROM playback_progress").all()).toEqual([]);
     expect(db.prepare("SELECT episode_id FROM watch_state").all()).toEqual([]);
     expect(db.prepare("SELECT key FROM kv WHERE key GLOB 'research/event/*'").all()).toEqual([]);
-  } finally {
-    db.exec("DELETE FROM show WHERE tmdb_id=3111");
-    db.close();
-  }
+  });
 });

@@ -19,11 +19,13 @@ import { z } from "zod";
 import { expect, it, onTestFinished } from "vitest";
 
 import { rotateBinding } from "./binding";
+import { cinemaPrefix, cinemaSearchKey } from "./cinema-consent";
 import type { ResearchControl } from "./model";
 import { researchEvent, type ResearchEvent } from "./events";
 
 function run(...args: string[]) {
-  return spawnSync(process.execPath, ["scripts/research.ts", ...args], {
+  const runner = args[0] === "project" ? ["node_modules/jiti/lib/jiti-cli.mjs"] : [];
+  return spawnSync(process.execPath, [...runner, "scripts/research.ts", ...args], {
     encoding: "utf8",
     timeout: 8000,
     env: { DISCOVER_MEASUREMENT: "1", DISCOVER_ARCHIVE_MEASUREMENT: "1" },
@@ -498,13 +500,11 @@ it("keeps provider text private and requires an explicit provider grant on both 
   expect(readFileSync(join(output, "events.jsonl"), "utf8")).toContain(synopsis);
 });
 
-it("exports Cinema only with the matching grant and never exposes playback on readiness", () => {
-  const { root, db, period, output } = observed();
-  const id = randomUUID();
-  const payload = {
+function pause(episodeId: number): ResearchEvent["payload"] {
+  return {
     kind: "cinema",
     tmdbId: 983742,
-    episodeId: 789012,
+    episodeId,
     event: "pause",
     position: 9,
     duration: 64,
@@ -512,6 +512,11 @@ it("exports Cinema only with the matching grant and never exposes playback on re
     rewatch: false,
     completion: null,
   };
+}
+
+it("exports Cinema only with the matching grant and never exposes playback on readiness", () => {
+  const { root, db, period, output } = observed();
+  const id = randomUUID();
   db.prepare("INSERT INTO kv VALUES(?,?)").run(
     "research/event/" + id,
     JSON.stringify({
@@ -520,7 +525,7 @@ it("exports Cinema only with the matching grant and never exposes playback on re
       at: period.since,
       interval: period.id,
       scope: "cinema",
-      payload,
+      payload: pause(789012),
     }),
   );
   db.exec(
@@ -539,4 +544,164 @@ it("exports Cinema only with the matching grant and never exposes playback on re
   expect(result.status, result.stderr).toBe(0);
   expect(readFileSync(join(output, "events.jsonl"), "utf8")).toContain("789012");
   expect(readFileSync(join(output, "analysis.json"), "utf8")).not.toContain("789012");
+  expect(readFileSync(join(output, "manifest.json"), "utf8")).not.toContain("cinemaSearch");
+});
+
+function cinemaSearch() {
+  const context = observed();
+  const { db, period, second } = context;
+  const payload: ResearchEvent["payload"] = {
+    kind: "cinema-search",
+    tmdbId: 983742,
+    episodeId: 789012,
+    season: 1,
+    episode: 2,
+    intent: "episode",
+    outcome: "empty",
+    total: 0,
+    accepted: 0,
+    candidates: [],
+  };
+  const event: ResearchEvent = { ...second, scope: "cinema", payload };
+  db.prepare("UPDATE kv SET value=? WHERE key=?").run(
+    JSON.stringify(event),
+    "research/event/" + event.id,
+  );
+  db.prepare("INSERT INTO kv VALUES(?, '1')").run(cinemaPrefix + period.id);
+  return { ...context, event, grant: cinemaSearchKey(period.id) };
+}
+
+function expectRefusal(root: string, output: string) {
+  for (const args of [
+    ["readiness", root],
+    ["export", root, output],
+  ]) {
+    const result = run(...args);
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).not.toMatch(/789012|983742|candidates|cinema-search/);
+  }
+  expect(existsSync(output)).toBe(false);
+}
+
+it("requires a matching search grant and reports only aggregate consent on readiness", () => {
+  const { root, output, db, grant, event } = cinemaSearch();
+  db.prepare("INSERT INTO kv VALUES(?, '1')").run(cinemaSearchKey(randomUUID()));
+  db.prepare("INSERT INTO kv VALUES(?, '0')").run(grant);
+  expectRefusal(root, output);
+  db.prepare("UPDATE kv SET value='1' WHERE key=?").run(grant);
+  const summary = run("readiness", root);
+  expect(summary.status, summary.stderr).toBe(0);
+  expect(JSON.parse(summary.stdout)).toMatchObject({
+    events: 2,
+    intervals: [{ cinema: true, cinemaSearch: true, views: 1 }],
+  });
+  const result = run("export", root, output);
+  expect(result.status, result.stderr).toBe(0);
+  const read = (file: string) => readFileSync(join(output, file), "utf8");
+  expect(JSON.parse(read("manifest.json"))).toMatchObject({
+    intervals: [{ cinema: true, cinemaSearch: true }],
+  });
+  expect(JSON.parse(read("events.jsonl").trim().split("\n")[1] ?? "")).toEqual(event);
+  expect(summary.stdout + result.stdout + read("analysis.json")).not.toMatch(
+    /789012|candidates|cinema-search/,
+  );
+});
+
+it("refuses a standalone search grant even before the first Cinema search", () => {
+  const { root, output, db, period } = observed();
+  db.prepare("INSERT INTO kv VALUES(?, '1')").run(cinemaSearchKey(period.id));
+  expectRefusal(root, output);
+});
+
+it("retains search evidence and reporting for another period after a legacy Cinema sweep", () => {
+  const { root, output, db, grant, event, period, binding } = cinemaSearch();
+  const since = period.since + 16 * 86_400_000;
+  const id = randomUUID();
+  const playback: ResearchEvent = {
+    version: 1,
+    id: randomUUID(),
+    interval: id,
+    at: since + 1,
+    scope: "cinema",
+    payload: pause(789013),
+  };
+  const text = JSON.stringify(playback);
+  const current = {
+    ...period,
+    id,
+    since,
+    until: null,
+    expiresAt: since + period.days * 86_400_000,
+    providers: true,
+    count: 1,
+    bytes: Buffer.byteLength(text),
+  };
+  db.prepare("UPDATE kv SET value=? WHERE key='research/control'").run(
+    JSON.stringify({ revision: 3, binding, intervals: [period, current] }),
+  );
+  const write = db.prepare("INSERT INTO kv VALUES(?,?)");
+  write.run(grant, "1");
+  write.run(cinemaPrefix + id, "1");
+  write.run("research/event/" + playback.id, text);
+  // The older sweeper kept only exact playback keys under this prefix.
+  db.prepare(
+    "DELETE FROM kv WHERE key GLOB 'research/cinema/*' AND key NOT IN (SELECT value FROM json_each(?))",
+  ).run(JSON.stringify([period.id, id].map((key) => "research/cinema/" + key)));
+
+  const summary = run("readiness", root);
+  const projection = run("project", root, String(since));
+  const result = run("export", root, output);
+  expect([summary.status, projection.status, result.status]).toEqual([0, 0, 0]);
+  expect(summary.stdout + projection.stdout + result.stdout).not.toMatch(
+    /789012|789013|candidates|cinema-search/,
+  );
+  expect(JSON.parse(summary.stdout)).toMatchObject({
+    active: true,
+    events: 3,
+    intervals: [{ cinema: true, cinemaSearch: true }, { cinema: true }],
+  });
+  expect(JSON.parse(projection.stdout)).toMatchObject({ included: 0, remaining: 20 });
+  expect(JSON.parse(readFileSync(join(output, "manifest.json"), "utf8"))).toEqual({
+    version: 1,
+    revision: 3,
+    events: 3,
+    intervals: [
+      { ...period, cinema: true, cinemaSearch: true },
+      { ...current, cinema: true },
+    ],
+  });
+  const rows = readFileSync(join(output, "events.jsonl"), "utf8")
+    .trim()
+    .split("\n")
+    .map((line) => researchEvent.parse(JSON.parse(line)));
+  expect(rows.slice(1)).toEqual([event, playback]);
+});
+
+it("rejects forged search consent on an interval or the wrong event scope", () => {
+  const { root, output, db, grant, event } = cinemaSearch();
+  db.exec(
+    "UPDATE kv SET value=json_set(value,'$.intervals[0].cinemaSearch',json('true')) WHERE key='research/control'",
+  );
+  expectRefusal(root, output);
+  db.exec(
+    "UPDATE kv SET value=json_remove(value,'$.intervals[0].cinemaSearch') WHERE key='research/control'",
+  );
+  db.prepare("INSERT INTO kv VALUES(?, '1')").run(grant);
+  db.prepare("UPDATE kv SET value=json_set(value,'$.scope','interactions') WHERE key=?").run(
+    "research/event/" + event.id,
+  );
+  expectRefusal(root, output);
+});
+
+it("refuses unexpected private search fields even with both grants", () => {
+  const { root, output, db, grant, event } = cinemaSearch();
+  db.prepare("INSERT INTO kv VALUES(?, '1')").run(grant);
+  db.prepare(
+    "UPDATE kv SET value=json_set(value,'$.payload.title','Private title') WHERE key=?",
+  ).run("research/event/" + event.id);
+  const result = run("export", root, output);
+  expect(result.status).toBe(1);
+  expect(result.stdout + result.stderr).not.toMatch(/Private title|789012/);
+  expect(existsSync(output)).toBe(false);
 });

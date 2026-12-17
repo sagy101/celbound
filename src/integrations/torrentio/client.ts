@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { matchesEpisode } from "../../domain/playback/identity";
+import {
+  describeCandidate,
+  type SearchDiagnostics,
+  type SearchReason,
+} from "../../domain/playback/diagnostics";
+import { episodeDecision } from "../../domain/playback/identity";
 import { distinctFiles } from "../../domain/playback/selection";
 import { readBoundedJson } from "../../lib/bounded-json";
 import type { PlaybackTarget, VideoCandidate } from "../../lib/cinema";
@@ -49,10 +54,11 @@ function consistent(item: z.infer<typeof stream>, target: PlaybackTarget) {
   return true;
 }
 
+const key = (hash: string, index: number) => hash + ":" + String(index);
+
 function files(items: z.infer<typeof responseSchema>["streams"], target: PlaybackTarget) {
   // A contradictory label disqualifies every hint for that file, even in a season pack.
   const conflicts = new Set<string>();
-  const key = (hash: string, index: number) => hash + ":" + String(index);
   const choices = distinctFiles(
     items.flatMap((item) => {
       if (!item) return [];
@@ -76,11 +82,31 @@ function files(items: z.infer<typeof responseSchema>["streams"], target: Playbac
   );
 }
 
+// Decide on the full response first. A later contradictory row can invalidate
+// even the first candidate. Never publish identifiers or provider text.
+function summarize(
+  items: z.infer<typeof responseSchema>["streams"],
+  decisions: Map<string, SearchReason>,
+  accepted: number,
+): SearchDiagnostics {
+  const seen = new Set<string>();
+  const candidates = items.slice(0, 5).map((item, index) => {
+    if (!item) return describeCandidate(index + 1, "invalid");
+    const id = key(item.infoHash, item.fileIdx);
+    const decision = decisions.get(id) ?? "conflict";
+    const reason = decision !== "conflict" && seen.has(id) ? "duplicate" : decision;
+    seen.add(id);
+    return describeCandidate(index + 1, reason, item.behaviorHints.filename);
+  });
+  return { total: items.length, accepted, candidates };
+}
+
 // Server-only lookup after a deliberate request. These are index hints, never
 // proof of rights, readiness, or instructions to fetch a supplied URL.
 export async function discoverEpisode(
   target: PlaybackTarget,
   signal?: AbortSignal,
+  observe?: (diagnostics: SearchDiagnostics) => void,
 ): Promise<Discovery> {
   if (
     ![target.showId, target.episodeId, target.season, target.episode].every(
@@ -103,9 +129,14 @@ export async function discoverEpisode(
     });
     const { streams } = await readBoundedJson(response, responseSchema);
     lookup.throwIfAborted();
-    const candidates = files(streams, target)
-      .map(({ candidate }) => candidate)
-      .filter((file) => matchesEpisode(file.filename, series, target));
+    const decisions = observe ? new Map<string, SearchReason>() : null;
+    const candidates: VideoCandidate[] = [];
+    for (const { candidate } of files(streams, target)) {
+      const decision = episodeDecision(candidate.filename, series, target);
+      decisions?.set(key(candidate.hash, candidate.fileIndex), decision);
+      if (decision === "accepted") candidates.push(candidate);
+    }
+    if (decisions) observe?.(summarize(streams, decisions, candidates.length));
     return candidates.length ? { status: "matches", candidates } : { status: "empty" };
   } catch {
     // Provider exceptions can contain arbitrary response bodies and headers.

@@ -1,3 +1,4 @@
+import { isPlaybackFile } from "../../domain/playback/media";
 import { rankCandidates } from "../../domain/playback/selection";
 import { z } from "zod";
 import type { VideoCandidate } from "../../lib/cinema";
@@ -35,7 +36,7 @@ function validated(candidate: VideoCandidate) {
     !Number.isSafeInteger(candidate.fileIndex) ||
     candidate.fileIndex < 0 ||
     candidate.fileIndex >= 500 ||
-    !/^[^\\/\p{C}]{1,255}\.(mp4|webm)$/iu.test(candidate.filename)
+    !isPlaybackFile(candidate.filename)
   )
     throw new RealDebridError("unsafe");
   return { ...candidate };

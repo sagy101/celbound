@@ -40,8 +40,10 @@ function connect() {
   return connectRemoteDebrid(token, signal);
 }
 
-function ready() {
-  request.mockResolvedValueOnce(Response.json([row])).mockResolvedValueOnce(Response.json(details));
+function ready(snapshot = details) {
+  request
+    .mockResolvedValueOnce(Response.json([row]))
+    .mockResolvedValueOnce(Response.json(snapshot));
 }
 
 const finalURL = "https://second.download.real-debrid.com/file.mp4?signature=a%3D";
@@ -75,6 +77,24 @@ function expectHeads(urls: string[]) {
     expect(options?.body).toBeUndefined();
   }
 }
+
+it("offers and delivers an exact ready MKV after the remote media check", async () => {
+  const client = await connect();
+  const choice = { ...candidate, filename: "Lantern Post S01E02.MKV" };
+  const selected = { ...file, path: "/Series/" + choice.filename };
+  const snapshot = { ...details, files: [selected] };
+  ready(snapshot);
+  expect(await client.readyChoices([choice], signal)).toEqual([choice]);
+  ready(snapshot);
+  request
+    .mockResolvedValueOnce(Response.json({ ...media, filename: choice.filename }))
+    .mockResolvedValueOnce(head());
+  await expect(client.deliver(choice, signal)).resolves.toMatchObject({
+    url: media.download,
+    bytes: choice.bytes,
+  });
+  expectHeads([media.download]);
+});
 
 it("rechecks a ready file and verifies every Remote Traffic link with an anonymous HEAD", async () => {
   const client = await connect();
