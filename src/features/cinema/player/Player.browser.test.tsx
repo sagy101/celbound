@@ -412,6 +412,7 @@ it("retires an ended session before late playback events or another Play", async
   const { video, samples, trigger } = render();
   await button("Play").click();
   await expect.element(button("Pause")).toBeVisible();
+  await expect.poll(() => samples[0]?.event).toBe("start");
   video.currentTime = 3.8;
   await expect.poll(() => samples.at(-1)?.event).toBe("end");
   const count = samples.length;
