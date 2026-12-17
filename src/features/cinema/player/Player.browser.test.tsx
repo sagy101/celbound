@@ -346,6 +346,8 @@ it("reveals temporary buffering and tears down pending media on unmount", async 
   const { video, samples } = render();
   await button("Play").click();
   await expect.element(button("Pause")).toBeVisible();
+  // The pause control can appear before the first frame earns playback credit.
+  await expect.poll(() => samples[0]?.event).toBe("start");
   video.dispatchEvent(new Event("waiting"));
   await expect.element(page.getByRole("status")).toHaveTextContent("Buffering…");
   expect(samples.at(-1)?.event).toBe("stall");
