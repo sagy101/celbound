@@ -29,6 +29,9 @@ case "$*" in
   "exec -- pnpm check"|"exec -- pnpm test:coverage")
     echo "$4" >> "$HOME/gates"
     env | grep '^LIVE_.*=1$' >> "$HOME/gates" || true ;;
+  "exec -- pnpm build"|"exec -- pnpm test:e2e"|"exec -- pnpm test:cinema")
+    echo "$4" >> "$HOME/browser-gates"
+    env | grep '^CELBOUND_CINEMA=' >> "$HOME/browser-gates" || true ;;
   "exec -- node scripts/test-auth-config.ts --write-env "*)
     printf 'APP_PASSPHRASE_HASH=generated\\nSESSION_SECRET=generated\\n' > "$6"
     mkdir -p .output/server
@@ -45,6 +48,7 @@ esac
     PATH: dirname(process.execPath) + ":/usr/bin:/bin",
     LIVE_CLAUDE: "1",
     LIVE_TMDB: "1",
+    CELBOUND_CINEMA: "1",
     LIVE_DISCOVER: "1",
     APP_PASSPHRASE_HASH: "parent",
     SESSION_SECRET: "parent",
@@ -234,4 +238,5 @@ it("isolates the CI host environment and bounds both loopback health checks", ()
     APP_VERSION: "0000abc",
   });
   expectOffline(cwd);
+  expect(readFileSync(join(cwd, "browser-gates"), "utf8")).toBe("build\ntest:e2e\ntest:cinema\n");
 });

@@ -1,7 +1,8 @@
 import { useHydrated } from "@tanstack/react-router";
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { cancelOnInput, exposed } from "./focus-visible";
 import { CatalogImage } from "./catalog-image";
+import { useEpisodeActivation } from "./use-episode-activation";
 import { followCards } from "./episode-rail";
 import { canAnimate } from "./effects/motion-policy";
 import { Icon } from "./primitives/icon";
@@ -66,15 +67,9 @@ function Art({ episode, printable = false }: { episode: EpisodePrint; printable?
     </CatalogImage>
   );
 }
-function hiddenTickCard(tick: HTMLButtonElement) {
-  const card = tick.closest("article");
-  const rail = card?.parentElement?.getBoundingClientRect();
-  if (!rail) return null;
-  const box = tick.getBoundingClientRect();
-  return box.right <= rail.left || box.left >= rail.right ? card : null;
-}
 function EpisodeCard({
   episode: e,
+  playback,
   onWatch,
   pending,
   ready,
@@ -82,6 +77,7 @@ function EpisodeCard({
   saving,
 }: {
   episode: ReadyEpisode;
+  playback: ReactNode;
   onWatch: (id: string) => void;
   pending: boolean;
   ready: boolean;
@@ -92,10 +88,6 @@ function EpisodeCard({
     "--filled": e.watched / Math.max(1, e.total),
   };
   const tick = useRef<HTMLButtonElement>(null);
-  // A refresh can reuse the same focused button for a new episode or correction.
-  const target = e.watchKey ?? e.id;
-  const pointer = useRef<{ id: number; target: string } | null>(null);
-  const space = useRef<string | null>(null);
   const returnFocus = useRef(false);
   useLayoutEffect(() => {
     if (!returnFocus.current) return;
@@ -110,6 +102,22 @@ function EpisodeCard({
       tick.current.focus({ preventScroll: true });
   }, [pending]);
   const label = `${e.show} season ${String(e.season)} episode ${String(e.episode)}`;
+  const activate = useEpisodeActivation(e.watchKey ?? e.id, () => {
+    returnFocus.current = document.activeElement === tick.current;
+    onWatch(e.id);
+  });
+  const watch = (
+    <button
+      type="button"
+      ref={tick}
+      {...activate}
+      className="tick"
+      aria-label={saving?.id === e.id ? `Saving ${label}` : `Mark ${label} watched`}
+      disabled={!ready || pending}
+    >
+      <Icon name="check" />
+    </button>
+  );
   return (
     <article
       className="stock-card"
@@ -131,57 +139,7 @@ function EpisodeCard({
         <span className="season-ink" style={ink}>
           <progress aria-label="Season progress" value={e.watched} max={Math.max(e.total, 1)} />
         </span>
-        <button
-          type="button"
-          ref={tick}
-          onPointerDown={(event) => {
-            if (event.isPrimary) pointer.current = { id: event.pointerId, target };
-          }}
-          onPointerCancel={(event) => {
-            if (event.pointerId === pointer.current?.id) pointer.current = null;
-          }}
-          onKeyDown={(event) => {
-            if (event.key !== "Enter" && event.key !== " ") return;
-            // After a swipe, reveal the focused show before a new press can mark it.
-            const hidden = hiddenTickCard(event.currentTarget);
-            if (hidden) {
-              event.preventDefault();
-              space.current = null;
-              if (!event.repeat)
-                hidden.parentElement?.scrollTo({ left: hidden.offsetLeft, behavior: "instant" });
-              return;
-            }
-            if (event.key === " " && !event.repeat) space.current = target;
-            // A held key can repeat after the next episode receives focus.
-            if (event.key === "Enter" && event.repeat) event.preventDefault();
-          }}
-          onKeyUp={(event) => {
-            if (event.key !== " ") return;
-            if (space.current !== target || hiddenTickCard(event.currentTarget))
-              event.preventDefault();
-            space.current = null;
-          }}
-          className="tick"
-          aria-label={saving?.id === e.id ? `Saving ${label}` : `Mark ${label} watched`}
-          disabled={!ready || pending}
-          onClick={(event) => {
-            // A touchscreen laptop can have a primary mouse and touch at once.
-            const click = event.nativeEvent;
-            if (
-              event.detail &&
-              (pointer.current?.target !== target ||
-                (click instanceof PointerEvent && click.pointerId !== pointer.current.id))
-            ) {
-              event.stopPropagation();
-              return;
-            }
-            pointer.current = null;
-            returnFocus.current = document.activeElement === tick.current;
-            onWatch(e.id);
-          }}
-        >
-          <Icon name="check" />
-        </button>
+        {!playback && watch}
       </div>
       <div className="card-body">
         <ShowTitle episode={e} />
@@ -198,8 +156,14 @@ function EpisodeCard({
         <footer>
           <div className="episode-facts">
             <span>{e.airDate && `Aired ${e.airDate}`}</span>
-            <strong>{String(e.ready) + " ready"}</strong>
+            <strong>{String(e.ready) + (playback ? " to watch" : " ready")}</strong>
           </div>
+          {playback && (
+            <div className="episode-actions">
+              {playback}
+              {watch}
+            </div>
+          )}
         </footer>
       </div>
     </article>
@@ -209,11 +173,13 @@ export function ContinueWatching({
   episodes,
   onWatch,
   pendingIds = [],
+  playback,
   saving,
 }: {
   episodes: ReadyEpisode[];
   onWatch: (id: string) => void;
   pendingIds?: readonly string[];
+  playback?: readonly ReactNode[] | undefined;
   saving?: ReadonlyMap<string, ReadyEpisode>;
 }) {
   const ready = useHydrated();
@@ -362,6 +328,7 @@ export function ContinueWatching({
           <EpisodeCard
             key={e.showHref ?? e.id}
             episode={e}
+            playback={playback?.[i]}
             distant={i < current - 1 || i > current + 4}
             onWatch={onWatch}
             ready={ready}

@@ -1,0 +1,75 @@
+import { authorize, check, RealDebridError, type Api } from "./transport";
+import { readyFile, prepare, deliver } from "./delivery";
+import type { PlaybackMedia, VideoCandidate } from "../../lib/cinema";
+
+export { supportsRealDebrid } from "./transport";
+
+export interface RealDebrid {
+  readonly signal: AbortSignal;
+  ready(candidates: readonly VideoCandidate[], signal: AbortSignal): Promise<VideoCandidate | null>;
+  deliver(candidate: VideoCandidate, signal: AbortSignal): Promise<PlaybackMedia>;
+  prepare(
+    candidate: VideoCandidate,
+    signal: AbortSignal,
+    authorized: boolean,
+    progress?: (percent: number) => void,
+  ): Promise<PlaybackMedia>;
+  disconnect(): void;
+}
+
+export async function connectRealDebrid(token: string, signal: AbortSignal): Promise<RealDebrid> {
+  return device(await authorize(token, signal));
+}
+
+function device(session: Awaited<ReturnType<typeof authorize>>): RealDebrid {
+  let writing = false;
+  let reconcile = false;
+  const api: Api = async (signal, path, schema, fields, status) => {
+    try {
+      return await session.api(signal, path, schema, fields, status);
+    } catch (error) {
+      if (
+        fields &&
+        error instanceof RealDebridError &&
+        (error.code === "unavailable" || error.code === "timeout" || error.code === "cancelled")
+      ) {
+        // The server may already have applied an interrupted POST. Never replay it.
+        throw new RealDebridError("reconcile");
+      }
+      throw error;
+    }
+  };
+  async function write(
+    signal: AbortSignal,
+    select: (operation: AbortSignal) => ReturnType<typeof readyFile>,
+  ) {
+    check(signal);
+    check(session.signal);
+    if (reconcile) throw new RealDebridError("reconcile");
+    if (writing) throw new RealDebridError("conflict");
+    writing = true;
+    const operation = AbortSignal.any([signal, session.signal, AbortSignal.timeout(120000)]);
+    try {
+      return await deliver(api, operation, await select(operation));
+    } catch (error) {
+      if (error instanceof RealDebridError && error.code === "reconcile") reconcile = true;
+      throw error;
+    } finally {
+      writing = false;
+    }
+  }
+  return {
+    signal: session.signal,
+    disconnect: session.disconnect,
+    async ready(candidates, signal) {
+      const choice = await readyFile(api, signal, candidates);
+      return choice?.candidate ?? null;
+    },
+    deliver(candidate, signal) {
+      return write(signal, (operation) => readyFile(api, operation, [candidate]));
+    },
+    prepare(candidate, signal, authorized, progress) {
+      return write(signal, (operation) => prepare(api, operation, candidate, authorized, progress));
+    },
+  };
+}

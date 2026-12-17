@@ -16,6 +16,8 @@ const paths = {
   trailer: "M3 9h18v12H3z M3 9 2 5l18-3 1 4z M7 4.2l3 3.4 M13 3.2l3 3.4 M10 12l5 3-5 3z",
   screen: "M2 5h20v13H2z M8 21h8 M12 18v3 M9 2l3 3 3-3",
   dismiss: "M5 12h14 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0",
+  audio: "M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q7 7 0 14",
+  subtitles: "M2 5h20v14H2z M6 10h2m4 0h6 M6 14h6m4 0h2",
   play: "M6 4l13 8-13 8z",
   check: "m4 12 5 5L20 6",
   next: "m9 5 7 7-7 7",

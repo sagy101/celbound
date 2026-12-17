@@ -211,17 +211,17 @@ void test("genres and networks must both be arrays of strings", (t) => {
   assert.equal(invoke().status, 0);
 });
 
+const replicaSchema =
+  "CREATE TABLE _litestream_seq (id INTEGER PRIMARY KEY, seq INTEGER); CREATE TABLE _litestream_lock (id INTEGER)";
 void test("the exact Litestream replica schema is valid only on the live side", (t) => {
   const { db, preview, apply, invoke, edit } = fixture(t);
-  const schema =
-    "CREATE TABLE _litestream_seq (id INTEGER PRIMARY KEY, seq INTEGER); CREATE TABLE _litestream_lock (id INTEGER)";
-  db.exec(schema + "; INSERT INTO _litestream_seq VALUES(1,5)");
+  db.exec(replicaSchema + "; INSERT INTO _litestream_seq VALUES(1,5)");
   assert.equal(apply(preview()).status, 0);
   assert.equal(db.prepare("SELECT seq FROM _litestream_seq").pluck().get(), 5);
   db.exec("ALTER TABLE _litestream_seq ADD COLUMN extra INTEGER");
   assert.match(invoke().stderr, /schema/);
   db.exec("DROP TABLE _litestream_seq; DROP TABLE _litestream_lock");
-  edit(schema);
+  edit(replicaSchema);
   assert.match(invoke().stderr, /schema/);
 });
 void test("rejects nonpositive episode IDs and fractional coordinates", (t) => {
@@ -246,4 +246,92 @@ void test("refuses episode coordinates and IDs that cannot round-trip through Ja
     "UPDATE episode SET episode_number=2 WHERE tmdb_id=11; INSERT INTO episode VALUES(9007199254740993,1,1,3,'Other',NULL,NULL,NULL,1)",
   );
   assert.match(invoke().stderr, /unsafe integer/);
+});
+
+const progress = `INSERT INTO playback_progress
+  (episode_id, added_at, cut, position, duration, intervals, mode, revision, consumed)
+  VALUES(10, 't', 'cut', 20, 100, '[[0,20]]', 'ranges', 1, 0)`;
+const session = `INSERT INTO playback_session
+  (episode_id, session, owner, expires_at, target, cut, mode, sequence, closed)
+  VALUES(10, 'private-session', 'viewer', 100, '{}', 'cut', 'ranges', 1, 0)`;
+
+for (const [name, insert] of [
+  ["progress", progress],
+  ["session", session],
+] as const) {
+  void test(`refuses source playback ${name} before preview or backup`, (t) => {
+    const { db, dir, preview, apply, edit, invoke } = fixture(t);
+    const approval = preview();
+    edit(insert);
+    for (const result of [invoke(), apply(approval)]) {
+      assert.equal(result.status, 1);
+      assert.equal(result.stdout, "");
+      assert.match(result.stderr, /unexpected source playback/);
+      assert.doesNotMatch(result.stderr, /private-session/);
+    }
+    assert.equal(
+      readdirSync(dir).some((name) => name.startsWith("before-")),
+      false,
+    );
+    assert.equal(db.prepare("SELECT count(*) FROM show").pluck().get(), 0);
+  });
+}
+
+// Recreate the exact pre-Cinema layout without maintaining a second schema fixture.
+const previousSchema = `DROP TABLE playback_progress; DROP TABLE playback_session;
+ DELETE FROM __drizzle_migrations WHERE created_at=(SELECT max(created_at) FROM __drizzle_migrations)`;
+
+void test("a pre-Cinema snapshot preserves local sessions and progress in the target and backup", (t) => {
+  const { db, dir, preview, apply, edit } = fixture(t);
+  edit(previousSchema);
+  db.exec(`${title};${episode};${session};${progress}`);
+  const result = apply(preview());
+  assert.equal(result.status, 0, result.stderr);
+  const backup = readdirSync(dir).find((x) => x.startsWith("before-"));
+  assert.ok(backup);
+  const old = new Database(join(dir, backup, "tracktv.sqlite"), { readonly: true });
+  try {
+    for (const copy of [db, old]) {
+      assert.equal(
+        copy.prepare("SELECT session FROM playback_session").pluck().get(),
+        "private-session",
+      );
+      assert.equal(copy.prepare("SELECT position FROM playback_progress").pluck().get(), 20);
+    }
+  } finally {
+    old.close();
+  }
+});
+
+void test("keeps pre-Cinema targets compatible, including the original replica shape", (t) => {
+  const { db, preview, apply, edit, invoke } = fixture(t);
+  db.exec(previousSchema);
+  preview();
+  db.exec(replicaSchema);
+  edit(previousSchema);
+  const result = apply(preview());
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(db.prepare("SELECT count(*) FROM watch_state").pluck().get(), 2);
+  edit(replicaSchema);
+  assert.match(invoke().stderr, /unsupported schema/);
+});
+
+void test("rejects an incomplete Cinema migration on the destination", (t) => {
+  const { db, invoke } = fixture(t);
+  db.exec("DROP INDEX playback_session_session_unique");
+  assert.match(invoke().stderr, /unsupported schema/);
+});
+void test("rejects an altered Cinema source schema", (t) => {
+  const { invoke, edit } = fixture(t);
+  edit("ALTER TABLE playback_progress ADD COLUMN extra TEXT");
+  assert.match(invoke().stderr, /unsupported schema/);
+});
+
+void test("an ordinary table starting with sqlite is not an internal SQLite object", (t) => {
+  const { db, invoke, edit } = fixture(t);
+  db.exec(previousSchema);
+  edit(previousSchema + "; CREATE TABLE sqliteXextra(id INTEGER)");
+  const result = invoke();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /unsupported schema/);
 });

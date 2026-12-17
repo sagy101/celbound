@@ -2,6 +2,8 @@ import { ZodError } from "zod";
 import { existsSync } from "node:fs";
 import { randomInt, randomUUID } from "node:crypto";
 import { dirname } from "node:path";
+import { cinemaEnabled } from "../../lib/cinema-enabled";
+import { cinemaGrant, cinemaPrefix } from "./cinema-consent";
 import { getDatabase } from "../../db/client";
 import { bindingPath, matchesBinding, rotateBinding } from "./binding";
 import { researchEvent, type Payload } from "./events";
@@ -49,9 +51,29 @@ function rotate(db: DB, state: ResearchControl) {
   // A crash between the two commits disables research on the next read.
   rotateBinding(dirname(db.$client.name), state.binding);
 }
+// Consent lives on the launch so a later checkpoint cannot join a new period.
+// Only detach grants that no longer exist. Older databases have no session table.
+function unlinkPlayback(db: DB) {
+  if (
+    !db.$client
+      .prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='playback_session'")
+      .get()
+  )
+    return;
+  db.$client
+    .prepare(
+      `UPDATE playback_session SET consent=NULL
+       WHERE consent IS NOT NULL AND NOT EXISTS (
+         SELECT 1 FROM kv WHERE key=? || playback_session.consent AND value='1'
+       )`,
+    )
+    .run(cinemaPrefix);
+}
+
 function erase(db: DB, state: ResearchControl) {
   clearDiagnostics(db);
   db.$client.exec("DELETE FROM kv WHERE key GLOB 'research/*'");
+  unlinkPlayback(db);
   state.intervals = [];
   rotate(db, state);
 }
@@ -61,8 +83,16 @@ function resetRestored(db: DB) {
   erase(db, { revision: randomInt(2 ** 40, 2 ** 47), binding: randomUUID(), intervals: [] });
 }
 
+function granted(db: DB, id: string) {
+  return !!db.$client.prepare(cinemaGrant).get(cinemaPrefix + id);
+}
+
 function purgeUnbound(db: DB, state: ResearchControl) {
   const ids = state.intervals.map((p) => p.id);
+  db.$client
+    .prepare("DELETE FROM kv WHERE key GLOB ? AND key NOT IN (SELECT value FROM json_each(?))")
+    .run(cinemaPrefix + "*", JSON.stringify(ids.map((id) => cinemaPrefix + id)));
+  unlinkPlayback(db);
   db.$client
     .prepare(
       "DELETE FROM kv WHERE " +
@@ -93,12 +123,11 @@ export function sweepResearch(db = getDatabase()) {
       if (!state) {
         if (existsSync(bindingPath(dirname(db.$client.name)))) {
           resetRestored(db);
-        } else if (
+        } else {
           db.$client
-            .prepare("SELECT 1 FROM kv WHERE " + diagnostic + " OR " + events + " LIMIT 1")
-            .get()
-        ) {
-          db.$client.exec("DELETE FROM kv WHERE " + diagnostic + " OR " + events);
+            .prepare("DELETE FROM kv WHERE " + diagnostic + " OR " + events + " OR key GLOB ?")
+            .run(cinemaPrefix + "*");
+          unlinkPlayback(db);
         }
         return;
       }
@@ -155,6 +184,7 @@ function status(db: DB, state: ResearchControl | null): ResearchStatus {
     ...stats,
     revision: state?.revision ?? 0,
     active: !!current,
+    ...(current && granted(db, current.id) && { cinema: true }),
     archive: current?.archive ?? false,
     interactions: current?.interactions ?? false,
     providers: current?.providers ?? false,
@@ -194,8 +224,13 @@ export function changeResearch(input: ResearchChange, db = getDatabase()) {
       else {
         clearDiagnostics(db);
         if (data.action === "start") {
+          const id = randomUUID();
+          if (data.cinema) {
+            if (!cinemaEnabled()) throw Error("Cinema is disabled.");
+            db.$client.prepare("INSERT INTO kv(key,value) VALUES(?, '1')").run(cinemaPrefix + id);
+          }
           state.intervals.push({
-            id: randomUUID(),
+            id,
             since: now,
             until: null,
             expiresAt: now + data.days * day,
@@ -220,14 +255,16 @@ export function changeResearch(input: ResearchChange, db = getDatabase()) {
     .immediate();
 }
 
-function allowed(state: ResearchControl, scope: Scope) {
+function allowed(db: DB, state: ResearchControl, scope: Scope) {
   const now = Date.now();
   return state.intervals.find(
     (p) =>
       p.until === null &&
       p.since <= now &&
       now < p.expiresAt &&
-      (scope === "seasonal" || scope === "library" || p[scope]),
+      (scope === "seasonal" ||
+        scope === "library" ||
+        (scope === "cinema" ? cinemaEnabled() && granted(db, p.id) : p[scope])),
   );
 }
 
@@ -238,7 +275,7 @@ export function interval(scope: Scope, db = getDatabase()): string | null {
 export function activePeriod(scope: Scope, db = getDatabase()) {
   try {
     const state = load(db);
-    const current = state && bound(db, state) && allowed(state, scope);
+    const current = state && bound(db, state) && allowed(db, state, scope);
     return current ? { id: current.id, since: current.since } : null;
   } catch {
     console.error("Recommendation research unavailable. Check private storage.");
@@ -252,7 +289,7 @@ export function researchGap(db = getDatabase()) {
       .transaction(() => {
         const state = load(db);
         if (!state || !bound(db, state)) return;
-        const period = allowed(state, "library");
+        const period = allowed(db, state, "library");
         if (!period) return;
         period.gaps++;
         save(db, state);
@@ -276,7 +313,7 @@ export function record(
       .transaction(() => {
         const state = load(db);
         if (!state || !bound(db, state)) return;
-        const period = allowed(state, scope);
+        const period = allowed(db, state, scope);
         if (!period || (expected !== undefined && period.id !== expected)) return;
         const payload = make();
         if (!payload) return;

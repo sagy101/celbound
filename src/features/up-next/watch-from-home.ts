@@ -1,10 +1,15 @@
 import { eq } from "drizzle-orm";
 import { getDatabase } from "../../db/client";
 import { episodes } from "../../db/schema";
+import type { LibraryShow } from "../show/types";
 import { getShow } from "../show/library";
 import { changeEpisode } from "../show/tracking";
 import { readUndoRevision } from "../show/undo-revision";
 import { makeFeed, type QueueEntry } from "./feed";
+
+export function isQueueTarget(show: LibraryShow, episodeId: number, today: string) {
+  return makeFeed([show], today, null).queue[0]?.current.id === String(episodeId);
+}
 
 interface WatchRequest {
   episodeId: number;
@@ -45,11 +50,10 @@ export function watchFromHome(data: number | WatchRequest) {
 
       if (!episode.watched) {
         const today = new Date().toISOString().slice(0, 10);
-        const [next] = makeFeed([show], today, null).queue;
         // An older client can only claim an untouched gap. It cannot tell us
         // whether it saw a manual correction made on another device.
         if (
-          next?.current.id !== String(episodeId) ||
+          !isQueueTarget(show, episodeId, today) ||
           episode.changedAt !== (expected?.changedAt ?? null) ||
           readUndoRevision(showId) !== (expected?.undoRevision ?? null)
         )

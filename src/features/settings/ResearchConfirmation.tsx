@@ -6,6 +6,9 @@ export function utc(at: number) {
   return new Date(at).toISOString().slice(0, 16).replace("T", " ") + " UTC";
 }
 
+export const cinemaNotice =
+  "Save everyone’s Cinema activity on this server, including episode IDs, times, positions, duration, pauses, resumes, seeks, stops, stalls, repeat plays, completion evidence and language choices. No media links or credentials.";
+
 export const tasteNotice =
   "Provider details can include a snapshot of the taste profile behind current rankings, including weights, traits and dates of activity from before you opted in. Restarting after deletion can include them again because your library and preferences stay. We never count past events as new activity.";
 
@@ -63,6 +66,7 @@ export function ResearchConfirmation({
             Save this library’s activity and seasonal picks for {change.days} days.
             {change.archive && " Include archive picks."}
             {change.interactions && " Include navigation and media."}
+            {change.cinema && " " + cinemaNotice}
             {change.providers &&
               " Save available original titles, synopses, scores and vote counts on this server with no extra requests."}{" "}
             Expiry around {utc(now + change.days * 86400000)}. Stop or delete anytime.

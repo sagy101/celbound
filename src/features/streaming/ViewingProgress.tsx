@@ -1,4 +1,5 @@
 import type { DirectoryObserver } from "./directory-observation";
+import { CinemaListing } from "./CinemaListing";
 import { restoreViewingFocus, ViewingAction } from "./ViewingAction";
 import { useEffect, useState, type ReactNode } from "react";
 import { deepEqual } from "@tanstack/react-router";
@@ -132,7 +133,7 @@ function progressView(
   return { status: "confirmed", target: shown } as const;
 }
 
-function ProgressCheck({
+export function ProgressCheck({
   id,
   title,
   season,
@@ -222,6 +223,7 @@ function ProgressCheck({
         </>
       )}
       <div ref={hidden ? undefined : restoreViewingFocus} hidden={hidden}>
+        {status === "confirmed" && target && <CinemaListing showId={id} target={target} />}
         {target !== undefined && children(target)}
       </div>
     </>

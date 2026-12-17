@@ -18,7 +18,7 @@ An off-site copy in a private Cloudflare R2 bucket is optional for both Compose 
 
 ## Your week in anime
 
-**What can I watch tonight?** In this fictional library, you’ve seen six episodes of _Rooftop Post_. **Up Next** has episode 7, _The Wind Letter_, waiting for you. Watch it on your usual service, then check it off here. Celbound doesn’t play episodes or read your streaming accounts.
+**What can I watch tonight?** In this fictional library, you’ve seen six episodes of _Rooftop Post_. **Up Next** has episode 7, _The Wind Letter_, waiting for you. Watch it on your usual service, then check it off here. The default tracker needs no streaming account.
 
 [![Up Next offers checkmarks for Rooftop Post episode 7, The Wind Letter, and Beacon Blue episode 3, A Second Light. Three episodes air in the next seven days.](./docs/media/queue.png)](./docs/media/queue.png)
 
@@ -130,6 +130,14 @@ To use your phone, set up [private HTTPS access](./docs/compose.md) and open the
 
 In Discover, look below **Browse Library** for **Credits**. You can read the provider credits without enabling AniList or connecting TMDB.
 
+### Optional playback on this computer
+
+For a private browser on the Docker host, [set up local playback](./docs/playback.md) after your first sign-in. It starts off on new installs and upgrades. Only `CELBOUND_CINEMA=1` enables setup. Use `localhost` or `127.0.0.1`. Leave it off for Railway and remote access.
+
+The experimental player looks for an authorized, ready file in your own Real-Debrid account. It requires TMDB for episode identification. Keep your personal token in the viewing tab. Provider limits and charges can apply. Local Chromium tests use simulated providers. Live delivery is unverified.
+
+Resume works with research off. To include playback in a future private evaluation, select **Include Cinema playback** when starting [recommendation research](./docs/recommendation-research.md#cinema-playback).
+
 ## Variables and secrets
 
 **To sign in, generate the two private values below. To add your first show, bring a TMDB read token.** The anime ID map also needs network access and uses no key. Leave optional services unset until you need them.
@@ -198,7 +206,7 @@ Your library and watch history live in SQLite on your server. Keep backups priva
 - **Discover.** Discover is off by default. Check that AniList permits your use of a tracker before setting `ANILIST_ENABLED=1` for seasonal picks, archive suggestions and new airtime lookups. AniList can receive IDs of shows you’ve watched and their sequels. Calendar still shows regular air dates with Discover off. Optional `MAL_CLIENT_ID` enables MyAnimeList score lookups for matching releases.
 - **[Recommendation research](./docs/recommendation-research.md)** starts off on new installations and upgrades. You can choose to save recommendation history and viewing changes for 90 or 180 days. Archive views, navigation and media actions, and provider details each require a separate choice. Stop collection or erase its records in Settings. Normal watch history and votes remain available. Detached exports and backups have their own lifetimes.
 - **Location.** With TMDB connected, choose **Settings → Viewing country** and **Save changes** to skip location access. If you choose **Use my location**, Celbound estimates your country on this device and discards the coordinates. It reuses the country code for up to 24 hours. After that, the code and timestamp can remain in browser storage until the next check. TMDB receives the country code for service lists.
-- **Viewing.** JustWatch listings via TMDB can point to a series without confirming a particular episode. Choosing to play a trailer connects to YouTube. Watch progress is independent of streaming accounts.
+- **Viewing.** JustWatch listings via TMDB can point to a series without confirming a particular episode. Choosing to play a trailer connects to YouTube. The [optional local player](./docs/playback.md) checks TMDB and Torrentio for an episode match. Your browser contacts Real-Debrid directly. Celbound stores resume data and can mark a completed episode watched.
 - **Links.** For [direct series links](./docs/wikidata.md), configure TMDB and set `WIKIDATA_CONTACT_URL` to a public HTTPS contact page for your project. The server sends Wikidata that address and a series identifier. Leave it unset to skip Wikidata requests. Guides and supported searches remain available. Following a **Search Google** link shares the title and service domain with Google. Episode searches also include the season and episode numbers.
 
 ## Provider costs

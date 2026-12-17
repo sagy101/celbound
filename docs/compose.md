@@ -102,6 +102,7 @@ TMDB_API_TOKEN=replace-with-your-read-access-token
 | Optional settings | Effect |
 | --- | --- |
 | `TMDB_API_TOKEN` | Search the remote catalog, add shows and refresh metadata. Search terms and metadata requests go to TMDB. |
+| `CELBOUND_CINEMA=1` | Optional [local playback setup](playback.md) on this computer only. Off by default. Remove the line and recreate the service to disable it. Never add a Real-Debrid token here. |
 | `ANILIST_ENABLED=1` | Enable AniList recommendations and airing times only if you have permission. |
 | `MAL_CLIENT_ID` | Request MyAnimeList scores for matching releases in Discover. |
 | `WIKIDATA_CONTACT_URL` | Use a public HTTPS project support URL for [Wikidata series links](wikidata.md). |

@@ -58,7 +58,7 @@
 }
 .show-metadata,
 .show-readout,
-.show-next small,
+.show-next-copy small,
 .show-ep-meta,
 .show-season-rail small {
   font: 500 var(--caption)/1.4 var(--mono);
@@ -324,12 +324,12 @@
   height: 28px;
   stroke-width: 3;
 }
-.show-next strong,
-.show-next small {
+.show-next-copy strong,
+.show-next-copy small {
   display: block;
   overflow-wrap: anywhere;
 }
-.show-next strong {
+.show-next-copy strong {
   font-size: var(--subhead);
   line-height: 1.18;
 }
@@ -536,4 +536,39 @@
   .show-setting-buttons button::after {
     transition: transform 190ms cubic-bezier(0.17, 0.78, 0.24, 1);
   }
+}
+
+.show-next-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  border-top: 1px solid var(--ink);
+  padding: var(--space-3) clamp(16px, 3vw, 36px) var(--space-4);
+  background: color-mix(in srgb, var(--paper) 42%, var(--stock));
+}
+.show-next-panel .show-next-window {
+  grid-column: 1 / -1;
+}
+.show-next-panel .show-next {
+  display: grid;
+  grid-template-columns: 1fr;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+.show-next-panel .show-next-tick,
+.show-next-panel .show-next-saving {
+  grid-column: 1;
+}
+.show-next-panel .show-next-tick {
+  background: var(--stock);
+  color: var(--ink);
+}
+.show-next-panel .show-next:focus-visible {
+  outline-offset: 3px;
+}
+.show-next-panel .show-next:enabled:is(:hover, :focus-visible) .show-next-tick {
+  background: var(--ink);
+  color: var(--paper);
 }

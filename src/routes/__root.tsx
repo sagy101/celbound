@@ -1,3 +1,5 @@
+import Cinema from "../features/cinema/Cinema";
+import { cinemaEnabled, localCinema } from "../lib/cinema-enabled";
 import { useRouter } from "@tanstack/react-router";
 import {
   resolveSeries,
@@ -62,6 +64,9 @@ function RootComponent() {
   const [appVersion] = useState(() =>
     import.meta.env.SSR ? getAppVersion() : document.documentElement.dataset.appVersion,
   );
+  const [cinema] = useState(() =>
+    import.meta.env.SSR ? cinemaEnabled() : document.documentElement.dataset.cinema === "1",
+  );
   const path = useRouterState({
     select: (state) => state.resolvedLocation?.pathname ?? state.location.pathname,
   });
@@ -119,25 +124,31 @@ function RootComponent() {
     },
   });
   return (
-    <RootDocument appVersion={appVersion}>
+    <RootDocument appVersion={appVersion} cinema={cinema}>
       <ViewingContext value={viewing}>
-        <Shell
-          {...(standalone ? {} : { openSettings })}
-          path={path}
-          date={date}
-          shortcuts={<Navigation notice={notice} />}
+        <Cinema
+          enabled={
+            cinema && path !== "/login" && (import.meta.env.SSR || localCinema(location.hostname))
+          }
         >
-          <WatchFeedback chapter={path}>
-            <EntryMemory entry={visit ?? entry}>
-              <AddFeedback entry={entry}>
-                <Outlet />
-              </AddFeedback>
-            </EntryMemory>
-          </WatchFeedback>
-          {path !== "/login" && (standalone || opened) && (
-            <SettingsSheet account={account} standalone={standalone} appVersion={appVersion} />
-          )}
-        </Shell>
+          <Shell
+            {...(standalone ? {} : { openSettings })}
+            path={path}
+            date={date}
+            shortcuts={<Navigation notice={notice} />}
+          >
+            <WatchFeedback chapter={path}>
+              <EntryMemory entry={visit ?? entry}>
+                <AddFeedback entry={entry}>
+                  <Outlet />
+                </AddFeedback>
+              </EntryMemory>
+            </WatchFeedback>
+            {path !== "/login" && (standalone || opened) && (
+              <SettingsSheet account={account} standalone={standalone} appVersion={appVersion} />
+            )}
+          </Shell>
+        </Cinema>
       </ViewingContext>
     </RootDocument>
   );
@@ -146,10 +157,17 @@ function RootComponent() {
 function RootDocument({
   children,
   appVersion,
-}: Readonly<{ children: ReactNode; appVersion: string | undefined }>) {
+  cinema,
+}: Readonly<{ cinema: boolean; children: ReactNode; appVersion: string | undefined }>) {
   return (
-    <html lang="en" data-app-version={appVersion}>
+    <html lang="en" data-cinema={cinema ? "1" : undefined} data-app-version={appVersion}>
       <head>
+        {cinema && (
+          <meta
+            httpEquiv="Content-Security-Policy"
+            content="media-src 'self' data: https://*.real-debrid.com"
+          />
+        )}
         <HeadContent />
       </head>
       <body>

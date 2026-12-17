@@ -4,6 +4,8 @@ import {
   directoryObserver,
   type DirectoryObserver,
 } from "./directory-observation";
+import { canAnimate } from "../../ui/effects/motion-policy";
+import { useCinema } from "../cinema/context";
 import { ViewingAction } from "./ViewingAction";
 import { useDialogPress } from "../../ui/use-dialog-press";
 import { CloseButton } from "../../ui/primitives/button";
@@ -23,7 +25,7 @@ interface Lookup {
   load: (id: number) => Promise<Listings>;
 }
 
-function Availability({
+export function Availability({
   id,
   load,
   open,
@@ -131,6 +133,17 @@ function Availability({
   );
 }
 
+// The sheet stays centered as progress and listings arrive. Anchor its fold to the opener.
+function unfold(sheet: HTMLDialogElement, trigger: HTMLButtonElement) {
+  const box = trigger.getBoundingClientRect();
+  const x = String(box.left + box.width / 2 - window.innerWidth / 2);
+  const y = String(box.top + box.height / 2 - window.innerHeight / 2);
+  return sheet.animate(
+    [{ transform: `translate(${x}px, ${y}px) scale(.45, .1)` }, { transform: "none" }],
+    { duration: 190, easing: "cubic-bezier(.16, 1, .3, 1)" },
+  );
+}
+
 export function WhereToWatch({
   id,
   title,
@@ -148,6 +161,23 @@ export function WhereToWatch({
   providers?: string | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const connected = useCinema()?.status === "connected";
+  const fold = useRef<Animation | null>(null);
+  function close() {
+    const sheet = dialog.current;
+    if (!sheet || sheet.inert) return;
+    const motion = fold.current;
+    if (!connected || !motion || !canAnimate()) {
+      sheet.close();
+      return;
+    }
+    sheet.inert = true;
+    motion.onfinish = motion.oncancel = () => {
+      sheet.inert = false;
+      sheet.close();
+    };
+    motion.reverse();
+  }
   const label = useId();
   const press = useDialogPress();
   const scope = season ? title + " · Season " + String(season) : title;
@@ -206,7 +236,10 @@ export function WhereToWatch({
               : undefined,
           );
           onOpen?.();
-          dialog.current?.showModal();
+          const sheet = dialog.current;
+          if (!sheet) return;
+          sheet.showModal();
+          fold.current = connected && canAnimate() ? unfold(sheet, event.currentTarget) : null;
           setOpen(true);
         }}
       >
@@ -218,12 +251,17 @@ export function WhereToWatch({
         className="watch-listings"
         ref={dialog}
         aria-labelledby={label}
+        onCancel={(event) => {
+          if (event.currentTarget !== event.target || !connected) return;
+          event.preventDefault();
+          close();
+        }}
         onClose={(event) => {
           setOpen(event.currentTarget.open);
         }}
       >
         <header>
-          <CloseButton onClick={() => dialog.current?.close()} />
+          <CloseButton onClick={close} />
           <h2 id={label}>{scope}</h2>
         </header>
         {readTarget

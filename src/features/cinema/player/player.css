@@ -1,0 +1,158 @@
+.cinema-player {
+  width: min(calc(100% - var(--space-6)), 58rem);
+  max-width: none;
+  max-height: calc(100dvh - var(--space-6));
+  overscroll-behavior: contain;
+  padding: 0;
+  background: var(--ink);
+  color: var(--paper);
+  border: 2px solid currentColor;
+}
+.cinema-player::backdrop {
+  background: color-mix(in srgb, var(--ink) 72%, transparent);
+}
+.cinema-screen {
+  padding: var(--space-3);
+  overflow-wrap: anywhere;
+}
+.cinema-screen:fullscreen {
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+  background: var(--ink);
+}
+.cinema-screen header,
+.cinema-timeline,
+.cinema-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.cinema-screen header {
+  margin-bottom: var(--space-3);
+}
+.cinema-screen small {
+  color: var(--cyan);
+  font: 500 var(--caption)/1.2 var(--mono);
+}
+.cinema-screen h2 {
+  font: 900 var(--subhead)/1.25 var(--ui);
+}
+.cinema-screen .compact-close,
+.cinema-tools button {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--line);
+}
+.cinema-tools button {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: var(--space-3);
+  font-weight: 700;
+  border-radius: var(--radius-sm);
+}
+.cinema-screen .compact-close:hover,
+.cinema-tools button:hover,
+.cinema-toggle:hover {
+  background: var(--canary);
+  color: var(--ink);
+}
+.cinema-stage:not([hidden]) {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-rows: minmax(6rem, 1fr) auto;
+  column-gap: var(--space-2);
+  flex: 1;
+}
+.cinema-stage video {
+  grid-column: 1 / -1;
+  display: block;
+  width: 100%;
+  min-height: 0;
+  aspect-ratio: 16/9;
+  max-height: 60dvh;
+  object-fit: contain;
+}
+.cinema-screen:fullscreen video {
+  max-height: none;
+  height: 100%;
+}
+.cinema-toggle {
+  position: static;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  color: var(--canary);
+  background: var(--ink);
+  font-weight: 900;
+  border: 0;
+}
+/* Keep the control in the timeline. Its hit area also covers the picture. */
+.cinema-toggle::before {
+  content: "";
+  position: absolute;
+  grid-area: 1 / 1 / 2 / -1;
+  inset: 0;
+  cursor: pointer;
+}
+.cinema-toggle svg {
+  fill: currentColor;
+}
+.cinema-message {
+  display: grid;
+  grid-template-rows: 0fr;
+}
+.cinema-message[data-open="true"] {
+  grid-template-rows: 1fr;
+}
+.cinema-message > div {
+  overflow: hidden;
+  min-height: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cinema-message {
+    transition: grid-template-rows 180ms ease-out;
+  }
+  .cinema-toggle > * {
+    animation: cinema-press 180ms ease-out;
+  }
+  @keyframes cinema-press {
+    from {
+      scale: 1.25;
+      rotate: -8deg;
+    }
+  }
+}
+.cinema-screen p:not(:empty) {
+  margin: var(--space-2) 0;
+  color: var(--canary);
+  font-weight: 700;
+}
+.cinema-timeline {
+  font: 500 var(--caption)/1.2 var(--mono);
+}
+.cinema-timeline input {
+  margin: 0;
+  accent-color: var(--canary);
+  flex: 1;
+  min-width: 44px;
+  height: 44px;
+}
+.cinema-tools {
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+.cinema-screen .playback-choices {
+  border-top: 1px solid var(--line);
+}
+.cinema-screen .playback-choices svg {
+  color: var(--canary);
+}
+@media (prefers-reduced-motion: reduce) {
+  .cinema-player:focus-within {
+    border-color: var(--cyan);
+  }
+}

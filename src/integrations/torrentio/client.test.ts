@@ -1,0 +1,205 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { cinemaSelected } from "../../tests/cinema-fixture";
+import { discoverEpisode } from "./client";
+
+const series = {
+  id: 3111,
+  name: "Sky Courier",
+  original_name: "空便",
+  first_air_date: "2024-03-01",
+  seasons: [{ id: 77, season_number: 1 }],
+  external_ids: { id: 3111, imdb_id: "tt1234567" },
+};
+const reverse = { tv_results: [{ id: 3111 }], movie_results: [], tv_episode_results: [] };
+const episode = { id: 31112, episode_number: 2, season_number: 1 };
+const season = { id: 77, season_number: 1, episodes: [episode] };
+const filename = "Sky.Courier.2024.S01E02.1080p.mp4";
+const hint = {
+  infoHash: "B".repeat(40),
+  fileIdx: 2,
+  title: "Season 1\n👤 300 💾 1.0 GB",
+  sources: ["tracker:https://example.invalid/"],
+  behaviorHints: { filename, videoSize: 10_000_000 },
+};
+const fetchFixture = vi.fn<typeof fetch>();
+beforeEach(() => {
+  vi.stubEnv("TMDB_API_TOKEN", "test-token");
+  vi.stubGlobal("fetch", fetchFixture.mockReset());
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+function metadata() {
+  fetchFixture
+    .mockResolvedValueOnce(Response.json(series))
+    .mockResolvedValueOnce(Response.json(reverse))
+    .mockResolvedValueOnce(Response.json(season));
+}
+
+it("checks the exact catalog episode and reverse IMDb mapping, then discloses only public coordinates", async () => {
+  metadata();
+  fetchFixture.mockResolvedValueOnce(
+    Response.json({
+      streams: [hint, { ...hint, infoHash: hint.infoHash.toLowerCase() }],
+    }),
+  );
+  expect(await discoverEpisode(cinemaSelected)).toEqual({
+    status: "matches",
+    candidates: [
+      {
+        hash: "b".repeat(40),
+        fileIndex: 2,
+        filename,
+        bytes: 10_000_000,
+        seeders: null,
+        observedAt: null,
+      },
+    ],
+  });
+  expect(
+    fetchFixture.mock.calls.map(([url]) => (url instanceof Request ? url.url : String(url))),
+  ).toEqual([
+    "https://api.themoviedb.org/3/tv/3111?append_to_response=external_ids",
+    "https://api.themoviedb.org/3/find/tt1234567?external_source=imdb_id",
+    "https://api.themoviedb.org/3/tv/3111/season/1",
+    "https://torrentio.strem.fun/stream/series/tt1234567:1:2.json",
+  ]);
+  expect(fetchFixture.mock.calls[3]?.[1]).toMatchObject({
+    headers: { Accept: "application/json" },
+    credentials: "omit",
+    redirect: "error",
+  });
+});
+it.each([{ season: 0 }, { episode: 0 }, { episodeId: -1 }, { showId: 1.2 }])(
+  "rejects specials or invalid coordinates %o before metadata lookup",
+  async (input) => {
+    expect(await discoverEpisode({ ...cinemaSelected, ...input })).toEqual({ status: "unmapped" });
+    expect(fetchFixture).not.toHaveBeenCalled();
+  },
+);
+it.each([
+  [{ ...series, id: 17 }],
+  [{ ...series, external_ids: { id: 17, imdb_id: "tt1234567" } }],
+  [{ ...series, external_ids: { imdb_id: null } }],
+  [{ ...series, seasons: [...series.seasons, ...series.seasons] }],
+  [{ ...series, seasons: [...series.seasons, { id: 77, season_number: 2 }] }],
+  [series, { ...reverse, tv_results: [{ id: 17 }] }],
+  [series, { ...reverse, tv_results: [{ id: 3111 }, { id: 17 }] }],
+  [series, { ...reverse, movie_results: [{ id: 3111 }] }],
+  [series, { ...reverse, tv_season_results: [{ id: 77 }] }],
+  [series, reverse, { ...season, id: 3 }],
+  [series, reverse, { ...season, season_number: 2 }],
+  [series, reverse, { ...season, episodes: [{ ...episode, id: 17 }] }],
+  [series, reverse, { ...season, episodes: [{ ...episode, episode_number: 14 }] }],
+  [series, reverse, { ...season, episodes: [{ ...episode, season_number: 2 }] }],
+  [series, reverse, { ...season, episodes: [episode, episode] }],
+  [series, reverse, { ...season, episodes: [episode, { ...episode, episode_number: 14 }] }],
+])("stops before discovery when catalog identities conflict %#", async (...responses) => {
+  for (const body of responses) fetchFixture.mockResolvedValueOnce(Response.json(body));
+  expect(await discoverEpisode(cinemaSelected)).toEqual({ status: "unmapped" });
+  expect(fetchFixture).toHaveBeenCalledTimes(responses.length);
+});
+it("never falls back to arbitrary files, URLs, ambiguous packs, or contradictory duplicates", async () => {
+  metadata();
+  const other = { ...hint, infoHash: "c".repeat(40) };
+  fetchFixture.mockResolvedValueOnce(
+    Response.json({
+      streams: [
+        hint,
+        { ...hint, behaviorHints: { filename: "Sky.Courier.2024.S01E01.mp4" } },
+        other,
+        { ...other, behaviorHints: { filename, videoSize: 44 } },
+        { ...hint, fileIdx: -1 },
+        { ...hint, fileIdx: undefined },
+        { ...hint, infoHash: "bad" },
+        { ...hint, fileIdx: 3, url: "https://example.invalid/" },
+        { ...hint, fileIdx: 4, externalUrl: "https://example.invalid/" },
+        { ...hint, fileIdx: 5, ytId: "embed" },
+        { ...hint, fileIdx: 6, behaviorHints: undefined, title: filename },
+        { ...hint, fileIdx: 7, behaviorHints: { filename: "Sky.Courier.2024.S01E01-E04.mp4" } },
+        { ...hint, fileIdx: 8, title: "Sky Courier S01E03" },
+        { ...hint, fileIdx: 9, title: "<script>alert()</script>" },
+      ],
+    }),
+  );
+  expect(await discoverEpisode(cinemaSelected)).toEqual({ status: "empty" });
+});
+it("keeps a clean file without a size, ignores display numbers and rejects its invalid neighbor", async () => {
+  metadata();
+  fetchFixture.mockResolvedValueOnce(
+    Response.json({
+      streams: [null, { ...hint, behaviorHints: { filename } }],
+    }),
+  );
+  expect(await discoverEpisode(cinemaSelected)).toMatchObject({
+    status: "matches",
+    candidates: [{ bytes: null, seeders: null, observedAt: null }],
+  });
+});
+it.each([
+  new Response("secret", { status: 429 }),
+  new Response("secret", { status: 503 }),
+  new Response('{"streams":[]}'),
+  new Response("bad payload", { headers: { "Content-Type": "application/json" } }),
+  Response.json({ streams: Array.from({ length: 501 }, () => null) }),
+  Response.json({ streams: [hint], extra: "a".repeat(1_100_000) }),
+  Response.json({ error: "secret" }),
+])("reports a bounded failure without provider details %#", async (response) => {
+  metadata();
+  fetchFixture.mockResolvedValueOnce(response);
+  expect(await discoverEpisode(cinemaSelected)).toEqual({ status: "unavailable" });
+});
+it("does not continue after cancellation or retry a failed provider", async () => {
+  const controller = new AbortController();
+  fetchFixture.mockImplementationOnce(() => {
+    controller.abort();
+    return Promise.resolve(Response.json(series));
+  });
+  expect(await discoverEpisode(cinemaSelected, controller.signal)).toEqual({ status: "cancelled" });
+  expect(fetchFixture).toHaveBeenCalledOnce();
+  expect(await discoverEpisode(cinemaSelected, controller.signal)).toEqual({ status: "cancelled" });
+  expect(fetchFixture).toHaveBeenCalledOnce();
+  metadata();
+  fetchFixture.mockRejectedValueOnce(new TypeError("private"));
+  expect(await discoverEpisode(cinemaSelected)).toEqual({ status: "unavailable" });
+  expect(fetchFixture).toHaveBeenCalledTimes(5);
+});
+it.each([
+  "Season 2",
+  "S02",
+  "S01E02-03",
+  "S01E02E03",
+  "Split Cour 2",
+  "Part 2",
+  "Episode 3",
+  "Special",
+  "1x03",
+  "S01E02 Trailer",
+])("rejects contradictory index description %s", async (description) => {
+  metadata();
+  fetchFixture.mockResolvedValueOnce(Response.json({ streams: [{ ...hint, description }] }));
+  expect(await discoverEpisode(cinemaSelected)).toEqual({ status: "empty" });
+});
+it("rejects a malformed public identifier without issuing a follow-up request", async () => {
+  fetchFixture.mockResolvedValueOnce(
+    Response.json({ ...series, external_ids: { imdb_id: "tt1234567?secret" } }),
+  );
+  expect(await discoverEpisode(cinemaSelected)).toEqual({ status: "unavailable" });
+  expect(fetchFixture).toHaveBeenCalledOnce();
+});
+it("preserves a valid explicit file in a season pack without admitting a sibling", async () => {
+  metadata();
+  fetchFixture.mockResolvedValueOnce(
+    Response.json({
+      streams: [
+        { ...hint, fileIdx: 1, behaviorHints: { filename: "Sky.Courier.2024.S01E01.mp4" } },
+        { ...hint, title: "Season 1 S01E02" },
+      ],
+    }),
+  );
+  expect(await discoverEpisode(cinemaSelected)).toMatchObject({
+    status: "matches",
+    candidates: [{ fileIndex: 2 }],
+  });
+});

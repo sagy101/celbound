@@ -1,0 +1,104 @@
+.cinema-source {
+  width: min(28rem, 100% - var(--space-6));
+  max-width: none;
+  max-height: calc(100dvh - var(--space-6));
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+  border: 0;
+  border-top: var(--space-2) solid var(--cyan);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--ink);
+  font: 700 var(--body)/1.4 var(--ui);
+  overflow-wrap: anywhere;
+}
+.cinema-source::backdrop {
+  background: color-mix(in srgb, var(--ink) 77%, transparent);
+}
+.cinema-source header,
+.cinema-source label {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.cinema-source header {
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+.cinema-source small {
+  font: 500 var(--caption)/1.3 var(--mono);
+}
+.cinema-source h2 {
+  font: 900 var(--subhead)/1.2 var(--ui);
+  padding-bottom: var(--space-3);
+  border-bottom: 2px solid;
+}
+.cinema-source p,
+.cinema-source progress,
+.cinema-source label,
+.cinema-source > button {
+  width: 100%;
+  margin-top: var(--space-3);
+}
+.cinema-source label {
+  min-height: 44px;
+  padding: var(--space-3);
+  border: 1px solid;
+  background: var(--cyan);
+  box-shadow: 2px 2px var(--ink);
+  cursor: pointer;
+}
+.cinema-source progress,
+.cinema-source input {
+  accent-color: var(--ink);
+}
+.cinema-source input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  color-scheme: light;
+}
+.cinema-source > button {
+  background: var(--ink);
+  color: var(--canary);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sm);
+  font-weight: 900;
+}
+.cinema-source > button:disabled {
+  color: var(--line);
+  background: var(--pulp);
+}
+.cinema-source > button:enabled:hover {
+  color: var(--ink);
+  background: var(--canary);
+}
+.cinema-source :focus-visible {
+  outline-color: var(--ink);
+}
+.cinema-source [role="status"] span {
+  display: block;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cinema-source [role="status"] span {
+    animation: cinema-print 190ms ease-out;
+  }
+  .cinema-source label + button {
+    transition:
+      color 160ms,
+      background-color 160ms,
+      box-shadow 160ms;
+  }
+  .cinema-source label + button:enabled {
+    box-shadow: 2px 2px var(--cyan);
+  }
+  @keyframes cinema-print {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}

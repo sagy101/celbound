@@ -337,3 +337,36 @@
     }
   }
 }
+
+.weekly-cover .episode-actions {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+/* Clear the story link covering the rest of the print. */
+.weekly-cover .episode-actions .playback-strip {
+  z-index: 2;
+  scroll-margin-block-end: calc(
+    108px + var(--watch-stack-height, 0px) + env(safe-area-inset-bottom)
+  );
+}
+.weekly-cover .episode-actions .tick {
+  position: relative;
+  inset: auto;
+  width: 48px;
+  height: 48px;
+  box-shadow: 2px 2px var(--ink);
+}
+.weekly-cover .card-body:has(.episode-actions) h3 {
+  margin-right: 0;
+}
+
+.weekly-cover .card-body:has(.episode-actions) .episode-facts {
+  flex-wrap: wrap;
+}
+/* Saving previews the next title. The elapsed time belongs to the outgoing episode. */
+.weekly-cover .stock-card:has(.watch-saving) .playback-strip {
+  visibility: hidden;
+}

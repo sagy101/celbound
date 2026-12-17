@@ -1,0 +1,123 @@
+import type { useSaves } from "./use-saves";
+import { useEffect, useRef, useState } from "react";
+import { episodeCode } from "../show/components/show-print";
+import type { Device } from "./connection";
+import { RealDebridError } from "../../integrations/real-debrid/transport";
+import type { PlaybackTarget } from "../../lib/cinema";
+import { deliverEpisode, resolveEpisode, type PickedFile } from "./resolve";
+import type { SourceStatus } from "./SourceSheet";
+
+type Movie = NonNullable<Awaited<ReturnType<typeof deliverEpisode>>>;
+interface Opening {
+  trigger: HTMLElement;
+  target: PlaybackTarget;
+  title: string;
+  directory: boolean;
+  file?: PickedFile;
+  status: SourceStatus;
+  progress?: number;
+  movie?: Movie & { actions: ReturnType<ReturnType<typeof useSaves>["forSession"]> };
+}
+
+export function useSource(
+  client: Device | null,
+  attach: ReturnType<typeof useSaves>["forSession"],
+) {
+  const [ready, verify] = useState<PlaybackTarget | null>(null);
+  useEffect(() => {
+    if (!ready) return;
+    const timer = setTimeout(() => {
+      verify(null);
+    }, 600000);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [ready]);
+  const [source, set] = useState<Opening | null>(null);
+  const operation = useRef<AbortController | null>(null);
+  function cancel() {
+    operation.current?.abort();
+  }
+  function close() {
+    cancel();
+    set(null);
+  }
+  useEffect(
+    () => () => {
+      operation.current?.abort();
+    },
+    [],
+  );
+  async function open(target: PlaybackTarget, trigger: HTMLElement) {
+    if (!client) return;
+    cancel();
+    const controller = new AbortController();
+    operation.current = controller;
+    const signal = AbortSignal.any([controller.signal, client.client.signal]);
+    const title = episodeCode(target.season, target.episode);
+    const request = {
+      target,
+      title,
+      trigger,
+      directory: !!trigger.closest("dialog.watch-listings[open]"),
+    };
+    verify(null);
+    set({ ...request, status: "searching" });
+    try {
+      const file = await resolveEpisode(client, target, signal);
+      if (signal.aborted) return;
+      if (typeof file === "string") {
+        set({ ...request, status: file });
+        return;
+      }
+      if (file.action === "ready") verify(target);
+      set({ ...request, status: file.action, file, title: title + " · " + file.title });
+    } catch {
+      if (!signal.aborted) set({ ...request, status: "failed" });
+    }
+  }
+  async function play() {
+    if (!client || !source?.file || !operation.current || source.status !== source.file.action)
+      return;
+    const signal = AbortSignal.any([operation.current.signal, client.client.signal]);
+    const { trigger, target, title } = source;
+    const request = { trigger, target, title, directory: source.directory };
+    set({ ...request, status: "opening" });
+    try {
+      const movie = await deliverEpisode(client, source.file, signal, (progress) => {
+        if (!signal.aborted) set({ ...request, status: "opening", progress });
+      });
+      if (signal.aborted) return;
+      verify(movie ? target : null);
+      set(
+        movie
+          ? {
+              ...request,
+              status: "ready",
+              movie: { ...movie, actions: attach(movie.session, target) },
+            }
+          : { ...request, status: "stale" },
+      );
+    } catch (error) {
+      if (signal.aborted) return;
+      verify(null);
+      set({
+        ...request,
+        status:
+          error instanceof RealDebridError && error.code === "reconcile" ? "reconcile" : "failed",
+      });
+    }
+  }
+  return {
+    source,
+    open,
+    play,
+    cancel,
+    close,
+    ready,
+    reset: () => {
+      verify(null);
+      close();
+    },
+  };
+}

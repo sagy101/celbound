@@ -9,6 +9,7 @@ import { type ShowAction, type ShowChangeResult, useShowActions } from "./show-a
 import { stockFor } from "./show-print";
 import "./show.css";
 import "./season-guide.css";
+import { useShowPlayback } from "./show-playback";
 import { useWatchMotion } from "./watch-motion";
 
 export type { ShowAction } from "./show-actions";
@@ -108,6 +109,7 @@ export function ShowPage({
   const confirmed = ordered.find((e) => isReadyEpisode(e, today));
   const { article, change } = useWatchMotion(show, confirmed, today, onChange);
   const { run, pending, feedback } = useShowActions(show, change);
+  const playback = useShowPlayback(show, today, pending !== null);
   const episodes = ordered.map((e) =>
     pending?.kind === "episode" && pending.episodeId === e.tmdbId
       ? { ...e, watched: pending.watched }
@@ -124,6 +126,7 @@ export function ShowPage({
         finish={finish}
         streaming={streaming}
         readTrailer={readTrailer}
+        playback={confirmed && playback?.(confirmed.seasonNumber)(confirmed)}
         next={confirmed}
         saving={pending?.kind === "episode" && pending.episodeId === confirmed?.tmdbId}
         pending={pending !== null}
@@ -132,6 +135,7 @@ export function ShowPage({
         }}
       />
       <SeasonGuide
+        playback={playback}
         seasonStreaming={seasonStreaming}
         seriesName={show.name}
         episodes={episodes}

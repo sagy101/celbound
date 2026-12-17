@@ -448,3 +448,63 @@
 .show-season-heading > .watch-directory::after {
   content: none;
 }
+
+.show-episodes:has(.episode-play) {
+  grid-template-columns: max-content minmax(0, 1fr) 44px 44px;
+  column-gap: var(--space-2);
+}
+.show-episodes:has(.episode-play) .show-episode {
+  gap: 0 var(--space-2);
+  padding-block: var(--space-4);
+  align-items: center;
+}
+.show-episodes:has(.episode-play) .show-ep-info {
+  grid-row: 1;
+  grid-column: 2;
+}
+.show-episodes:has(.episode-play) .show-ep-info h4 {
+  font-size: var(--body);
+}
+.show-episodes:has(.episode-play) .show-number {
+  align-self: start;
+}
+.show-episodes:has(.episode-play) .show-ep-meta time + span:not(.show-source)::before {
+  content: "· ";
+}
+.show-episodes:has(.episode-play) [data-future="true"] time::before {
+  content: "Airs ";
+}
+.show-episode .episode-play {
+  grid-column: -3;
+  grid-row: 1 / 3;
+}
+.show-episodes:has(.episode-play) .show-episode-tick {
+  grid-row: 1 / 3;
+}
+.show-episode:has(.playback-elapsed) {
+  background: color-mix(in srgb, var(--stock) 8%, transparent);
+  box-shadow:
+    -6px 0 var(--ink),
+    -9px 0 var(--stock);
+}
+.show-episode .playback-elapsed {
+  grid-area: 2 / 2;
+  margin-top: var(--space-1);
+}
+@container guide (width < 18rem) {
+  .show-episodes:has(.episode-play) {
+    grid-template-columns: minmax(0, 1fr) 44px 44px;
+  }
+  .show-episodes:has(.episode-play) .show-ep-info {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    margin-top: var(--space-2);
+  }
+  .show-episodes:has(.episode-play) :is(.episode-play, .show-episode-tick) {
+    grid-row: 1;
+  }
+  .show-episode .playback-elapsed {
+    grid-row: 3;
+    grid-column: 1 / -1;
+  }
+}

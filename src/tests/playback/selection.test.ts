@@ -1,0 +1,98 @@
+import { expect, it } from "vitest";
+import type { VideoCandidate } from "../../lib/cinema";
+import { rankCandidates } from "../../domain/playback/selection";
+
+const now = 1_800_000_000_000;
+function row(
+  fileIndex: number,
+  seeders: number | null,
+  ready = false,
+  observedAt: number | null = now,
+) {
+  const candidate: VideoCandidate = {
+    fileIndex,
+    hash: "a".repeat(40),
+    filename: "Sky.Courier.2024.S01E02.mp4",
+    bytes: 500_000_000,
+    seeders,
+    observedAt,
+  };
+  return { candidate, ready };
+}
+
+const pool = [
+  row(0, 0, true),
+  row(1, null, true),
+  row(2, 1),
+  row(3, 4),
+  row(4, 5),
+  row(5, 9),
+  row(6, 10),
+  row(7, 0),
+  row(8, null),
+  row(9, 100, false, now - 3_600_000),
+  row(10, 10, false, null),
+  row(11, 10, false, now + 1),
+  row(12, 2),
+  row(12, 20),
+  row(13, 1, true),
+  row(14, 10),
+  row(14, 10),
+  row(15, 1.5),
+];
+it.each([
+  { minimum: 1, eligible: [13, 0, 1, 6, 14, 5, 4, 3, 2] },
+  { minimum: 5, eligible: [13, 0, 1, 6, 14, 5, 4] },
+  { minimum: 10, eligible: [13, 0, 1, 6, 14] },
+] as const)(
+  "compares the same pool at $minimum seeds, independent of index order",
+  ({ minimum, eligible }) => {
+    for (const rows of [pool, pool.toReversed()]) {
+      expect(rankCandidates(rows, now, minimum).map((file) => file.fileIndex)).toEqual(eligible);
+    }
+  },
+);
+it("prefers practical sizes for equal health and never auto-selects a large dead pack", () => {
+  const small = row(3, 5);
+  const large = row(1, 5);
+  const pack = row(2, 0);
+  large.candidate.bytes = 2_000_000_000;
+  pack.candidate.bytes = 100_000_000_000;
+  expect(rankCandidates([large, pack, small], now)).toEqual([small.candidate, large.candidate]);
+});
+it("does not resolve a file conflict by trusting readiness", () => {
+  const impostor = row(1, 1, true);
+  impostor.candidate.filename = "Sky.Courier.2024.S01E01.mp4";
+  expect(rankCandidates([row(1, 1), impostor], now)).toEqual([]);
+});
+it("uses resolution then hash for otherwise tied files, with unknown sizes last", () => {
+  const low = row(1, 5);
+  low.candidate.filename = "Sky.Courier.2024.S01E02.480p.mp4";
+  const high = row(2, 5);
+  high.candidate.filename = "Sky.Courier.2024.S01E02.1080p.mp4";
+  const missing = row(3, 5);
+  missing.candidate.bytes = null;
+  const other = row(1, 5);
+  other.candidate.hash = "b".repeat(40);
+  other.candidate.filename = low.candidate.filename;
+  for (const rows of [
+    [missing, low, high, other],
+    [other, high, low, missing],
+  ]) {
+    expect(rankCandidates(rows, now)).toEqual([
+      high.candidate,
+      low.candidate,
+      other.candidate,
+      missing.candidate,
+    ]);
+  }
+});
+it("keeps the 15 minute freshness boundary and rejects conflicting timestamps", () => {
+  const edge = row(1, 5, false, now - 900_000);
+  expect(
+    rankCandidates(
+      [edge, row(2, 5, false, now - 900_001), row(3, 5), row(3, 5, false, now - 1)],
+      now,
+    ),
+  ).toEqual([edge.candidate]);
+});

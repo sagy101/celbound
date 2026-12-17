@@ -497,3 +497,46 @@ it("keeps provider text private and requires an explicit provider grant on both 
   expect(summary.stdout + summary.stderr + result.stdout + result.stderr).not.toMatch(privateText);
   expect(readFileSync(join(output, "events.jsonl"), "utf8")).toContain(synopsis);
 });
+
+it("exports Cinema only with the matching grant and never exposes playback on readiness", () => {
+  const { root, db, period, output } = observed();
+  const id = randomUUID();
+  const payload = {
+    kind: "cinema",
+    tmdbId: 983742,
+    episodeId: 789012,
+    event: "pause",
+    position: 9,
+    duration: 64,
+    mode: "ranges",
+    rewatch: false,
+    completion: null,
+  };
+  db.prepare("INSERT INTO kv VALUES(?,?)").run(
+    "research/event/" + id,
+    JSON.stringify({
+      version: 1,
+      id,
+      at: period.since,
+      interval: period.id,
+      scope: "cinema",
+      payload,
+    }),
+  );
+  db.exec(
+    "UPDATE kv SET value=json_set(value,'$.intervals[0].count',3) WHERE key='research/control'",
+  );
+  expect(run("export", root, output).status).toBe(1);
+  db.prepare("INSERT INTO kv VALUES(?,?)").run("research/cinema/" + period.id, "1");
+  const summary = run("readiness", root);
+  expect(summary.status, summary.stderr).toBe(0);
+  expect(JSON.parse(summary.stdout)).toMatchObject({
+    events: 3,
+    intervals: [{ cinema: true, views: 1 }],
+  });
+  expect(summary.stdout).not.toMatch(/789012|pause|position/);
+  const result = run("export", root, output);
+  expect(result.status, result.stderr).toBe(0);
+  expect(readFileSync(join(output, "events.jsonl"), "utf8")).toContain("789012");
+  expect(readFileSync(join(output, "analysis.json"), "utf8")).not.toContain("789012");
+});

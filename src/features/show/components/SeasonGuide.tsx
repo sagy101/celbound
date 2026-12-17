@@ -5,6 +5,7 @@ import { flushSync } from "react-dom";
 import { useEntryText } from "../../../ui/entry-memory";
 import { Icon } from "../../../ui/primitives/icon";
 import type { LibraryEpisode } from "../types";
+import type { useShowPlayback } from "./show-playback";
 import type { ShowAction } from "./show-actions";
 import { episodeCode } from "./show-print";
 
@@ -14,11 +15,18 @@ const dateFormat = new Intl.DateTimeFormat("en-GB", {
   year: "numeric",
   timeZone: "UTC",
 });
-const sources = { manual: "Manual", crunchyroll: "Crunchyroll", import: "Import" };
+const sources = {
+  manual: "Manual",
+  crunchyroll: "Crunchyroll",
+  import: "Import",
+  measured: "Measured",
+  estimated: "Estimated",
+};
 type Episode = LibraryEpisode;
 type Run = (action: ShowAction) => void;
 function EpisodeRow({
   children,
+  playback,
   episode: e,
   bind,
   bookmark,
@@ -28,6 +36,7 @@ function EpisodeRow({
   saving,
 }: {
   children?: ReactNode;
+  playback?: ReactNode;
   episode: Episode;
   bind: ReturnType<typeof useEpisodePress>;
   bookmark: Ref<HTMLHeadingElement>;
@@ -63,6 +72,7 @@ function EpisodeRow({
           {e.source && <span className="show-source">{sources[e.source]}</span>}
         </div>
       </div>
+      {playback}
       <button
         type="button"
         className="show-episode-tick"
@@ -96,6 +106,7 @@ export type SeasonStreaming = (season: number, pin: () => void) => ReactNode;
 
 export function SeasonGuide({
   seriesName,
+  playback,
   seasonStreaming,
   episodes,
   current,
@@ -106,6 +117,7 @@ export function SeasonGuide({
   run,
 }: {
   seriesName: string;
+  playback?: ReturnType<typeof useShowPlayback>;
   seasonStreaming?: SeasonStreaming | undefined;
   episodes: Episode[];
   current: number | undefined;
@@ -150,6 +162,7 @@ export function SeasonGuide({
       ? undefined
       : (regularFirst.find((n) => String(n) === selection) ?? current);
   const visible = selected === undefined ? undefined : groups.get(selected);
+  const seasonPlayback = selected === undefined ? undefined : playback?.(selected);
   const bind = useEpisodePress(pending, visible);
   const seen = visible?.filter((e) => e.watched).length;
   const label = (s: number) => (s === 0 ? "Specials" : `Season ${String(s)}`);
@@ -277,6 +290,9 @@ export function SeasonGuide({
                 <EpisodeRow
                   key={e.tmdbId}
                   bookmark={next === e ? bookmark : null}
+                  playback={seasonPlayback?.(e, () => {
+                    select(String(selected));
+                  })}
                   episode={e}
                   bind={bind}
                   today={today}

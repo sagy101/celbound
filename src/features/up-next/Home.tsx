@@ -1,3 +1,5 @@
+import { useCinema } from "../cinema/context";
+import { episodePlay } from "../cinema/controls/EpisodePlay";
 import type { PointerEvent } from "react";
 import type { EpisodeReceipt } from "../show/tracking";
 import { ScreentoneBloom } from "../../ui/effects/screentone-bloom";
@@ -37,6 +39,7 @@ function targetOf(item: EpisodePrint) {
   return item.showHref ?? item.id;
 }
 export function Home({ feed, save, restore, onKeyboardUndoAway }: Props) {
+  const cinema = useCinema();
   const { feedback, begin, finish, pending, queueReturn } = useWatchFeedback();
   const { cover, prepare, noteInteraction } = useQueueMotion(
     feed.queue,
@@ -149,6 +152,25 @@ export function Home({ feed, save, restore, onKeyboardUndoAway }: Props) {
   });
   const arrivals = feed.arrivals.filter((item) => !marking(item));
   const busy = cards.filter((item) => pending(targetOf(item))).map((item) => item.id);
+  const playback =
+    cinema?.status === "connected"
+      ? feed.queue.map(({ current, expected, ambiguous }) => {
+          if (ambiguous) return null;
+          return episodePlay(
+            cinema,
+            {
+              showId: expected.showId,
+              episodeId: Number(current.id),
+              addedAt: expected.addedAt,
+              season: current.season,
+              episode: current.episode,
+              intent: "queue",
+            },
+            !!pending(targetOf(current)),
+            { showName: current.show },
+          );
+        })
+      : undefined;
   if (feed.empty && feed.catalogConfigured === false)
     return (
       <section className="issue-section issue-empty">
@@ -175,6 +197,7 @@ export function Home({ feed, save, restore, onKeyboardUndoAway }: Props) {
             <ContinueWatching
               episodes={cards}
               pendingIds={busy}
+              playback={playback}
               saving={saving}
               onWatch={(id) => {
                 const item = cards.find((c) => c.id === id);

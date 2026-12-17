@@ -1,3 +1,4 @@
+import { useCinema } from "../cinema/context";
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { TrailerInteraction } from "../research/exposure-event";
 import { cancelOnInput } from "../../ui/focus-visible";
@@ -96,15 +97,16 @@ export function Trailer({
   onStart: (() => void) | undefined;
   onTrailer?: ((kind: TrailerInteraction) => void) | undefined;
 }) {
+  const externalOnly = useCinema()?.status === "connected";
   const [state, setState] = useState<
     "closed" | "opening" | "mounted" | "loaded" | "small" | "stalled"
-  >(start ? "opening" : "closed");
+  >(start && !externalOnly ? "opening" : "closed");
   // Keep the originating placement and consent until this request settles.
-  const pending = useRef(start ? onTrailer : undefined);
+  const pending = useRef(start && !externalOnly ? onTrailer : undefined);
   const [responded, setResponded] = useState(false);
   // A catalog correction must not pass the original Play gesture to a new clip.
   const [source, setSource] = useState(url);
-  if (source !== url) {
+  if (source !== url || (externalOnly && state !== "closed")) {
     setSource(url);
     setResponded(false);
     setState("closed");
@@ -160,39 +162,43 @@ export function Trailer({
             positionFallback(screening.current, event.target);
         }}
       >
-        <button
-          id={clip + (open ? "-close" : "-play")}
-          type="button"
-          aria-expanded={open}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && event.repeat) event.preventDefault();
-          }}
-          onClick={(event) => {
-            if (!open) {
-              pending.current =
-                event.isTrusted && !event.defaultPrevented && document.visibilityState === "visible"
-                  ? onTrailer
-                  : undefined;
-              pending.current?.(responded ? "trailer-replay" : "play");
-              setResponded(false);
-            }
-            // Restore only on an explicit close. Scrolling away, hiding the
-            // tab or opening another dialog must leave the reader in place.
-            const panel = screening.current;
-            if (panel) {
-              const top = panel.getBoundingClientRect().top;
-              if (!open) passage.current = top;
-              else if (passage.current !== null)
-                panel
-                  .closest("dialog")
-                  ?.scrollBy({ top: top - passage.current, behavior: "instant" });
-            }
-            setSkip(false);
-            setState(open ? "closed" : "opening");
-          }}
-        >
-          {open ? "Close trailer" : stalled ? "Retry trailer" : "Play trailer"}
-        </button>
+        {!externalOnly && (
+          <button
+            id={clip + (open ? "-close" : "-play")}
+            type="button"
+            aria-expanded={open}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && event.repeat) event.preventDefault();
+            }}
+            onClick={(event) => {
+              if (!open) {
+                pending.current =
+                  event.isTrusted &&
+                  !event.defaultPrevented &&
+                  document.visibilityState === "visible"
+                    ? onTrailer
+                    : undefined;
+                pending.current?.(responded ? "trailer-replay" : "play");
+                setResponded(false);
+              }
+              // Restore only on an explicit close. Scrolling away, hiding the
+              // tab or opening another dialog must leave the reader in place.
+              const panel = screening.current;
+              if (panel) {
+                const top = panel.getBoundingClientRect().top;
+                if (!open) passage.current = top;
+                else if (passage.current !== null)
+                  panel
+                    .closest("dialog")
+                    ?.scrollBy({ top: top - passage.current, behavior: "instant" });
+              }
+              setSkip(false);
+              setState(open ? "closed" : "opening");
+            }}
+          >
+            {open ? "Close trailer" : stalled ? "Retry trailer" : "Play trailer"}
+          </button>
+        )}
         <a
           id={clip + "-external"}
           href={url}

@@ -2,6 +2,8 @@
 
 Start with the self-hosting release, a Railway account, the [Railway CLI](https://docs.railway.com/cli) and Node.js 24.24.0. Use Bash for the shell commands. This guide sets up one private library behind an HTTPS sign-in. Railway hosts the service and its storage. Review [current prices](https://docs.railway.com/pricing/plans) for compute, network traffic and storage, including backups. Set a budget before deploying. For the first watch, you also need permission to use TMDB and the public anime ID map, plus your own TMDB API Read Access Token. Optional providers can charge separately.
 
+Leave `CELBOUND_CINEMA` unset on Railway. [Optional playback](playback.md) is limited to a browser on the same computer as a local installation. Never upload a Real-Debrid token to the service.
+
 **Before you deploy**, check [backup availability](#protect-the-library) for your workspace. Railway may require a Pro workspace for manual backups and schedules.
 
 ## Prepare the service

@@ -1,0 +1,38 @@
+.cinema-receipt {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 700;
+  border-left: 5px solid var(--cyan);
+}
+.cinema-receipt button {
+  background: var(--ink);
+  color: var(--paper);
+  padding: var(--space-2) var(--space-3);
+  min-height: 44px;
+}
+.cinema-receipt:not(.cinema-screen *) {
+  position: fixed;
+  bottom: 6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(92vw, 28rem);
+  z-index: 30;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cinema-receipt {
+    animation: cinema-stamp 0.24s ease-out;
+  }
+  @keyframes cinema-stamp {
+    from {
+      clip-path: inset(0 100% 0 0);
+    }
+    to {
+      clip-path: inset(0);
+    }
+  }
+}

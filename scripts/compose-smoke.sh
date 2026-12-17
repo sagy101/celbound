@@ -15,7 +15,7 @@ docker tag "$image" "$project-celbound:latest"
 trap 'compose down --volumes >/dev/null; docker image rm "$project-celbound:latest" >/dev/null; cleanup' EXIT
 # A shell belonging to another installation must not supply credentials or enable providers.
 export APP_PASSPHRASE_HASH=invalid SESSION_SECRET=invalid TMDB_API_TOKEN=sentinel
-export R2_BUCKET=sentinel
+export R2_BUCKET=sentinel CELBOUND_CINEMA=1
 compose config --quiet
 compose create --no-build --pull never
 container="$(compose ps --all --quiet celbound)"
@@ -36,12 +36,18 @@ NODE
 compose exec -T --user node celbound node --input-type=module <<'NODE'
 import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-assert.ok(!process.env.TMDB_API_TOKEN && !process.env.R2_BUCKET);
+assert.ok(!process.env.TMDB_API_TOKEN && !process.env.R2_BUCKET && !process.env.CELBOUND_CINEMA);
 assert.equal(process.env.DATA_DIR, "/data");
 writeFileSync("/data/probe", "survived");
 NODE
+# Only an explicit setting in the private file can enable playback setup.
+cp -p "$CELBOUND_ENV" "$private/default.env"
+printf '%s\n' CELBOUND_CINEMA=1 >>"$CELBOUND_ENV"
 compose up --detach --force-recreate --no-build --pull never --wait --wait-timeout 60
 compose exec -T --user node celbound node -e 'require("node:assert/strict").equal(require("node:fs").readFileSync("/data/probe", "utf8"), "survived")'
+
+compose exec -T --user node celbound node -e 'require("node:assert/strict").equal(process.env.CELBOUND_CINEMA, "1")'
+mv "$private/default.env" "$CELBOUND_ENV"
 
 # A first install must refuse an existing project even after its containers are removed.
 refuse_install() {
@@ -62,3 +68,4 @@ refuse_install volume
 test -z "$(compose ps -aq)"
 compose up --detach --no-build --pull never --wait --wait-timeout 60
 compose exec -T --user node celbound node -e 'require("node:assert/strict").equal(require("node:fs").readFileSync("/data/probe", "utf8"), "survived")'
+compose exec -T --user node celbound node -e 'require("node:assert/strict").ok(!process.env.CELBOUND_CINEMA)'

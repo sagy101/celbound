@@ -1,0 +1,67 @@
+import type { Device } from "./connection";
+import type { PlaybackTarget, VideoCandidate } from "../../lib/cinema";
+import { rankCandidates } from "../../domain/playback/selection";
+import { checkChoice, searchEpisode, startEpisode } from "./commands";
+import type { Choice } from "./requests";
+
+export interface PickedFile {
+  title: string;
+  candidate: VideoCandidate;
+  choice: Choice;
+  action: "ready" | "preparable";
+}
+export async function resolveEpisode(
+  { client, headers }: Device,
+  target: PlaybackTarget,
+  signal: AbortSignal,
+) {
+  const lookup = await searchEpisode({ headers, data: target, signal });
+  signal.throwIfAborted();
+  if (lookup.status !== "matches") {
+    if (lookup.status === "stale") return "stale";
+    if (lookup.status === "unavailable" || lookup.status === "cancelled") return "failed";
+    return "missing";
+  }
+  const candidates = lookup.files.map((file) => file.candidate);
+  const ready = await client.ready(candidates, signal);
+  const candidate =
+    ready ??
+    rankCandidates(
+      candidates.map((candidate) => ({ candidate, ready: false })),
+      Date.now(),
+    )[0];
+  if (!candidate) return "missing";
+  const file = lookup.files.find(
+    ({ candidate: row }) => row.hash === candidate.hash && row.fileIndex === candidate.fileIndex,
+  );
+  if (!file) return "failed";
+  return {
+    title: lookup.title,
+    candidate,
+    choice: file.choice,
+    action: ready ? "ready" : "preparable",
+  } satisfies PickedFile;
+}
+
+export async function deliverEpisode(
+  { client, headers }: Device,
+  file: PickedFile,
+  signal: AbortSignal,
+  progress: (n: number) => void,
+) {
+  if (!(await checkChoice({ headers, signal, data: file.choice }))) return null;
+  signal.throwIfAborted();
+  const media =
+    file.action === "ready"
+      ? await client.deliver(file.candidate, signal)
+      : await client.prepare(file.candidate, signal, true, progress);
+  signal.throwIfAborted();
+  const launch = await startEpisode({
+    headers,
+    data: { choice: file.choice, bytes: media.bytes },
+    signal,
+  });
+  signal.throwIfAborted();
+  if (launch?.cut !== media.cut) return null;
+  return { session: launch.session, progress: launch.progress, url: media.url };
+}
