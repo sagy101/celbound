@@ -104,3 +104,25 @@ it.each([false, true])(
     expect(restore).toHaveBeenCalledOnce();
   },
 );
+
+it.each([false, true])(
+  "keeps Undo actionable when an open directory is removed, warning dismissed %s",
+  async (dismissed) => {
+    await page.viewport(360, 800);
+    const { anchor, restore } = render(true);
+    const directory = anchor.closest("dialog");
+    if (!directory) throw Error("Missing directory");
+    await reachable();
+    if (dismissed) await dismiss.click();
+    // Navigation can detach an open dialog without dispatching a close event.
+    expect(directory.open).toBe(true);
+    directory.remove();
+    await expect.element(undo).toBeVisible();
+    if (dismissed) await expect.element(dismiss).not.toBeInTheDocument();
+    else await expect.element(dismiss).toBeVisible();
+    await Promise.all(document.getAnimations().map((animation) => animation.finished));
+    checkHitTarget(undo.element());
+    await undo.click();
+    expect(restore).toHaveBeenCalledOnce();
+  },
+);

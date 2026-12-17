@@ -1,7 +1,7 @@
-import { createMiddleware, createServerFn } from "@tanstack/react-start";
+import { createMiddleware, createServerFn, createServerOnlyFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { readEnv } from "../../lib/env";
-import { cinemaEnabled, localCinema } from "../../lib/cinema-enabled";
+import { cinemaRequestURL } from "../../lib/cinema-enabled";
 import {
   getPlaybackPreferences,
   setPlaybackPreferences,
@@ -14,19 +14,21 @@ import { erasePlayback, listPositions } from "./checkpoint.server";
 import { issueGrant, verifyGrant, revokeGrant } from "./grant.server";
 import { currentChoice, openMovie, saveSample, search } from "./flow.server";
 
-const access = createMiddleware().server(({ request, next }) => {
-  const url = new URL(request.url);
+export const commandContext = createServerOnlyFn((request: Request) => {
+  const url = cinemaRequestURL(request);
   const origin = request.headers.get("origin");
-  if (!cinemaEnabled() || !localCinema(url.hostname) || origin !== url.origin)
+  if (request.method !== "POST" || !origin || origin !== url?.origin)
     throw Error("Playback unavailable");
-  return next({
-    context: {
-      signal: request.signal,
-      tab: request.headers.get("x-cinema-tab") ?? "",
-      account: ownerKey(request.headers.get("cookie") ?? "", readEnv().SESSION_SECRET),
-    },
-  });
+  return {
+    signal: request.signal,
+    tab: request.headers.get("x-cinema-tab") ?? "",
+    account: ownerKey(request.headers.get("cookie") ?? "", readEnv().SESSION_SECRET),
+  };
 });
+
+const access = createMiddleware().server(({ request, next }) =>
+  next({ context: commandContext(request) }),
+);
 
 const scoped = createMiddleware()
   .middleware([access])

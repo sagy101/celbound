@@ -54,8 +54,13 @@ export default defineConfig({
             },
           },
         ],
+        // The router test replaces the generated tree. Eager transforms follow the
+        // original tree to Start's virtual SSR imports before the mock is applied.
+        server: { preTransformRequests: false },
         resolve: { dedupe: ["react", "react-dom", "three"] },
         optimizeDeps: {
+          // The cold dependency scan runs separately from request transforms.
+          exclude: ["@tanstack/react-start/server"],
           include: [
             "react",
             "react-dom/client",

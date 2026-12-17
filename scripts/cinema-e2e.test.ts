@@ -27,6 +27,7 @@ function probe(script: string, wrap = true) {
       PATH: dirname(process.execPath),
       DATA_DIR: "/fixture/private",
       CELBOUND_CINEMA: "0",
+      CELBOUND_CINEMA_ORIGIN: "https://private.invalid",
       TMDB_API_TOKEN: "private",
       ANILIST_ENABLED: "1",
       REAL_DEBRID_TOKEN: "private",
@@ -40,6 +41,7 @@ void test("serves only the fictional series, reverse lookup, season and exact st
     globalThis.fetch = () => { throw Error("Unexpected network access"); };
     PRELOAD;
     assert.equal(process.env.CELBOUND_CINEMA,"1");
+    assert.equal(process.env.CELBOUND_CINEMA_ORIGIN,undefined);
     assert.equal(process.env.TMDB_API_TOKEN,"cinema-fixture");
     assert.equal(process.env.ANILIST_ENABLED,undefined);
     assert.equal(process.env.REAL_DEBRID_TOKEN,undefined);
@@ -62,13 +64,31 @@ void test("serves only the fictional series, reverse lookup, season and exact st
   assert.equal(result.status, 0, result.stderr);
 });
 
+void test("pins the disposable hosted server to the fictional HTTPS origin", () => {
+  const result = probe(`
+    import assert from "node:assert/strict";
+    process.env.PORT = "0";
+    PRELOAD;
+    assert.equal(process.env.CELBOUND_CINEMA,"1");
+    assert.equal(process.env.CELBOUND_CINEMA_ORIGIN,"https://celbound.example");
+    await assert.rejects(fetch("https://example.invalid"), /offline/i);
+  `);
+  assert.equal(result.status, 0, result.stderr);
+});
+
 void test("refuses to initialize with a non-disposable database", () => {
   const result = probe("PRELOAD;", false);
   assert.equal(result.status, 1);
   assert.match(result.stderr, /isolated test data/);
 });
 
-for (const key of ["TMDB_API_TOKEN", "CELBOUND_CINEMA", "NITRO_HOST", "DATA_DIR"]) {
+for (const key of [
+  "TMDB_API_TOKEN",
+  "CELBOUND_CINEMA",
+  "CELBOUND_CINEMA_ORIGIN",
+  "NITRO_HOST",
+  "DATA_DIR",
+]) {
   void test("rejects " + key + " injected after isolation", () => {
     const result = probe(`process.env.${key} = "private"; PRELOAD;`);
     assert.equal(result.status, 1);

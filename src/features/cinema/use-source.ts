@@ -14,7 +14,7 @@ interface Opening {
   target: PlaybackTarget;
   title: string;
   destination: ReturnType<typeof recoveryTarget>;
-  file?: PickedFile;
+  files?: PickedFile[];
   status: SourceStatus;
   progress?: number;
   movie?: Movie & { actions: ReturnType<ReturnType<typeof useSaves>["forSession"]> };
@@ -66,27 +66,29 @@ export function useSource(
     verify(null);
     set({ ...request, status: "searching" });
     try {
-      const file = await resolveEpisode(client, target, signal);
+      const result = await resolveEpisode(client, target, signal);
       if (signal.aborted) return;
-      if (typeof file === "string") {
-        set({ ...request, status: file });
+      if (typeof result === "string") {
+        set({ ...request, status: result });
         return;
       }
-      if (file.action === "ready") verify(target);
-      set({ ...request, status: file.action, file, title: title + " · " + file.title });
+      const { files } = result;
+      const status = files[0]?.action ?? "missing";
+      if (status === "ready") verify(target);
+      set({ ...request, status, files, title: title + " · " + result.title });
     } catch {
       if (!signal.aborted) set({ ...request, status: "failed" });
     }
   }
-  async function play() {
-    if (!client || !source?.file || !operation.current || source.status !== source.file.action)
-      return;
+  async function play(index: number) {
+    const file = source?.files?.[index];
+    if (!client || !file || !operation.current || source.status !== file.action) return;
     const signal = AbortSignal.any([operation.current.signal, client.client.signal]);
     const { trigger, target, title, destination } = source;
     const request = { trigger, target, title, destination };
     set({ ...request, status: "opening" });
     try {
-      const movie = await deliverEpisode(client, source.file, signal, (progress) => {
+      const movie = await deliverEpisode(client, file, signal, (progress) => {
         if (!signal.aborted) set({ ...request, status: "opening", progress });
       });
       if (signal.aborted) return;

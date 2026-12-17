@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { CinemaContext, type CinemaAccess } from "./context";
-import { DeliveryRecovery } from "./DeliveryRecovery";
+import { activeDirectory, DeliveryRecovery } from "./DeliveryRecovery";
 import { useSource } from "./use-source";
 import { useConnection } from "./connection";
 import { useSaves } from "./use-saves";
@@ -80,6 +80,9 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
   const access: CinemaAccess = {
     status: device ? "connected" : "setup",
     connect: account.connect,
+    connectSaved: account.connectSaved,
+    hasSaved: account.hasSaved,
+    forget: account.forget,
     disconnect: account.disconnect,
     preferences: account.preferences,
     save: account.save,
@@ -131,7 +134,7 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
   function listings() {
     close();
     // Returning to an already open directory preserves its selection and focus.
-    if (source && !source.destination.directory)
+    if (source && !activeDirectory(source.destination.directory))
       showAlternative({
         target: source.target,
         trigger: source.trigger.isConnected
@@ -162,8 +165,9 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
             onCancel={cancel}
             onListings={listings}
             onClose={close}
-            onPlay={() => {
-              void play();
+            options={source.files?.map(({ candidate }) => candidate)}
+            onPlay={(index) => {
+              void play(index);
             }}
             onRetry={() => {
               void open(source.target, source.trigger);

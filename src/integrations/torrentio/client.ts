@@ -17,7 +17,7 @@ const stream = z.strictObject({
     .string()
     .regex(/^[a-f0-9]{40}$/i)
     .toLowerCase(),
-  fileIdx: z.int().nonnegative(),
+  fileIdx: z.int().min(0).max(499),
   sources: z.array(text).max(100).optional(),
   behaviorHints: z.strictObject({
     filename: z.string().min(1).max(255),
@@ -33,9 +33,12 @@ type Discovery =
   | { status: "unmapped" | "empty" | "unavailable" | "cancelled" };
 
 function consistent(item: z.infer<typeof stream>, target: PlaybackTarget) {
-  const labels = [item.title, item.description, item.name].join(" ");
+  const labels = [item.title, item.description, item.name].join(" ").replaceAll("_", " ");
   if (/\b(?:cour|part|special|trailer|sample|ova|\d{1,2}x\d+)\b/i.test(labels)) return false;
-  if (/s\d+e\d+(?:e\d|\s*[-+]\s*e?\d{1,4}\b)/i.test(labels)) return false;
+  const range = /(?:s\d+e|\b(?:episode|ep|e))[ .-]*\d+(?:e\d|\s*(?:[-+&/,~–—]|to|and)\s*e?\d+\b)/i;
+  // A displayed file size can follow the episode code after a dash.
+  const withoutSizes = labels.replace(/\b\d+(?:[.,]\d+)?\s*[kmgt]i?b\b/gi, " ");
+  if (range.test(withoutSizes)) return false;
   for (const code of labels.matchAll(/\b(?:season|s)[ ._-]*(\d+)(?:e(\d+))?/gi)) {
     if (Number(code[1]) !== target.season || (code[2] && Number(code[2]) !== target.episode))
       return false;
@@ -47,9 +50,13 @@ function consistent(item: z.infer<typeof stream>, target: PlaybackTarget) {
 }
 
 function files(items: z.infer<typeof responseSchema>["streams"], target: PlaybackTarget) {
-  return distinctFiles(
+  // A contradictory label disqualifies every hint for that file, even in a season pack.
+  const conflicts = new Set<string>();
+  const key = (hash: string, index: number) => hash + ":" + String(index);
+  const choices = distinctFiles(
     items.flatMap((item) => {
-      if (!item || !consistent(item, target)) return [];
+      if (!item) return [];
+      if (!consistent(item, target)) conflicts.add(key(item.infoHash, item.fileIdx));
       const { filename, videoSize } = item.behaviorHints;
       // No dated swarm measurements in the stream contract. Never treat a
       // display label, HTTP response date or cached status as current health.
@@ -63,6 +70,9 @@ function files(items: z.infer<typeof responseSchema>["streams"], target: Playbac
       };
       return [{ candidate, ready: false }];
     }),
+  );
+  return choices.filter(
+    ({ candidate }) => !conflicts.has(key(candidate.hash, candidate.fileIndex)),
   );
 }
 

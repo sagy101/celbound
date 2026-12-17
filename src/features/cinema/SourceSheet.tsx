@@ -4,6 +4,8 @@ import { Icon } from "../../ui/primitives/icon";
 import { useDialogPress } from "../../ui/use-dialog-press";
 import { ignoreHeldEnter } from "../show/components/use-show-dialog";
 import { useFrame } from "./player/use-frame";
+import type { VideoCandidate } from "../../lib/cinema";
+import { ReleasePicker } from "./ReleasePicker";
 import "./source-sheet.css";
 
 const messages = {
@@ -28,7 +30,8 @@ interface SourceSheetProps {
   status: SourceStatus;
   onCancel: () => void;
   onClose: () => void;
-  onPlay: () => void;
+  options?: readonly VideoCandidate[] | undefined;
+  onPlay: (index: number) => void;
   onRetry: () => void;
   onListings?: () => void;
   progress?: number | undefined;
@@ -40,6 +43,7 @@ export function SourceSheet({
   status,
   onCancel,
   onClose,
+  options = [],
   onPlay,
   onRetry,
   onListings,
@@ -76,13 +80,22 @@ export function SourceSheet({
       </header>
       <h2>{title}</h2>
       <p role="status">
-        <span key={status}>{messages[status]}</span>
+        <span key={status}>
+          {status === "ready" && options.length > 1
+            ? "Select a release, then confirm playback."
+            : messages[status]}
+        </span>
       </p>
       {status === "opening" && progress !== undefined && (
         <progress aria-label="Episode preparation" max={100} value={progress} />
       )}
       {(status === "ready" || status === "preparable") && (
-        <ConfirmSource key={status + title} transfer={status === "preparable"} onPlay={onPlay} />
+        <ConfirmSource
+          key={status + title}
+          options={options}
+          transfer={status === "preparable"}
+          onPlay={onPlay}
+        />
       )}
       {canRetry && (
         <Button type="button" onClick={onRetry}>
@@ -103,13 +116,33 @@ export function SourceSheet({
   );
 }
 
-function ConfirmSource({ transfer, onPlay }: { transfer: boolean; onPlay: () => void }) {
+function ConfirmSource({
+  transfer,
+  options,
+  onPlay,
+}: {
+  transfer: boolean;
+  options: readonly VideoCandidate[];
+  onPlay: (index: number) => void;
+}) {
+  const [selected, setSelected] = useState(options.length > 1 ? -1 : 0);
   const [confirmed, setConfirmed] = useState(false);
   return (
     <>
+      {options.length > 1 && (
+        <ReleasePicker
+          options={options}
+          selected={selected}
+          onSelect={(index) => {
+            setSelected(index);
+            setConfirmed(false);
+          }}
+        />
+      )}
       <label>
         <input
           type="checkbox"
+          disabled={selected < 0}
           checked={confirmed}
           onChange={(event) => {
             setConfirmed(event.currentTarget.checked);
@@ -121,10 +154,10 @@ function ConfirmSource({ transfer, onPlay }: { transfer: boolean; onPlay: () => 
       </label>
       <Button
         type="button"
-        disabled={!confirmed}
+        disabled={!confirmed || selected < 0}
         onClick={() => {
           setConfirmed(false);
-          onPlay();
+          onPlay(selected);
         }}
       >
         {!transfer && <Icon name="play" />}

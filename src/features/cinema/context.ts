@@ -12,7 +12,10 @@ export interface CinemaAccess {
   sample?: (trigger: HTMLElement) => void;
   episode: (target: PlaybackTarget) => EpisodePlayback | null;
   open: (target: PlaybackTarget, trigger: HTMLElement) => void;
-  connect: (token: string) => Promise<void>;
+  connect: (token: string, remember?: boolean) => Promise<void>;
+  connectSaved?: () => Promise<void>;
+  hasSaved?: () => Promise<boolean>;
+  forget?: () => Promise<void>;
   disconnect: () => Promise<void>;
   preferences: PlaybackPreferences;
   save: (next: PlaybackPreferences) => Promise<boolean>;

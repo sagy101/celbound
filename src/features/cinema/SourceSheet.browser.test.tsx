@@ -15,7 +15,7 @@ afterEach(() => {
   document.documentElement.style.removeProperty("font-size");
 });
 
-function render(initial: SourceStatus, listings = false) {
+function render(initial: SourceStatus, listings = false, multiple = false) {
   const host = document.createElement("div");
   const parent = document.createElement("dialog");
   const close = document.createElement("button");
@@ -49,6 +49,18 @@ function render(initial: SourceStatus, listings = false) {
       root.render(
         <SourceSheet
           {...callbacks}
+          options={
+            multiple
+              ? [1080, 720].map((quality, index) => ({
+                  filename: "Sky Courier 2024 S01E06 " + String(quality) + "p.mp4",
+                  hash: String(index).repeat(40),
+                  fileIndex: 0,
+                  bytes: 20_000_000,
+                  observedAt: null,
+                  seeders: null,
+                }))
+              : []
+          }
           title={title}
           trigger={trigger}
           status={status}
@@ -190,6 +202,9 @@ it("keeps consent and cancellation reachable at double text", async () => {
   for (const control of dialog.querySelectorAll("button,label")) {
     expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   }
+  const text = document.createRange();
+  text.selectNodeContents(action("Close").element());
+  expect(text.getClientRects()).toHaveLength(1);
   await permission.click();
   await expect.element(action("Start transfer")).toBeEnabled();
   await action("Close").click();
@@ -209,4 +224,22 @@ it("reveals the new decision and stamps consent, keeping the status readable", a
     play.getAnimations({ subtree: true }).some((motion) => motion.playState === "running"),
   ).toBe(true);
   await expect.element(action("Play")).toBeEnabled();
+});
+
+it("requires a new confirmation for each release and delivers only the chosen file", async () => {
+  const { onPlay } = render("ready", false, true);
+  const options = sheet.getByRole("radio");
+  await expect.element(permission).toBeDisabled();
+  const play = action("Play");
+  await expect.element(play).toBeDisabled();
+  await options.nth(0).click();
+  await permission.click();
+  await expect.element(play).toBeEnabled();
+  await options.nth(1).click();
+  await expect.element(permission).not.toBeChecked();
+  await expect.element(play).toBeDisabled();
+  expect(onPlay).not.toHaveBeenCalled();
+  await permission.click();
+  await play.click();
+  expect(onPlay).toHaveBeenCalledExactlyOnceWith(1);
 });

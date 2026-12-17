@@ -1,4 +1,4 @@
-import { cinemaEnabled, localCinema } from "../../lib/cinema-enabled";
+import { cinemaRequestURL } from "../../lib/cinema-enabled";
 
 const document = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cinema</title>
 <style>html,body,video{width:100%;height:100%;margin:0;background:black}video{display:block;object-fit:contain}</style>
@@ -19,15 +19,14 @@ const headers = {
 };
 
 export function cinemaScreen(request: Request, denied: Response | undefined) {
-  const url = new URL(request.url);
-  if (url.pathname !== "/cinema-screen") return;
+  if (new URL(request.url).pathname !== "/cinema-screen") return;
   // The regular login redirect must never load the sign-in page inside the player.
   if (denied) return new Response(null, { status: 401, headers });
+  const url = cinemaRequestURL(request);
   const origin = request.headers.get("origin");
   const site = request.headers.get("sec-fetch-site");
   if (
-    !cinemaEnabled() ||
-    !localCinema(url.hostname) ||
+    !url ||
     url.search ||
     (origin !== null && origin !== url.origin) ||
     (site !== null && site !== "same-origin")

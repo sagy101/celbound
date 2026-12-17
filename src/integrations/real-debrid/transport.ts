@@ -1,4 +1,4 @@
-import { localCinema } from "../../lib/cinema-enabled";
+import { secureCinemaLocation } from "../../lib/cinema-enabled";
 import { readBoundedJson } from "../../lib/bounded-json";
 import { z } from "zod";
 
@@ -69,7 +69,10 @@ const profile = z.object({ type: z.string(), premium: z.int().nonnegative() });
 
 export function supportsRealDebrid() {
   return (
-    typeof window !== "undefined" && window.isSecureContext && localCinema(window.location.hostname)
+    typeof window !== "undefined" &&
+    typeof window.isSecureContext === "boolean" &&
+    window.isSecureContext &&
+    secureCinemaLocation(window.location)
   );
 }
 export async function authorize(token: string, signal: AbortSignal) {

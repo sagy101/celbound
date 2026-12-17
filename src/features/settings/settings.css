@@ -195,7 +195,8 @@
 .research-options [aria-checked="true"] {
   background: var(--canary);
 }
-.research-choices label {
+.research-choices label,
+.playback-settings .remember-device {
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -203,7 +204,8 @@
   cursor: pointer;
   font-weight: 700;
 }
-.research-choices input {
+.research-choices input,
+.playback-settings .remember-device input {
   width: 20px;
   height: 20px;
   flex: none;

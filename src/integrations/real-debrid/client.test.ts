@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { VideoCandidate } from "../../lib/cinema";
-import { connectRealDebrid } from "./client";
+import { connectRealDebrid, supportsRealDebrid } from "./client";
 import { deliveryOrigin } from "./delivery";
 
 const root = "https://api.real-debrid.com/rest/1.0/";
@@ -42,7 +42,10 @@ const healthy = () => ({ ...candidate, seeders: 5, observedAt: Date.now() });
 beforeEach(() => {
   vi.useFakeTimers();
   controller = new AbortController();
-  vi.stubGlobal("window", { isSecureContext: true, location: { hostname: "localhost" } });
+  vi.stubGlobal("window", {
+    isSecureContext: true,
+    location: new URL("https://tracker.example.org"),
+  });
   vi.stubGlobal("fetch", request);
 });
 afterEach(() => {
@@ -60,7 +63,10 @@ it("refuses server and insecure contexts, malformed tokens and non-premium accou
   await expect(connectRealDebrid(token, controller.signal)).rejects.toMatchObject({
     code: "unsupported",
   });
-  vi.stubGlobal("window", { isSecureContext: true, location: { hostname: "localhost" } });
+  vi.stubGlobal("window", {
+    isSecureContext: true,
+    location: new URL("https://tracker.example.org"),
+  });
   await expect(connectRealDebrid("bad\ntoken", controller.signal)).rejects.toMatchObject({
     code: "authorization",
   });
@@ -73,18 +79,8 @@ it("refuses server and insecure contexts, malformed tokens and non-premium accou
   });
 });
 
-it("uses the bearer on the provider API only, with no redirects or cookies, disconnects locally", async () => {
+it("keeps the token out of serialized state and disconnects locally", async () => {
   const client = await connect();
-  expect(request).toHaveBeenCalledWith(
-    root + "user",
-    expect.objectContaining({
-      headers: { Authorization: "Bearer " + token },
-      cache: "no-store",
-      redirect: "error",
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
-    }),
-  );
   expect(JSON.stringify(client)).not.toContain(token);
   client.disconnect();
   await expect(client.ready([candidate], controller.signal)).rejects.toMatchObject({
@@ -518,20 +514,297 @@ it("uses verified bytes when discovery had no size", async () => {
   expect(await client.ready([{ ...candidate, bytes: null }], controller.signal)).toEqual(candidate);
 });
 
-it("rejects hosted or lookalike origins before touching credentials", async () => {
-  for (const hostname of [
-    "example.org",
-    "localhost.example.org",
-    "127.0.0.1.example.org",
-    "192.168.0.2",
-  ]) {
-    vi.stubGlobal("window", { isSecureContext: true, location: { hostname } });
+it.each(["http://localhost:3000", "http://127.0.0.1:3000", "https://tracker.example.org"])(
+  "connects directly from a secure browser at %s without sending the token to the app",
+  async (origin) => {
+    vi.stubGlobal("window", { isSecureContext: true, location: new URL(origin) });
+    expect(supportsRealDebrid()).toBe(true);
+    const client = await connect();
+    respond(history([row]), Response.json(info), Response.json(media));
+    await client.deliver(candidate, controller.signal);
+    expect(request.mock.calls.map(([url]) => url)).toEqual([
+      root + "user",
+      root + "torrents?limit=5000",
+      root + "torrents/info/new",
+      root + "unrestrict/link",
+    ]);
+    for (const [, options] of request.mock.calls) {
+      expect(options).toMatchObject({
+        headers: { Authorization: "Bearer " + token },
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        referrerPolicy: "no-referrer",
+      });
+    }
+    client.disconnect();
+  },
+);
+
+it.each([
+  "http://example.org",
+  "http://localhost.example.org",
+  "http://127.0.0.1.example.org",
+  "http://192.168.0.2",
+  "ftp://localhost",
+  "file:///index.html",
+])("rejects %s even when the browser reports a secure context", async (origin) => {
+  vi.stubGlobal("window", { isSecureContext: true, location: new URL(origin) });
+  expect(supportsRealDebrid()).toBe(false);
+  await expect(connectRealDebrid(token, controller.signal)).rejects.toMatchObject({
+    code: "unsupported",
+  });
+  expect(request).not.toHaveBeenCalled();
+});
+
+it.each([false, undefined, "false"])(
+  "requires an affirmative browser security check on HTTPS (%s)",
+  async (isSecureContext) => {
+    vi.stubGlobal("window", { isSecureContext, location: new URL("https://tracker.example.org") });
+    expect(supportsRealDebrid()).toBe(false);
     await expect(connectRealDebrid(token, controller.signal)).rejects.toMatchObject({
       code: "unsupported",
     });
-  }
-  expect(request).not.toHaveBeenCalled();
-  vi.stubGlobal("window", { isSecureContext: true, location: { hostname: "127.0.0.1" } });
+    expect(request).not.toHaveBeenCalled();
+  },
+);
+
+const independent = { ...row, id: "standalone", hash: "b".repeat(40) };
+const standalone = { ...candidate, hash: independent.hash, bytes: 20_000_000 };
+const secondInfo = { ...info, ...independent, files: [{ ...file, bytes: standalone.bytes }] };
+const sibling = { ...file, id: 8, selected: 0, path: "/Sky Courier S01E01.mp4" };
+const pack = { ...info, files: [file, sibling] };
+
+it("checks one independent standalone file after a higher-ranked video pack", async () => {
   const client = await connect();
-  client.disconnect();
+  respond(history([independent, row]), Response.json(pack), Response.json(secondInfo));
+  const sameHash = { ...candidate, fileIndex: 1, bytes: 14_000_000 };
+  expect(await client.ready([standalone, sameHash, candidate], controller.signal)).toEqual(
+    standalone,
+  );
+  expect(request.mock.calls.map(([url]) => url)).toEqual([
+    root + "user",
+    root + "torrents?limit=5000",
+    root + "torrents/info/new",
+    root + "torrents/info/standalone",
+  ]);
+  expect(
+    request.mock.calls.every(([, options]) => !options?.method || options.method === "GET"),
+  ).toBe(true);
+});
+
+it("bounds pack rejection to two independent details without accepting a third", async () => {
+  const client = await connect();
+  const third = { ...row, id: "third", hash: "c".repeat(40) };
+  respond(
+    history([row, independent, third]),
+    Response.json(pack),
+    Response.json({ ...secondInfo, files: [...secondInfo.files, sibling] }),
+  );
+  const last = { ...candidate, hash: third.hash, bytes: 25_000_000 };
+  await expect(
+    client.ready([candidate, standalone, last], controller.signal),
+  ).rejects.toMatchObject({ code: "unsafe" });
+  expect(request).toHaveBeenCalledTimes(4);
+});
+
+it.each([
+  { ...pack, id: "wrong" },
+  { ...pack, hash: independent.hash },
+  { ...pack, links: [restricted, restricted] },
+  { ...pack, files: [file, { ...sibling, selected: 1 }] },
+  { ...pack, files: [file, { ...sibling, id: file.id }] },
+  { ...pack, files: [file, { ...sibling, path: "../other.mp4" }] },
+  { ...pack, files: [file, { ...sibling, path: "/other.exe" }] },
+  { ...pack, files: [file, { ...sibling, path: "/other/" + candidate.filename }] },
+  { ...pack, files: [{ ...file, selected: 0 }, sibling] },
+  { ...pack, progress: 85 },
+])("does not skip an ambiguous transfer to keep looking %#", async (data) => {
+  const client = await connect();
+  respond(history([row, independent]), Response.json(data), Response.json(secondInfo));
+  await expect(client.ready([candidate, standalone], controller.signal)).rejects.toMatchObject({
+    code: "unsafe",
+  });
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it.each([
+  [401, "authorization"],
+  [429, "rate-limit"],
+  [500, "unavailable"],
+] as const)("stops readiness immediately on HTTP %i", async (status, code) => {
+  const client = await connect();
+  respond(history([row, independent]), new Response(null, { status }), Response.json(secondInfo));
+  await expect(client.ready([candidate, standalone], controller.signal)).rejects.toMatchObject({
+    code,
+  });
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it("never requests a link for a rejected video pack", async () => {
+  const client = await connect();
+  respond(history([row]), Response.json(pack));
+  await expect(client.deliver(candidate, controller.signal)).rejects.toMatchObject({
+    code: "unsafe",
+  });
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it("does not try a different file after a failed details request", async () => {
+  const client = await connect();
+  respond(history([row, independent]));
+  request.mockRejectedValueOnce(new TypeError("offline"));
+  respond(Response.json(secondInfo));
+  await expect(client.ready([candidate, standalone], controller.signal)).rejects.toMatchObject({
+    code: "unavailable",
+  });
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it("refuses a changed standalone file after skipping a pack", async () => {
+  const client = await connect();
+  respond(
+    history([row, independent]),
+    Response.json(pack),
+    Response.json({
+      ...secondInfo,
+      files: [file],
+    }),
+  );
+  await expect(client.ready([candidate, standalone], controller.signal)).rejects.toMatchObject({
+    code: "unsafe",
+  });
+  expect(request).toHaveBeenCalledTimes(4);
+});
+
+it("never selects files or generates a link after preparation encounters a pack", async () => {
+  const client = await connect();
+  respond(empty(), added(), Response.json({ ...waiting, files: [...waiting.files, sibling] }));
+  await expect(client.prepare(healthy(), controller.signal, true)).rejects.toMatchObject({
+    code: "unsafe",
+  });
+  expect(request.mock.calls.map(([url]) => url)).toEqual([
+    root + "user",
+    root + "torrents?limit=5000",
+    root + "torrents/addMagnet",
+    root + "torrents/info/new",
+  ]);
+});
+
+const thirdRow = { ...row, id: "third", hash: "c".repeat(40) };
+const fourthRow = { ...row, id: "fourth", hash: "d".repeat(40) };
+const thirdFile = { ...candidate, hash: thirdRow.hash, bytes: 25_000_000 };
+const fourthFile = { ...candidate, hash: fourthRow.hash, bytes: 32_000_000 };
+const thirdInfo = { ...info, ...thirdRow, files: [{ ...file, bytes: thirdFile.bytes }] };
+
+it("offers up to three ranked standalone releases with one inventory and reads only", async () => {
+  const client = await connect();
+  respond(
+    history([fourthRow, thirdRow, row, independent]),
+    Response.json(info),
+    Response.json(secondInfo),
+    Response.json(thirdInfo),
+  );
+  const input = [fourthFile, standalone, thirdFile, candidate, candidate];
+  expect(await client.readyChoices(input, controller.signal)).toEqual([
+    candidate,
+    standalone,
+    thirdFile,
+  ]);
+  expect(request.mock.calls.map(([url]) => url)).toEqual([
+    root + "user",
+    root + "torrents?limit=5000",
+    root + "torrents/info/new",
+    root + "torrents/info/standalone",
+    root + "torrents/info/third",
+  ]);
+  expect(
+    request.mock.calls.every(([, options]) => !options?.method || options.method === "GET"),
+  ).toBe(true);
+});
+
+it("ranks release choices by verified bytes when a hint omitted the size", async () => {
+  const client = await connect();
+  respond(history([row, independent]), Response.json(secondInfo), Response.json(info));
+  const unknownSize = { ...candidate, bytes: null };
+  expect(await client.readyChoices([unknownSize, standalone], controller.signal)).toEqual([
+    candidate,
+    standalone,
+  ]);
+  expect(unknownSize.bytes).toBeNull();
+});
+
+it("skips packs and other indexes of the same hash inside the three-read budget", async () => {
+  const client = await connect();
+  respond(
+    history([fourthRow, row, thirdRow, independent]),
+    Response.json(pack),
+    Response.json(secondInfo),
+    Response.json(thirdInfo),
+  );
+  const sameHash = { ...candidate, fileIndex: 1, bytes: 14_000_000 };
+  expect(
+    await client.readyChoices(
+      [sameHash, standalone, thirdFile, candidate, fourthFile],
+      controller.signal,
+    ),
+  ).toEqual([standalone, thirdFile]);
+  expect(request).toHaveBeenCalledTimes(5);
+});
+
+it("omits ambiguous inventory hashes and offers no choices for a pack alone", async () => {
+  const client = await connect();
+  respond(
+    history([row, { ...row, id: "duplicate" }, independent]),
+    Response.json(secondInfo),
+    history([row]),
+    Response.json(pack),
+  );
+  expect(await client.readyChoices([candidate, standalone], controller.signal)).toEqual([
+    standalone,
+  ]);
+  expect(await client.readyChoices([candidate], controller.signal)).toEqual([]);
+});
+
+it.each([
+  [401, "authorization"],
+  [429, "rate-limit"],
+  [500, "unavailable"],
+] as const)("never hides a later HTTP %i behind partial release choices", async (status, code) => {
+  const client = await connect();
+  respond(
+    history([row, independent, thirdRow]),
+    Response.json(info),
+    new Response(null, { status }),
+    Response.json(thirdInfo),
+  );
+  await expect(
+    client.readyChoices([candidate, standalone, thirdFile], controller.signal),
+  ).rejects.toMatchObject({ code });
+  expect(request).toHaveBeenCalledTimes(4);
+});
+
+it("rejects a later conflicting release even when the first file passed", async () => {
+  const client = await connect();
+  respond(
+    history([row, independent]),
+    Response.json(info),
+    Response.json({ ...secondInfo, links: [restricted, restricted] }),
+  );
+  await expect(
+    client.readyChoices([candidate, standalone], controller.signal),
+  ).rejects.toMatchObject({ code: "unsafe" });
+});
+
+it("cancels the remaining release checks mid-inventory", async () => {
+  const client = await connect();
+  respond(history([row, independent]));
+  request.mockImplementationOnce(() => {
+    controller.abort();
+    return Promise.resolve(Response.json(info));
+  });
+  await expect(
+    client.readyChoices([candidate, standalone], controller.signal),
+  ).rejects.toMatchObject({ code: "cancelled" });
+  expect(request).toHaveBeenCalledTimes(3);
 });

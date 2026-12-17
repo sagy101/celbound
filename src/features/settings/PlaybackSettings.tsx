@@ -162,8 +162,9 @@ function LanguageDefaults({ cinema, onDirty, onSaving }: EditorProps) {
         </Button>
       )}
       <p>
-        Real-Debrid is connected in this tab. Disconnecting keeps your progress. Revoke the token in
-        your Real-Debrid account.
+        Disconnecting Real-Debrid ends the connection in this tab only. Your progress stays.{" "}
+        {cinema.forget && "To remove a saved token, disconnect and choose Forget this device. "}
+        Revoke the token in your Real-Debrid account.
       </p>
       <Button
         type="button"
@@ -190,7 +191,7 @@ function LanguageDefaults({ cinema, onDirty, onSaving }: EditorProps) {
       )}
       {erasing && <p role="status">Erasing saved positions…</p>}
       {status === "disconnectFailed" && (
-        <p role="alert">Couldn’t disconnect. Reload this tab to clear your token.</p>
+        <p role="alert">Couldn’t disconnect. Reload this tab to end the connection.</p>
       )}
     </>
   );

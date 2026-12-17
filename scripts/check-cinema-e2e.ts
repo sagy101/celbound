@@ -4,24 +4,67 @@ import "./check-e2e.ts";
 const env = process.env;
 if (
   env.HOST !== "127.0.0.1" ||
-  env.PORT !== "4194" ||
+  (env.PORT !== "4194" && env.PORT !== "0") ||
   "NITRO_HOST" in env ||
   "NITRO_PORT" in env ||
   "TMDB_API_TOKEN" in env ||
-  "CELBOUND_CINEMA" in env
+  "CELBOUND_CINEMA" in env ||
+  "CELBOUND_CINEMA_ORIGIN" in env
 ) {
   throw Error("Run pnpm test:cinema with isolated test data and no inherited provider settings.");
 }
 
 env.CELBOUND_CINEMA = "1";
+// The hosted test owns a second database and lets the OS reserve a free port.
+if (env.PORT === "0") env.CELBOUND_CINEMA_ORIGIN = "https://celbound.example";
 env.TMDB_API_TOKEN = "cinema-fixture";
 
-// The built server never forwards requests. Only this episode can complete discovery.
+// The built server never forwards requests. Only the two fictional episodes can complete discovery.
 const catalog = "https://api.themoviedb.org/3/";
 globalThis.fetch = (input, init) => {
   const request = new Request(input, init);
   if (request.method === "GET") {
     switch (request.url) {
+      case catalog + "tv/3222?append_to_response=external_ids":
+        return Promise.resolve(
+          Response.json({
+            id: 3222,
+            name: "Lantern Post",
+            original_name: "Lantern Post",
+            first_air_date: "2025-03-01",
+            seasons: [{ id: 88, season_number: 1 }],
+            external_ids: { id: 3222, imdb_id: "tt7654321" },
+          }),
+        );
+      case catalog + "find/tt7654321?external_source=imdb_id":
+        return Promise.resolve(
+          Response.json({ tv_results: [{ id: 3222 }], movie_results: [], tv_episode_results: [] }),
+        );
+      case catalog + "tv/3222/season/1":
+        return Promise.resolve(
+          Response.json({
+            id: 88,
+            season_number: 1,
+            episodes: [{ id: 32222, season_number: 1, episode_number: 2, name: "Lantern Bay" }],
+          }),
+        );
+      case "https://torrentio.strem.fun/stream/series/tt7654321:1:2.json":
+        return Promise.resolve(
+          Response.json({
+            streams: [
+              {
+                infoHash: "b".repeat(40),
+                fileIdx: 0,
+                behaviorHints: { filename: "Lantern Post 2025 S01E02 1080p.webm", videoSize: 751 },
+              },
+              {
+                infoHash: "c".repeat(40),
+                fileIdx: 0,
+                behaviorHints: { filename: "Lantern Post 2025 S01E02 720p.webm", videoSize: 751 },
+              },
+            ],
+          }),
+        );
       case catalog + "tv/3111?append_to_response=external_ids":
         return Promise.resolve(
           Response.json({

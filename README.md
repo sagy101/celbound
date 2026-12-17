@@ -130,11 +130,13 @@ To use your phone, set up [private HTTPS access](./docs/compose.md) and open the
 
 In Discover, look below **Browse Library** for **Credits**. You can read the provider credits without enabling AniList or connecting TMDB.
 
-### Optional playback on this computer
+### Optional browser playback
 
-**Playback is experimental and off by default.** In a read-only Chromium test, the isolated player opened one authorized film from an existing Real-Debrid link, resumed from memory and sought near the end. Live episode playback on a deployed installation remains unverified. Use **Where to watch** for service listings.
+**Playback is experimental and off by default.** Open your trusted Celbound site in a compatible Chromium browser. With a hosted installation, the viewing device needs no Docker setup. Real-Debrid account requests and video go directly between your browser and the provider. Live hosted episode delivery and playback on Android remain unverified.
 
-The [local player](./docs/playback.md) requires a compatible Chromium browser on the Docker host, TMDB, your own Real-Debrid subscription and `CELBOUND_CINEMA=1`. Use localhost only. Leave the flag unset for Railway and remote access. Requesting a link can leave account history or use provider allowance even if video never starts.
+Follow [playback setup](./docs/playback.md) for localhost or one hosted HTTPS address. You need TMDB, your own Real-Debrid subscription and permission to play the file. Requesting a link can leave account history or use provider allowance even if playback fails. If no file is ready, use **Where to watch**.
+
+Connect in **Settings → Playback** for up to two hours per tab. By default, the token stays in memory. On your own trusted device, check [Remember this device](./docs/playback.md#remember-this-device) before connecting to save an encrypted copy in that browser. After reopening, choose **Reconnect Real-Debrid** in Settings.
 
 Resume works with research off. To include playback in a future private evaluation, select **Include Cinema playback** when starting [recommendation research](./docs/recommendation-research.md#cinema-playback).
 
@@ -151,6 +153,7 @@ For [Compose](./docs/compose.md), keep app settings in the private `instance.env
 | Release label                   | `APP_VERSION`                                           | On Railway, use the recorded version or installation label. Local builds default to `dev`.                                                                            |
 | Compose shell only              | `CELBOUND_ENV`, `COMPOSE_PROJECT_NAME`, `CELBOUND_PORT` | Use an absolute path to your private file, a unique project name and an unused host port. Quick start uses `celbound` and `3000`.                                     |
 | Catalog · required to add shows | `TMDB_API_TOKEN`                                        | **Private.** Use the TMDB API Read Access Token from your account. See [catalog setup](#connect-the-catalog).                                                         |
+| Browser playback                | `CELBOUND_CINEMA`, `CELBOUND_CINEMA_ORIGIN`             | Set `CELBOUND_CINEMA=1` to enable setup. For hosted playback also set the exact HTTPS origin without a port or trailing slash. Keep the token in the browser.         |
 | Discover and airing times       | `ANILIST_ENABLED`                                       | Optional. Set to `1` only after confirming permission to use AniList. Discover also needs access to the anime ID map on `raw.githubusercontent.com`.                  |
 | Community scores                | `MAL_CLIENT_ID`                                         | Optional. With Discover enabled, set your MyAnimeList app’s client ID on the server for scores on matching releases. No client secret is needed.                      |
 | Paid Discover ranking           | `Claude_API_KEY`                                        | **Private.** Optional Anthropic key for paid ranking when Discover is enabled. Match the capitalization exactly. Omit it for local ranking.                           |
@@ -176,7 +179,7 @@ In the same shell, run `docker compose up --detach --force-recreate --wait --no-
 
 If **Search** says **No shows found**, try another spelling or title. If the catalog is unavailable, check your connection and the settings for [Compose](./docs/compose.md) or [Railway](./docs/railway.md#save-a-first-episode). Then choose **Retry search**.
 
-Use the **Settings** gear beside **Search** for viewing preferences and Discover privacy. Keys stay in the server configuration.
+Use the **Settings** gear beside **Search** for viewing preferences and Discover privacy. The TMDB token stays in the server configuration.
 
 To see which release this tab loaded, open **Settings** and look for **Loaded version** at the bottom. After an upgrade, finish any edits and reload the tab to refresh the label.
 
@@ -199,14 +202,14 @@ With [Discover enabled](#privacy), you can browse seasonal picks. Once TMDB is c
 
 ## Privacy
 
-Your library and watch history live in SQLite on your server. Keep backups private and use a trusted browser. Sessions can last 90 days. To sign out on a shared device, clear this site’s data.
+Your library and watch history live in SQLite on your server. Keep backups private and use a trusted browser. Celbound sign-in can last 90 days. On a shared device, disconnect playback in each tab and clear this site’s data before leaving.
 
 - **Catalogs.** With TMDB connected, Search can send text to TMDB as you type, even when you’re looking for a saved show. TMDB also receives show IDs during metadata updates. The server downloads the anime ID map from GitHub.
 - **Artwork.** Even without a TMDB token, your browser can request posters, backdrops and episode stills for saved shows from `image.tmdb.org`. When Discover is enabled, your browser can also load covers and banners directly from image hosts specified by AniList. External image requests can reveal the show or episode.
 - **Discover.** Discover is off by default. Check that AniList permits your use of a tracker before setting `ANILIST_ENABLED=1` for seasonal picks, archive suggestions and new airtime lookups. AniList can receive IDs of shows you’ve watched and their sequels. Calendar still shows regular air dates with Discover off. Optional `MAL_CLIENT_ID` enables MyAnimeList score lookups for matching releases.
 - **[Recommendation research](./docs/recommendation-research.md)** starts off on new installations and upgrades. You can choose to save recommendation history and viewing changes for 90 or 180 days. Archive views, navigation and media actions, and provider details each require a separate choice. Stop collection or erase its records in Settings. Normal watch history and votes remain available. Detached exports and backups have their own lifetimes.
 - **Location.** With TMDB connected, choose **Settings → Viewing country** and **Save changes** to skip location access. If you choose **Use my location**, Celbound estimates your country on this device and discards the coordinates. It reuses the country code for up to 24 hours. After that, the code and timestamp can remain in browser storage until the next check. TMDB receives the country code for service lists.
-- **Viewing.** JustWatch listings via TMDB can point to a series without confirming a particular episode. Choosing to play a trailer connects to YouTube. The [optional local player](./docs/playback.md) checks TMDB and Torrentio for an episode match. Your browser sends the account token directly to Real-Debrid and loads video from the delivery host. The Celbound server receives progress and can mark a completed episode watched. Keep the token and generated links private.
+- **Viewing.** JustWatch listings via TMDB can point to a series without confirming a particular episode. Choosing to play a trailer connects to YouTube. The [optional browser player](./docs/playback.md) checks TMDB and Torrentio for an episode match. Your browser sends the account token directly to Real-Debrid and loads video from the delivery host. The Celbound server receives progress and can mark a completed episode watched. Keep the token and generated links private. **Disconnect** ends the current tab’s connection. Use **Forget this device** afterward to remove a saved token. If the device is lost, revoke the token at Real-Debrid.
 - **Links.** For [direct series links](./docs/wikidata.md), configure TMDB and set `WIKIDATA_CONTACT_URL` to a public HTTPS contact page for your project. The server sends Wikidata that address and a series identifier. Leave it unset to skip Wikidata requests. Guides and supported searches remain available. Following a **Search Google** link shares the title and service domain with Google. Episode searches also include the season and episode numbers.
 
 ## Provider costs

@@ -106,10 +106,12 @@ export const playbackSeasonSchema = z.object({
   id,
   season_number: seasonNumber,
   episodes: z.array(
-    seasonSchema.shape.episodes.element.pick({
-      id: true,
-      episode_number: true,
-      season_number: true,
-    }),
+    seasonSchema.shape.episodes.element
+      .pick({
+        id: true,
+        episode_number: true,
+        season_number: true,
+      })
+      .extend({ name: z.string().trim().min(1).max(255).nullish().catch(null) }),
   ),
 });

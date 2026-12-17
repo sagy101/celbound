@@ -41,3 +41,78 @@ it.each([
 ])("rejects ambiguous or unsafe filename %s", (name) => {
   expect(matchesEpisode(name, series, cinemaSelected)).toBe(false);
 });
+
+const titled = { ...series, episodeTitle: "The Old Hangar" };
+
+it.each([
+  "Sky.Courier.S01E02.The.Old.Hangar.720p.WEB-DL.x264-IA.mp4",
+  "Sky Courier (2024) S01E02 THE OLD HANGAR [1080p] [AAC].mp4",
+  "空便_S01E02_The_Old_Hangar.webm",
+  "Sky.Courier.2024.S01E02.720p.webm",
+])("accepts the exact verified title or the original year-based match in %s", (name) => {
+  expect(matchesEpisode(name, titled, cinemaSelected)).toBe(true);
+});
+
+it.each([
+  "Sky.Courier.S01E02.mp4",
+  "Sky.Courier.S01E02.1080p.webm",
+  "Other.Show.S01E02.The.Old.Hangar.mp4",
+  "Sky.Courier.1995.S01E02.The.Old.Hangar.mp4",
+  "Sky.Courier.S02E02.The.Old.Hangar.mp4",
+  "Sky.Courier.S01E03.The.Old.Hangar.mp4",
+  "Sky.Courier.S01E02E03.The.Old.Hangar.mp4",
+  "Sky.Courier.S01E02-03.The.Old.Hangar.mp4",
+  "Sky.Courier.S01E02.The.New.Hangar.mp4",
+  "Sky.Courier.S01E02.The.Old.mp4",
+  "Sky.Courier.S01E02.The.Old.Hangars.mp4",
+  "Sky.Courier.2024.S01E02.The.Old.Hangar.Extra.mp4",
+  "Sky.Courier.S01E02.The.Old.Hangar.S01E03.mp4",
+  "Sky.Courier.S01E02.The.Old.Hangar.sample.mp4",
+  "Sky.Courier.S01E02.The.Old.Hangar.IA.mp4",
+  "Sky.Courier.S01E02.The.Old.Hangar.x264.IA.mp4",
+  "Sky.Courier.S01E02.The.Old.Hangar.x264-Other.mp4",
+  "Sky.Courier.S01E02.The.Old.Hangar.x264-IA.trailer.mp4",
+  "Sky.Courier.S01E02.The.Old.Hangar.x264-IA.mkv",
+  "../Sky.Courier.S01E02.The.Old.Hangar.mp4",
+])("rejects conflicting or incomplete title evidence in %s", (name) => {
+  expect(matchesEpisode(name, titled, cinemaSelected)).toBe(false);
+});
+
+it.each([
+  "Episode 2",
+  "Episode02",
+  "Pilot",
+  "02",
+  "2024",
+  "Go",
+  "Untitled",
+  "The Old Hangar S02E03",
+  "The Old Hangar Sample",
+  "The Old Hangar Extras",
+  "The Old Hangar Trailer",
+  "1080p WEB-DL",
+  "720p WEB-DL x264-IA",
+  "The Old Hangar x264-IA",
+])(
+  "does not let an uninformative or ambiguous catalog title qualify a file: %s",
+  (episodeTitle) => {
+    const file = "Sky.Courier.S01E02." + episodeTitle + ".mp4";
+    expect(matchesEpisode(file, { ...series, episodeTitle }, cinemaSelected)).toBe(false);
+  },
+);
+
+it("requires a verified episode title to use a filename without a year", () => {
+  expect(matchesEpisode("Sky.Courier.S01E02.The.Old.Hangar.mp4", series, cinemaSelected)).toBe(
+    false,
+  );
+});
+
+it("rejects a range even if its last number also starts the episode title", () => {
+  expect(
+    matchesEpisode(
+      "Sky.Courier.S01E02-03.Nights.720p.mp4",
+      { ...series, episodeTitle: "03 Nights" },
+      cinemaSelected,
+    ),
+  ).toBe(false);
+});

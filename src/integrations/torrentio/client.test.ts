@@ -203,3 +203,118 @@ it("preserves a valid explicit file in a season pack without admitting a sibling
     candidates: [{ fileIndex: 2 }],
   });
 });
+
+it("discards an out-of-range file index without losing the last usable pack entry", async () => {
+  metadata();
+  fetchFixture.mockResolvedValueOnce(
+    Response.json({
+      streams: [
+        { ...hint, fileIdx: 500 },
+        { ...hint, fileIdx: 499 },
+        { ...hint, fileIdx: Number.MAX_SAFE_INTEGER },
+      ],
+    }),
+  );
+  expect(await discoverEpisode(cinemaSelected)).toMatchObject({
+    status: "matches",
+    candidates: [{ fileIndex: 499 }],
+  });
+});
+
+it.each(["title", "description", "name"] as const)(
+  "rejects an entire indexed file if one duplicate conflicts on %s",
+  async (field) => {
+    metadata();
+    const conflict = {
+      ...hint,
+      infoHash: hint.infoHash.toLowerCase(),
+      [field]: "Sky Courier S01E03",
+    };
+    fetchFixture.mockResolvedValueOnce(
+      Response.json({ streams: [hint, conflict, { ...hint, fileIdx: 3 }] }),
+    );
+    expect(await discoverEpisode(cinemaSelected)).toMatchObject({
+      status: "matches",
+      candidates: [{ fileIndex: 3 }],
+    });
+  },
+);
+
+it("rejects conflicting episode, filename and size even when the label itself fails", async () => {
+  metadata();
+  const selected = { ...hint, fileIdx: 0, title: "Season 1 S01E02" };
+  const wrong = {
+    ...selected,
+    title: "Season 1 S01E03",
+    behaviorHints: { filename: "Sky.Courier.2024.S01E03.1080p.mp4", videoSize: 12_000_000 },
+  };
+  fetchFixture.mockResolvedValueOnce(Response.json({ streams: [wrong, selected] }));
+  expect(await discoverEpisode(cinemaSelected)).toEqual({ status: "empty" });
+});
+
+it.each([
+  "Sky_Courier_2024_S01E03.mp4",
+  "Sky_Courier_Season_02_Episode_02",
+  "Sky_Courier_S01E02_Sample",
+  "Sky Courier Episode 02-03",
+  "Sky Courier S01E02 & 03",
+  "Sky Courier Ep_02_to_03",
+  "Sky Courier E02–03",
+  "Sky Courier S01E02/03",
+  "Sky Courier S01E02,03",
+])("rejects a conflicting or multi-episode release label %s", async (title) => {
+  metadata();
+  fetchFixture.mockResolvedValueOnce(Response.json({ streams: [{ ...hint, title }] }));
+  expect(await discoverEpisode(cinemaSelected)).toEqual({ status: "empty" });
+});
+
+it("keeps a matching label with separators and numeric video metadata", async () => {
+  metadata();
+  const title = "Sky_Courier_2024_S01E02 - 1080p";
+  fetchFixture.mockResolvedValueOnce(Response.json({ streams: [{ ...hint, title }] }));
+  expect(await discoverEpisode(cinemaSelected)).toMatchObject({
+    status: "matches",
+    candidates: [{ fileIndex: 2 }],
+  });
+});
+
+it.each([
+  ["The Old Hangar", "matches"],
+  ["Departure", "empty"],
+  [null, "empty"],
+  [false, "empty"],
+] as const)(
+  "checks a yearless release against only the mapped episode's title (%s)",
+  async (name, status) => {
+    const named = "Sky.Courier.S01E02.The.Old.Hangar.720p.WEB-DL.x264-IA.mp4";
+    fetchFixture
+      .mockResolvedValueOnce(Response.json(series))
+      .mockResolvedValueOnce(Response.json(reverse))
+      .mockResolvedValueOnce(
+        Response.json({
+          ...season,
+          episodes: [
+            { ...episode, id: 31111, episode_number: 1, name: "The Old Hangar" },
+            { ...episode, name },
+          ],
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({
+          streams: [{ ...hint, behaviorHints: { filename: named } }],
+        }),
+      );
+    expect((await discoverEpisode(cinemaSelected)).status).toBe(status);
+  },
+);
+
+it.each(["1.5 GB", "800 MB", "2 GiB"])(
+  "distinguishes the size %s from an episode range",
+  async (size) => {
+    metadata();
+    fetchFixture.mockResolvedValueOnce(
+      Response.json({ streams: [{ ...hint, title: "Sky Courier S01E02 - " + size }] }),
+    );
+    expect((await discoverEpisode(cinemaSelected)).status).toBe("matches");
+  },
+);

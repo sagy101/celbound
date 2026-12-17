@@ -1,6 +1,8 @@
 import { expect, it } from "vitest";
 import type { PlaybackSample } from "../../../lib/cinema";
+import { coverage } from "../../../domain/playback/coverage";
 import { observePlayback } from "./samples";
+import fixture from "./fixture.webm?url";
 
 function screen() {
   const video = document.createElement("video");
@@ -118,4 +120,50 @@ it("uses only the latest pending track choice when it coincides with the first p
   player.record("tracks");
   player.stop();
   expect(player.events()).toEqual(["start", "tracks", "stop"]);
+});
+
+it("keeps a real seek gap when resumed playback pauses past the watch threshold", async () => {
+  const video = document.createElement("video");
+  video.muted = true;
+  document.body.append(video);
+  const controller = new AbortController();
+  const samples: PlaybackSample[] = [];
+  observePlayback(video, (sample) => samples.push(sample), controller.signal);
+  try {
+    video.src = fixture;
+    await expect.poll(() => video.readyState).toBeGreaterThanOrEqual(3);
+    video.currentTime = 0.7;
+    await video.play();
+    await expect
+      .poll(() => video.currentTime, { interval: 15, timeout: 2500 })
+      .toBeGreaterThanOrEqual(1.4);
+    video.pause();
+    await expect.poll(() => samples.at(-1)?.event).toBe("pause");
+    const first = video.currentTime;
+    // The last frame of this 1 fps fixture starts at 3 s. Seeking beyond it
+    // can leave Chromium at the end and cause Play to restart at zero.
+    video.currentTime = 2.65;
+    await video.play();
+    await expect
+      .poll(() => video.currentTime, { interval: 15, timeout: 2500 })
+      .toBeGreaterThanOrEqual(3.63);
+    video.pause();
+    await expect
+      .poll(() => samples.findLast((s) => s.event === "pause")?.position)
+      .toBeGreaterThan(3.5);
+    const last = samples.at(-1);
+    if (!last) throw Error("Missing pause sample");
+    expect(last.duration).toBe(4);
+    expect(last.position).toBeGreaterThan(last.duration * 0.85);
+    expect(coverage("ranges", [[0, 0.7]], last).completion).toBeNull();
+    expect(last.intervals).toHaveLength(2);
+    expect(last.intervals?.[0]?.[0]).toBeCloseTo(0.7, 1);
+    expect(last.intervals?.[0]?.[1]).toBeCloseTo(first, 1);
+    expect(last.intervals?.[1]?.[0]).toBeCloseTo(2.65, 1);
+    expect(last.intervals?.[1]?.[1]).toBeCloseTo(last.position, 1);
+  } finally {
+    controller.abort();
+    video.pause();
+    video.remove();
+  }
 });

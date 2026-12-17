@@ -48,17 +48,22 @@ function checkedFile(data: Details, candidate: VideoCandidate) {
     !target ||
     ids.size !== data.files.length ||
     target.path.split("/").at(-1) !== candidate.filename ||
-    (candidate.bytes !== null && target.bytes !== candidate.bytes) ||
-    data.files.some(
-      (item) =>
-        /[\\\p{C}]/u.test(item.path) ||
-        item.path.split("/").includes("..") ||
-        (item !== target &&
-          (item.selected !== 0 || !/\.(?:txt|nfo|srt|vtt|ass|png|jpe?g)$/i.test(item.path))),
-    )
+    (candidate.bytes !== null && target.bytes !== candidate.bytes)
   )
     throw new RealDebridError("unsafe");
-  return target;
+  let pack = false;
+  for (const item of data.files) {
+    if (/[\\\p{C}]/u.test(item.path) || item.path.split("/").includes(".."))
+      throw new RealDebridError("unsafe");
+    if (item === target) continue;
+    if (item.selected !== 0 || item.path.split("/").at(-1) === candidate.filename)
+      throw new RealDebridError("unsafe");
+    if (/\.(?:txt|nfo|srt|vtt|ass|png|jpe?g)$/i.test(item.path)) continue;
+    if (!/\.(?:mp4|webm|mkv)$/i.test(item.path)) throw new RealDebridError("unsafe");
+    pack = true;
+  }
+  // Only an otherwise valid transfer with an unselected sibling video is skippable.
+  return pack ? null : target;
 }
 
 function confirmed(
@@ -70,12 +75,13 @@ function confirmed(
   if (
     data.status !== "downloaded" ||
     data.progress !== 100 ||
-    selected.selected !== 1 ||
+    data.files[candidate.fileIndex]?.selected !== 1 ||
     data.links.length !== 1 ||
     !link ||
     !/^https:\/\/real-debrid\.com\/d\/[A-Za-z0-9_-]+$/.test(link)
   )
     throw new RealDebridError("unsafe");
+  if (!selected) return null;
   return { link, candidate: { ...candidate, bytes: selected.bytes } };
 }
 
@@ -89,30 +95,62 @@ function list(api: Api, signal: AbortSignal) {
   return api(signal, "torrents?limit=5000", z.array(row).max(5000));
 }
 
-export async function readyFile(
+async function* inspectDownloads(
   api: Api,
   signal: AbortSignal,
   candidates: readonly VideoCandidate[],
+  limit: 2 | 3,
 ) {
   const choices = candidates.map(validated);
   const { data } = await list(api, signal);
   const ids = new Set<string>();
   const downloaded = new Map<string, string | null>();
   for (const { id, hash, status } of data) {
-    if (ids.has(id)) return null;
+    if (ids.has(id)) return;
     ids.add(id);
     // Repeated hashes cannot identify a single transfer, even if only one is ready.
     downloaded.set(hash, status === "downloaded" && !downloaded.has(hash) ? id : null);
   }
   const ready = choices.filter((candidate) => downloaded.get(candidate.hash));
-  const [candidate] = rankCandidates(
+  const ranked = rankCandidates(
     ready.map((candidate) => ({ candidate, ready: true })),
     Date.now(),
   );
-  if (!candidate) return null;
-  const id = downloaded.get(candidate.hash);
-  if (!id) return null;
-  return confirmed(await info(api, signal, id, candidate.hash), candidate);
+  for (const candidate of ranked) {
+    const id = downloaded.get(candidate.hash);
+    if (!id) continue;
+    // One details read per hash. A rejected pack also spends that read.
+    downloaded.delete(candidate.hash);
+    yield confirmed(await info(api, signal, id, candidate.hash), candidate);
+    if (--limit === 0) return;
+  }
+}
+
+export async function readyFile(
+  api: Api,
+  signal: AbortSignal,
+  candidates: readonly VideoCandidate[],
+) {
+  let skippedPack = false;
+  for await (const match of inspectDownloads(api, signal, candidates, 2)) {
+    if (match) return match;
+    skippedPack = true;
+  }
+  if (skippedPack) throw new RealDebridError("unsafe");
+  return null;
+}
+
+export async function readyChoices(
+  api: Api,
+  signal: AbortSignal,
+  candidates: readonly VideoCandidate[],
+) {
+  const choices = [];
+  for await (const match of inspectDownloads(api, signal, candidates, 3)) {
+    if (match) choices.push({ candidate: match.candidate, ready: true });
+  }
+  // Provider details can fill in missing sizes and change the final order.
+  return rankCandidates(choices, Date.now());
 }
 
 // The isolated player makes the first media request. Bind its policy to one
@@ -221,6 +259,7 @@ export async function prepare(
     progress?.(data.progress);
     if (data.status === "downloaded" || data.status === "waiting_files_selection") {
       const target = checkedFile(data, candidate);
+      if (!target) throw new RealDebridError("unsafe");
       if (
         selected &&
         (target.id !== selected.id ||

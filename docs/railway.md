@@ -2,7 +2,7 @@
 
 Start with the self-hosting release, a Railway account, the [Railway CLI](https://docs.railway.com/cli) and Node.js 24.24.0. Use Bash for the shell commands. This guide sets up one private library behind an HTTPS sign-in. Railway hosts the service and its storage. Review [current prices](https://docs.railway.com/pricing/plans) for compute, network traffic and storage, including backups. Set a budget before deploying. For the first watch, you also need permission to use TMDB and the public anime ID map, plus your own TMDB API Read Access Token. Optional providers can charge separately.
 
-Leave `CELBOUND_CINEMA` unset on Railway. [Optional playback](playback.md) is limited to a browser on the same computer as a local installation. Never upload a Real-Debrid token to the service.
+Start with playback off. After sign-in and storage checks, you can [enable browser playback](#optional-browser-playback) on one HTTPS origin. Never upload a Real-Debrid token to Railway.
 
 **Before you deploy**, check [backup availability](#protect-the-library) for your workspace. Railway may require a Pro workspace for manual backups and schedules.
 
@@ -74,6 +74,23 @@ Refresh, then [restart the deployment](https://docs.railway.com/deployments/depl
 
 If **Search** says **No shows found**, try another spelling or title. Use **Retry search** if the catalog is unavailable.
 
+### Optional browser playback
+
+After [connecting TMDB](#save-a-first-episode), choose the HTTPS address you use to sign in. In **Service → Variables**, add the two nonsecret settings below separately. Replace the example with your exact Railway or custom domain. Use a lowercase hostname and omit the port, path and trailing slash.
+
+```dotenv
+CELBOUND_CINEMA=1
+CELBOUND_CINEMA_ORIGIN=https://celbound.example
+```
+
+Check the [HTTPS proxy requirements](playback.md#https-proxy-requirements) for your domain. Railway’s live forwarding behavior remains unverified. The app needs the public `Host` without a port and the browser’s `Origin` and `Sec-Fetch-Site` when present. The trusted proxy must strip untrusted forwarding headers, omit `Forwarded` and send a single `X-Forwarded-Proto: https` over internal HTTP. `X-Forwarded-Host` must be absent or match the public hostname exactly. Preserve the security headers on HEAD and GET for `/cinema-screen`.
+
+Deploy the change. Reload that exact HTTPS address in a [compatible browser](playback.md#browser-compatibility) and open **Settings → Playback**. Follow [Connect and test the player](playback.md#connect-and-test-the-player). Without the origin, setup is limited to localhost and `127.0.0.1`. Health checks cannot confirm playback.
+
+The viewing device needs no Docker installation. Its browser contacts Real-Debrid directly for account access and video. Each tab connects for up to two hours. By default, the token stays in memory. [Remember this device](playback.md#remember-this-device) optionally saves an encrypted copy in that browser. After reopening, choose **Reconnect Real-Debrid** in Playback settings. Live hosted episode delivery and Android playback remain unverified.
+
+To disable setup, disconnect every tab. To remove a saved token, choose **Forget this device** in each browser profile before removing both variables and deploying the change.
+
 ### Optional integrations
 
 Leave private measurement and evaluation options unset on a normal installation. See [variables and secrets](../README.md#variables-and-secrets).
@@ -97,7 +114,7 @@ If an upgrade fails, stop edits. [Deployment rollback](https://docs.railway.com/
 ### Restore a Railway snapshot
 
 1. Practice on a disposable installation. Back up one mark, change it and stop edits. If you haven’t added a show yet, confirm that Library says **Your library is empty** before taking the snapshot. Use **Clear filters** if you see **No matching shows**. Before restoring a real library, take a current backup. Changes since the chosen snapshot will be absent.
-2. **Isolate the replacement before it starts.** Keep private recovery copies of your settings. In the staged service configuration, remove all four R2 variables together and leave optional integrations off. In particular, remove `TMDB_API_TOKEN` because the metadata job checks for updates at startup. A restored database connected to the old replica could send older data to that bucket.
+2. **Isolate the replacement before it starts.** Keep private recovery copies of your settings. In the staged service configuration, remove all four R2 variables together and leave optional integrations off. Remove both playback settings. Remove `TMDB_API_TOKEN` because the metadata job checks for updates at startup. A restored database connected to the old replica could send older data to that bucket.
 3. Select the earlier snapshot, choose **Restore** and review **Details** for the intended replacement volume at `/data`, matching release and sign-in settings. Verify that the replacement deployment excludes all four R2 variables and optional providers. Before choosing **Deploy**, follow the [research recovery precautions](recovery.md#back-up-and-recover-celbound) with the writer stopped. If you cannot exclude the enrollment marker from the restored volume or verify the settings, stop.
 4. Check health, sign in and confirm the mark you backed up. Expect an empty library only if it was empty at backup. Restart and check again. Repeat an empty rehearsal with a known mark once you have one. If anything differs, stop edits and keep both volumes. Keep the detached volume until verified. Only then reconnect the integrations you need. For replication, keep the old replica isolated. Create a fresh empty bucket and a new key scoped to that bucket. Follow the [off-site setup](#optional-off-site-copy) with all four matching values.
 

@@ -4,10 +4,14 @@ import { readFile } from "node:fs/promises";
 import type { Page, Route } from "@playwright/test";
 import type { VideoCandidate } from "../../src/lib/cinema";
 
-const token = "fictional-personal-token";
 const api = "https://api.real-debrid.com/rest/1.0/";
-const link = "https://real-debrid.com/d/fixture";
-const download = "https://fixture.download.real-debrid.com/video";
+const original = {
+  id: "test",
+  hash: "a".repeat(40),
+  filename: "Sky Courier 2024 S01E02.webm",
+  link: "https://real-debrid.com/d/fixture",
+  download: "https://fixture.download.real-debrid.com/video",
+};
 const cors = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, range",
@@ -39,25 +43,29 @@ function video(route: Route, bytes: Buffer, ranges: string[]) {
   });
 }
 
-// Discovery is server-side. Its fictional stream must name this exact indexed file.
-async function cinemaFixture(page: Page) {
+// Discovery is server-side. Each fictional stream must name an exact indexed file.
+type Release = typeof original;
+export async function cinemaFixture(
+  page: Page,
+  token = "fictional-personal-token",
+  releases: readonly [Release, ...Release[]] = [original],
+) {
   const bytes = await readFile("src/features/cinema/player/fixture.webm");
   const candidate: VideoCandidate = {
-    hash: "a".repeat(40),
-    filename: "Sky Courier 2024 S01E02.webm",
+    hash: releases[0].hash,
+    filename: releases[0].filename,
     fileIndex: 0,
     bytes: bytes.length,
     observedAt: null,
     seeders: null,
   };
-  const item = { id: "test", hash: candidate.hash, status: "downloaded" };
-  const file = { id: 1, path: "/" + candidate.filename, bytes: bytes.length, selected: 1 };
+  const items = releases.map(({ id, hash }) => ({ id, hash, status: "downloaded" }));
   const calls: string[] = [];
   const ranges: string[] = [];
   await page.route(/^https?:\/\/(?:[a-z0-9-]+\.)*real-debrid\.com[:/]/i, async (route) => {
     const req = route.request();
     const url = req.url();
-    if (url === download) {
+    if (releases.some((release) => url === release.download)) {
       expect(req.method()).toBe("GET");
       expect(req.resourceType()).toBe("media");
       expect(req.frame().url()).toBe(new URL("/cinema-screen", page.url()).href);
@@ -79,22 +87,30 @@ async function cinemaFixture(page: Page) {
       if (path === "user")
         return route.fulfill({ headers: cors, json: { type: "premium", premium: 7200 } });
       if (path === "torrents?limit=5000")
-        return route.fulfill({ headers: { ...cors, "X-Total-Count": "1" }, json: [item] });
-      if (path === "torrents/info/test")
+        return route.fulfill({
+          headers: { ...cors, "X-Total-Count": String(items.length) },
+          json: items,
+        });
+      const release = releases.find(({ id }) => path === "torrents/info/" + id);
+      if (release) {
+        const { id, hash, filename, link } = release;
+        const file = { id: 1, path: "/" + filename, bytes: bytes.length, selected: 1 };
         return route.fulfill({
           headers: cors,
-          json: { ...item, files: [file], links: [link], progress: 100 },
+          json: { id, hash, status: "downloaded", files: [file], links: [link], progress: 100 },
+        });
+      }
+    }
+    if (req.method() === "POST" && path === "unrestrict/link") {
+      const release = releases.find(
+        ({ link }) => req.postData() === new URLSearchParams([["link", link]]).toString(),
+      );
+      if (release)
+        return route.fulfill({
+          headers: cors,
+          json: { filename: release.filename, filesize: bytes.length, download: release.download },
         });
     }
-    if (
-      req.method() === "POST" &&
-      path === "unrestrict/link" &&
-      req.postData() === new URLSearchParams([["link", link]]).toString()
-    )
-      return route.fulfill({
-        headers: cors,
-        json: { filename: candidate.filename, filesize: bytes.length, download },
-      });
     return route.abort();
   });
   return { token, candidate, calls, ranges };

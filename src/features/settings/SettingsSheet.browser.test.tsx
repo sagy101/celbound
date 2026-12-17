@@ -194,6 +194,119 @@ it("requires an explicit connection and clears the masked token even when setup 
   expect(back).toHaveBeenCalledOnce();
 });
 
+function deviceStorage(saved: boolean) {
+  return {
+    hasSaved: vi.fn<() => Promise<boolean>>().mockResolvedValue(saved),
+    connectSaved: vi.fn<() => Promise<void>>(),
+    forget: vi.fn<() => Promise<void>>(),
+  };
+}
+
+const remember = sheet.getByRole("checkbox", { name: "Remember this device" });
+const credential = sheet.getByLabelText("Real-Debrid API token");
+const reconnect = control("Reconnect Real-Debrid");
+const forgetDevice = control("Forget this device");
+
+it("requires keyboard opt-in to remember this device and clears the token after failure", async () => {
+  const { render, connect } = playbackEditor();
+  const storage = deviceStorage(false);
+  connect.mockRejectedValue(Error("fictional-key"));
+  render({ status: "setup", ...storage });
+  await expect.element(remember, { timeout: 1500 }).toBeVisible();
+  expect(remember.element()).not.toBeChecked();
+  expect(remember.element()).toHaveAccessibleDescription(/trusted private device/i);
+  await credential.fill("tab-key");
+  await control("Connect Real-Debrid").click();
+  expect(connect).toHaveBeenCalledWith("tab-key");
+  await credential.fill("fictional-key");
+  await userEvent.tab();
+  expect(remember.element()).toHaveFocus();
+  await userEvent.keyboard(" ");
+  await userEvent.tab();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(sheet.getByText(/Couldn’t connect/)).toBeVisible();
+  expect(connect).toHaveBeenLastCalledWith("fictional-key", true);
+  expect(remember.element()).not.toBeChecked();
+  await expect.element(sheet.getByText(/without saving/)).toBeVisible();
+  expect(credential.element()).toHaveValue("");
+  expect(sheet.element().textContent).not.toContain("fictional-key");
+  expect(storage.hasSaved).toHaveBeenCalledOnce();
+  expect(storage.connectSaved).not.toHaveBeenCalled();
+});
+
+it("checks this device once after disconnect and forgets a rejected credential only on request", async () => {
+  const { render, disconnect, connect } = playbackEditor();
+  const storage = deviceStorage(true);
+  const check = deferred<boolean>();
+  storage.hasSaved.mockReturnValueOnce(check.promise);
+  storage.connectSaved.mockRejectedValue(Error("corrupt-key"));
+  storage.forget.mockRejectedValueOnce(Error("corrupt-key")).mockResolvedValueOnce(undefined);
+  disconnect.mockImplementationOnce(() => {
+    render({ status: "setup", ...storage });
+    return Promise.resolve();
+  });
+  render(storage);
+  await expect.element(control("Disconnect")).toBeVisible();
+  expect(storage.hasSaved).not.toHaveBeenCalled();
+  await control("Disconnect").click();
+  await expect.poll(() => storage.hasSaved.mock.calls.length, { timeout: 1500 }).toBe(1);
+  expect(credential.elements()).toHaveLength(0);
+  check.resolve(true);
+  await expect.element(reconnect).toBeVisible();
+  expect(credential.elements()).toHaveLength(0);
+  expect(remember.elements()).toHaveLength(0);
+  expect(storage.connectSaved).not.toHaveBeenCalled();
+  await reconnect.click();
+  await expect.element(sheet.getByText(/Couldn’t connect/)).toBeVisible();
+  expect(storage.connectSaved).toHaveBeenCalledOnce();
+  expect(storage.forget).not.toHaveBeenCalled();
+  await forgetDevice.click();
+  await expect.element(sheet.getByText(/Couldn’t forget/)).toBeVisible();
+  expect(sheet.element().textContent).not.toContain("corrupt-key");
+  await forgetDevice.click();
+  await expect.element(credential).toHaveFocus();
+  expect(credential.element()).toHaveValue("");
+  expect(remember.element()).not.toBeChecked();
+  expect(storage.hasSaved).toHaveBeenCalledOnce();
+  expect(connect).not.toHaveBeenCalled();
+});
+
+it("cancels a pending reconnect without forgetting this device or surfacing late errors", async () => {
+  const { render, disconnect } = playbackEditor();
+  const storage = deviceStorage(true);
+  const pending = deferred<undefined>();
+  storage.connectSaved.mockImplementationOnce(async () => {
+    await pending.promise;
+    throw Error("canceled");
+  });
+  render({ status: "setup", ...storage });
+  await expect.element(reconnect, { timeout: 1500 }).toBeVisible();
+  await reconnect.click();
+  await expect.element(control("Back")).toBeDisabled();
+  expect(forgetDevice.element()).toHaveAttribute("aria-disabled", "true");
+  await control("Cancel connection").click();
+  expect(disconnect).toHaveBeenCalledOnce();
+  pending.resolve(undefined);
+  await expect.element(control("Back")).toBeEnabled();
+  expect(reconnect.element()).toBeVisible();
+  expect(sheet.getByRole("alert").elements()).toHaveLength(0);
+  expect(storage.forget).not.toHaveBeenCalled();
+});
+
+it("keeps tab-only setup available when this device blocks storage", async () => {
+  const { render, connect } = playbackEditor();
+  const storage = deviceStorage(false);
+  storage.hasSaved.mockRejectedValue(Error("private-error"));
+  render({ status: "setup", ...storage });
+  await expect.element(sheet.getByText(/storage is unavailable/i), { timeout: 1500 }).toBeVisible();
+  expect(remember.elements()).toHaveLength(0);
+  expect(sheet.element().textContent).not.toContain("private-error");
+  await credential.fill("tab-key");
+  await control("Connect Real-Debrid").click();
+  expect(connect).toHaveBeenCalledWith("tab-key");
+  expect(storage.connectSaved).not.toHaveBeenCalled();
+});
+
 it("protects failed playback edits, reports stale writes and disconnects without a catalog", async () => {
   const { render, save, disconnect, override } = playbackEditor();
   save.mockRejectedValueOnce(Error("offline")).mockImplementationOnce(() => {
@@ -346,8 +459,10 @@ it("withholds the credential field on an insecure origin", async () => {
     vi.unstubAllGlobals();
   });
   const { render, connect } = playbackEditor();
-  render({ status: "setup" });
+  const storage = deviceStorage(true);
+  render({ status: "setup", ...storage });
   await expect.element(sheet.getByText(/Open Celbound over HTTPS/)).toBeVisible();
+  expect(storage.hasSaved).not.toHaveBeenCalled();
   expect(sheet.getByLabelText("Real-Debrid API token").elements()).toHaveLength(0);
   expect(control("Connect Real-Debrid").elements()).toHaveLength(0);
   expect(connect).not.toHaveBeenCalled();

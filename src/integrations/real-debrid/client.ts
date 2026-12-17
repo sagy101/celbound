@@ -1,5 +1,5 @@
 import { authorize, check, RealDebridError, type Api } from "./transport";
-import { readyFile, prepare, deliver } from "./delivery";
+import { readyChoices, readyFile, prepare, deliver } from "./delivery";
 import type { PlaybackMedia, VideoCandidate } from "../../lib/cinema";
 
 export { supportsRealDebrid } from "./transport";
@@ -7,6 +7,10 @@ export { supportsRealDebrid } from "./transport";
 export interface RealDebrid {
   readonly signal: AbortSignal;
   ready(candidates: readonly VideoCandidate[], signal: AbortSignal): Promise<VideoCandidate | null>;
+  readyChoices(
+    candidates: readonly VideoCandidate[],
+    signal: AbortSignal,
+  ): Promise<VideoCandidate[]>;
   deliver(candidate: VideoCandidate, signal: AbortSignal): Promise<PlaybackMedia>;
   prepare(
     candidate: VideoCandidate,
@@ -64,6 +68,9 @@ function device(session: Awaited<ReturnType<typeof authorize>>): RealDebrid {
     async ready(candidates, signal) {
       const choice = await readyFile(api, signal, candidates);
       return choice?.candidate ?? null;
+    },
+    readyChoices(candidates, signal) {
+      return readyChoices(api, signal, candidates);
     },
     deliver(candidate, signal) {
       return write(signal, (operation) => readyFile(api, operation, [candidate]));

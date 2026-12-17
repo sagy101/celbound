@@ -1,12 +1,24 @@
-# Optional playback on one computer
+# Optional browser playback
 
 **Celbound starts as a tracker.** Fresh installs and upgrades need no playback settings. Skip this guide to keep using the episode guide, watch circles, trailers and **Where to watch** listings.
 
-This experimental option is for one viewer using a compatible Chromium browser on the Docker host. Open Celbound at `localhost` or `127.0.0.1`. Use the same hostname throughout. Railway, cloud servers, custom domains, LAN addresses and phones connecting to another computer are unsupported. Leave playback off there.
+**Already using a hosted installation?** Open its exact HTTPS address in a [compatible browser](#browser-compatibility) on your private device. If **Settings → Playback** is available, [connect in that tab](#connect-and-test-the-player). You need no Docker installation on the viewing device. Only the operator needs to [enable setup](#enable-setup-on-the-server).
 
-**Live episode playback on a deployed installation remains unverified.** In a read-only test, an isolated local Chromium player opened one authorized film through an existing Real-Debrid link. It played a few seconds, reopened at a position held in memory and sought to 93%. The test created no transfer or link and used no library database. It did not test episode matching, saved progress across restarts, captions or other browsers. Normal playback can change your provider history.
+**Playback is experimental. Live hosted episode delivery and playback on Android remain unverified.** In a read-only test, an isolated local Chromium player opened one authorized film through an existing Real-Debrid link. It played a few seconds, reopened at a position held in memory and sought to 93%. The test created no transfer or link and used no library database. It did not test episode matching, saved progress across restarts, captions or other browsers. Normal playback can change your provider history.
 
-The setup walkthrough used simulated providers. **Test player** checks the bundled clip on this computer. A successful sample or account connection cannot confirm that a provider file will play.
+## Browser compatibility
+
+Try a current Chromium browser. The table covers six offline runs on Linux through a local HTTPS proxy with simulated providers. Each browser played a four-second WebM, paused, sought within the buffered video, resumed and saved the second pause position to the library.
+
+| Chromium build (headless) | Desktop | Emulated Pixel 7 with touch |
+| --- | --- | --- |
+| 160.0.8195.19, headless shell | Passed | Passed |
+| 156.0.8078.4, headless shell | Passed | Passed |
+| 156.0.8078.4, full browser | Passed | Passed |
+
+We didn’t test physical Android or iOS devices, Google Chrome, Microsoft Edge, Safari, Firefox or WebKit in these runs. The results cover buffered WebM playback only. In a separate local HTTPS rehearsal, Chromium played a permitted 1080p MP4 and resumed after a server restart. That rehearsal used a real media link with simulated catalog and account responses. Speaker output and full live episode discovery remain unverified.
+
+**Test player** uses a separate 12-second clip bundled with Celbound. A successful sample or account connection cannot confirm that a provider file will play.
 
 ## Before connecting an account
 
@@ -21,52 +33,91 @@ Celbound checks the selected file against the provider’s filename and byte cou
 
 The player requires `Cross-Origin-Embedder-Policy: credentialless` to omit cookies on cross-origin video requests and `Referrer-Policy: no-referrer` to suppress the referring page. Its Content Security Policy restricts `media-src` to one delivery origin for that video. Redirects to another origin are blocked. A redirect to another path on the same origin can still play, so you must trust the delivery host. Page scripts cannot inspect the final response headers for this video request or prove that the returned bytes match the selected file.
 
-Use a direct connection to the local app. A proxy that rewrites the frame’s response headers can defeat these protections. Before requesting a link, Celbound checks the local policy headers, opens a sandboxed screen and verifies its address and document marker. The browser must support moving the screen without reloading it (`moveBefore`). A separate header check cannot detect an intermediary that changes only the final navigation response.
+Use only a Celbound installation and operator you trust. The site supplies the code that handles your personal token. A proxy that rewrites the frame’s response headers can defeat these protections. Before requesting a link, Celbound checks the player’s policy headers, opens a sandboxed screen and verifies its address and document marker. The browser must support moving the screen without reloading it (`moveBefore`). A separate header check cannot detect an intermediary that changes only the final navigation response.
 
-## Enable setup on local Compose
+## Enable setup on the server
+
+The two playback settings are nonsecret. Leave both unset for tracking only. Set `CELBOUND_CINEMA=1` to enable setup. Without `CELBOUND_CINEMA_ORIGIN`, only `localhost` and `127.0.0.1` on the server computer qualify. Use one hostname throughout.
+
+For hosted playback, set both values and replace the example with your site’s exact HTTPS origin. Use `https://` followed by the lowercase hostname you sign in to. Omit any port (even `:443`), trailing slash, path, query or fragment. Hosted playback requires the standard HTTPS port. Only the configured origin qualifies. An invalid setting disables playback even on localhost.
+
+```dotenv
+CELBOUND_CINEMA=1
+CELBOUND_CINEMA_ORIGIN=https://celbound.example
+```
+
+On Railway, follow [the service variable instructions](railway.md#optional-browser-playback). On Compose, use the steps below. For remote access, first configure [private HTTPS access](compose.md#first-sign-in).
+
+### HTTPS proxy requirements
+
+Keep the app’s HTTP listener private. Only let a trusted proxy forward requests from the public site. At the proxy that terminates HTTPS, strip client-supplied forwarding headers before setting trusted values.
+
+| Header sent to Celbound | Required behavior |
+| --- | --- |
+| `Host` | Preserve the configured public hostname, such as `celbound.example`. Omit the port, including `:443`. Rewriting it to the internal host breaks setup. |
+| `Forwarded` | Omit this header entirely. Even a matching value disables hosted playback. |
+| `X-Forwarded-Proto` | For an HTTP connection to the app, send one lowercase value, `https`. Lists are rejected. |
+| `X-Forwarded-Host` | Omit it or send the same public hostname without a port. |
+| `Origin` and `Sec-Fetch-Site` | Preserve the browser’s values when present. Playback commands require the exact HTTPS origin. Stripping same-origin fetch metadata can cause a 403. |
+
+Preserve the response headers on **both HEAD and GET** for `/cinema-screen`, including `Cross-Origin-Embedder-Policy: credentialless`, `Referrer-Policy: no-referrer`, `Content-Security-Policy` and `Cache-Control: private, no-store`. A health check and the bundled sample both skip this screen. During authorized episode playback, the signed-in browser should receive 200 for both requests. Keep any request traces private.
+
+### Docker Compose
 
 1. Complete the [ordinary installation](../README.md#quick-start) first. On an existing installation, use a release that includes this guide. Follow the [upgrade procedure](recovery.md#upgrade-or-troubleshoot) before changing versions.
 2. [Select the Compose file](compose.md#select-the-compose-file) and restore your original project, port and private file settings. [Check the installed image](compose.md#check-the-installed-image). Stop if the image IDs differ.
-3. Edit the private `instance.env` named by `CELBOUND_ENV`. Add the following nonsecret setting on its own line. Keep both sign-in values intact. The installer leaves this setting out. Exporting the flag in your shell has no effect on the supplied Compose service.
-
-   ```dotenv
-   CELBOUND_CINEMA=1
-   ```
-
+3. Edit the private `instance.env` named by `CELBOUND_ENV`. Add the flag for local use or both lines above for hosted playback. Keep both sign-in values intact. The installer leaves these settings out. Exporting them in your shell has no effect on the supplied Compose service.
 4. Recreate the service from its installed image. A simple restart keeps the old environment.
 
    ```bash
    docker compose up --detach --force-recreate --wait --no-build --pull never celbound
    ```
 
-5. [Check health and sign in](compose.md#check-and-restart) on this computer. Open **Settings → Playback**. A healthy server confirms the tracker started. The account is still disconnected.
+5. [Check health](compose.md#check-and-restart) on the server. Sign in from the viewing browser at the configured address. Open **Settings → Playback**. A healthy server confirms the tracker started. The account is still disconnected.
 
 ## Connect and test the player
 
-1. In a private browser session, sign in to [Real-Debrid](https://real-debrid.com/) and locate your personal API token. It grants access to your account. Paste it only into the masked **Real-Debrid API token** field in **Settings → Playback**. Never put it in an environment file, build argument, chat, URL or support report.
-2. Choose **Connect Real-Debrid** or **Cancel connection** while waiting. Look for **Real-Debrid is connected in this tab**. The tab holds the token in memory for at most two hours. Reloading or closing the tab clears it sooner. Your provider token can remain valid independently.
-3. Select **Test player** to open the local sample. Press **Play**. Over 12 seconds the screen changes from blue through red and green to orange. Each color has a higher tone and a matching English caption. Try mute, pause, seek and resume. Switch **Subtitles** to **Off**, then close the player. This test uses a bundled WebM and a caption file. It creates no watch marks, resume positions, research events or provider activity.
-4. Choose **Audio** and **Subtitles**, then **Save playback**. Japanese, English and Hebrew depend on available tracks. You can also select **Original** audio or **Off** for subtitles. **File audio** means the browser can use the file’s default audio without confirming its language.
+1. On a device you control, sign in to [Real-Debrid](https://real-debrid.com/) and locate your personal API token. It grants access to your account. Paste it only into the masked **Real-Debrid API token** field in **Settings → Playback**. Never put it in an environment file, build argument, chat, URL or support report.
+2. Leave **Remember this device** unchecked for a connection that lasts only in this tab. On a trusted private device, you can [save the token in this browser](#remember-this-device) by checking the box before connecting.
+3. Choose **Connect Real-Debrid**. You can select **Cancel connection** while waiting. When the connection succeeds, **Test player** and **Disconnect** appear in place of the token field. Each connection lasts up to two hours. Reloading or closing the tab ends it sooner, even if you stay signed in to Celbound.
+4. Select **Test player** to open the bundled sample. Press **Play**. Over 12 seconds the screen changes from blue through red and green to orange. Each color has a higher tone and a matching English caption. Try mute, pause, seek and resume. Switch **Subtitles** to **Off**, then close the player. This test uses a bundled WebM and a caption file. It creates no watch marks, resume positions, research events or provider activity.
+5. To change your defaults, choose **Audio** or **Subtitles**, then **Save playback**. Japanese, English and Hebrew depend on available tracks. You can also select **Original** audio or **Off** for subtitles. **File audio** means the browser can use the file’s default audio without confirming its language.
 
 The player offers only tracks the browser exposes. In our Chromium test, the browser played a file with multiple audio tracks and embedded subtitles but offered only **File audio** and **Off**. Review the warning and press **Play** if that works for you. Default choices persist. An episode override lasts for this tab’s connection.
 
 The setup screens below use a simulated account. The bundled clip tests captions and sound independently of the tracks that a provider file may offer.
 
-| Connect in Settings | Check the connection | Test the local clip |
+| Connect in Settings | Check the connection | Test the bundled clip |
 | --- | --- | --- |
-| ![Empty API token field and Connect Real-Debrid button](media/playback-empty.png) | ![Audio and subtitle defaults with Test player and Disconnect](media/playback-connected.png) | ![Playback test paused on the red frame with an English caption](media/playback-sample.png) |
+| ![Empty API token field, unchecked Remember this device and Connect Real-Debrid button](media/playback-empty.png) | ![Audio and subtitle defaults with Test player and Disconnect](media/playback-connected.png) | ![Playback test paused on the red frame with an English caption](media/playback-sample.png) |
+
+## Remember this device
+
+With **Remember this device** checked, a successful connection saves an encrypted copy of your token in this browser profile for this exact site. After reopening Celbound or when your connection expires, choose **Settings → Playback → Reconnect Real-Debrid**. Celbound waits for that action before using the saved token. If you clear site data, use a different profile or change the site address, you may need to enter the token again.
+
+If a saved token is rejected, use **Forget this device** to return to the token field.
+
+If browser storage is unavailable, you can still connect for this tab. A previously saved token may remain on the device.
+
+The browser encrypts the token using AES-GCM and stores the ciphertext and a non-extractable key in IndexedDB. Code running on the same origin can still use the key to decrypt the token. Anyone who can access your signed-in browser profile could reconnect. Leave the box unchecked on shared devices. [Forget the saved token](#disconnect-erase-or-disable) before giving up control of the browser or site. If you lose the device or suspect exposure, revoke the token in your Real-Debrid account.
 
 ## Find and resume an episode
+
+When several releases qualify, **Choose a release** shows up to three verified options for the same episode. Compare resolution, file format and size. Select one, check the permission box, then press **Play**. Switching releases clears that permission. The player checks audio and subtitle tracks once it opens. Selecting a row never creates a transfer or marks the episode watched.
+
+Celbound requires a verified series and season mapping, the episode code and either the correct release year or a distinctive matching episode title. Conflicting or unsafe results stay hidden. If there is no confirmed match, use **Where to watch**.
 
 In a fictional library, episode 6 of _Rooftop Post_ is halfway through. The watch circle and playback control act separately.
 
 | What you want | What to do |
 | --- | --- |
-| Check episode 6 | Use the magnifier in the episode row, or open **Where to watch** for **S01E06** and choose **Find a stream for S01E06**. Verify the title and episode. If the file is ready and you have permission for ad-free playback, confirm and select **Play**. Repeat the lookup after reconnecting. |
+| Check episode 6 | Use the magnifier in the episode row, or open **Where to watch** for **S01E06** and choose **Find a stream for S01E06**. Verify the title and episode. For a ready file you have permission to play ad-free, confirm and select **Play**. Repeat the lookup after reconnecting. |
 | Change tracks for this episode | Start the lookup from **Where to watch**. When a match appears, close the confirmation to reveal **Celbound player**. Set audio and subtitles, then choose **Play** or **Resume** and confirm. Review any missing-language prompt before playing. |
 | Continue at 09:42 | Choose **Resume S01E06 at 09:42**. Celbound resumes only the same file edition with matching duration. Another cut starts fresh. |
 | Watch episode 4 again | Pick episode 4 in the episode guide and use **Replay** when available. Replaying a watched episode adds no second mark. |
 | Correct a mark | Select **Undo** on the completion message, or use the usual watch circle. A later attempt must earn completion again. |
+
+A lookup checks for a ready file. It never starts a transfer. If a source has uncertain availability, use **Where to watch**. If **Start transfer** appears, confirm only if you also have permission to copy the episode. The transfer can continue after you close the dialog.
 
 Tap the picture or use the button beside the timeline to pause or play. Opening a player or jumping to the credits cannot mark an episode by itself. This player uses measured completion and needs **85% unique played time**. Repeated sections count once across sessions for the same cut. Above 256 separate ranges the longest are retained, which can undercount playback. Only a future integration known to report position alone can earn **estimated** completion on a confirmed pause, stop or end at 85% or later, including after seeking. Missing measurements on a measured player never trigger this estimate.
 
@@ -78,9 +129,10 @@ If a stream is missing or the player fails, choose **Where to watch**. From Up N
 
 | Symptom | Next step |
 | --- | --- |
-| No Playback section | Open Celbound on the Docker host at `localhost` or `127.0.0.1`. Check the release and exact flag in the private file. Recreate the container and reload. |
-| Browser isolation unavailable | Use a current Chromium browser directly on localhost. Celbound checks isolation support before requesting a link or starting a transfer. Leave browser protections enabled and use **Where to watch** if the check fails. |
+| No Playback section | Check the release, flag, exact HTTPS origin and [proxy headers](#https-proxy-requirements) with the operator. A different hostname will not match. Without an origin, use `localhost` or `127.0.0.1` on the server computer. Apply changes and reload. |
+| Browser isolation unavailable | Use a current Chromium browser and check that the host preserves the player security headers. Celbound checks isolation support before requesting a link or starting a transfer. Leave browser protections enabled and use **Where to watch** if the check fails. |
 | No Play action | Connect in this tab and request a lookup for an aired regular episode. Use **Where to watch** if the identity or edition is uncertain. |
+| No saved connection | Check that you’re using the same browser profile and site. If the saved token is unavailable, connect with your token again. |
 | Expired or denied access | Check your account and subscription directly with the provider. Reconnect privately when authorized. |
 | No ready match or uncertain source health | Use service listings. Celbound skips automatic preparation of uncached files. A seeder count cannot establish readiness. |
 | Missing language | Review the tracks exposed by your browser. Choose an acceptable track or leave the player. |
@@ -95,5 +147,6 @@ Use the message at the failed action to diagnose playback. Keep browser request 
 ## Disconnect, erase or disable
 
 - **Erase resume data.** While connected, choose **Erase saved positions** and confirm **Erase positions**, or cancel with **Keep positions**. This clears saved positions, played intervals and playback sessions for the library. Ordinary watch history and language defaults remain. [Recommendation research](recommendation-research.md) has separate consent and erasure controls.
-- **Disconnect this tab.** Close the player and choose **Settings → Playback → Disconnect**. With unsaved changes, choose **Discard playback edits and disconnect**. Disconnect every open tab before disabling or restoring. If server sign-out fails, the local token is cleared. Reloading does not retry server cleanup. The server grant expires two hours after issue. Its hash and timestamp may remain until the next cleanup. Revoke the token separately in your Real-Debrid account and check any existing transfers or account history there.
-- **Disable setup.** Disconnect first. Remove the `CELBOUND_CINEMA` line from the private file, repeat the recreate command above and reload. Watch marks, paused or dropped shows, votes, service settings and any retained positions survive. Backups keep their own copies. Review [recovery](recovery.md) before restoring one.
+- **Disconnect this tab.** Close the player and choose **Settings → Playback → Disconnect**. With unsaved changes, choose **Discard playback edits and disconnect**. This ends the current tab’s connection. A remembered token stays saved. Disconnect separately in every other open tab. If server sign-out fails, the tab still clears its in-memory token. Reloading does not retry server cleanup. The server grant expires two hours after issue. Its hash and timestamp may remain until the next cleanup.
+- **Forget this device.** After disconnecting, choose **Settings → Playback → Forget this device**. Look for **Saved token removed from this browser.** The token field returns empty for this site and browser profile. Other open connections continue until you disconnect them or they expire. To revoke the token itself, use your Real-Debrid account. Check any existing transfers or account history there.
+- **Disable setup.** Disconnect every tab first. If you want to remove saved tokens, forget them in each browser before disabling setup. Remove `CELBOUND_CINEMA` and `CELBOUND_CINEMA_ORIGIN`. Recreate the Compose service or deploy the Railway change, then reload. Watch marks, paused or dropped shows, votes, service settings and any retained positions survive. Backups keep their own copies. Review [recovery](recovery.md) before restoring one.

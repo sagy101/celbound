@@ -1,3 +1,4 @@
+import { forgetToken, hasToken, readToken, rememberToken, tokenRevision } from "./device-token";
 import { useEffect, useRef, useState } from "react";
 import type { PlaybackPreferences } from "../../lib/cinema";
 import { connectRealDebrid, type RealDebrid } from "../../integrations/real-debrid/client";
@@ -23,12 +24,13 @@ export function useConnection(enabled: boolean) {
     },
     [enabled],
   );
-  async function connect(token: string) {
+  async function connect(token: string | null, remember = false) {
     pending.current?.abort();
     warn(false);
     const operation = new AbortController();
     pending.current = operation;
     const { signal } = operation;
+    const revision = remember ? await tokenRevision(signal) : undefined;
     const { grant, ...profile } = await playbackAccount({ signal });
     const headers = { "x-cinema-tab": grant };
     function release() {
@@ -37,10 +39,15 @@ export function useConnection(enabled: boolean) {
         warn(true);
       });
     }
-    signal.addEventListener("abort", release, { once: true });
+    if (signal.aborted) release();
+    else signal.addEventListener("abort", release, { once: true });
     try {
       signal.throwIfAborted();
-      const client = await connectRealDebrid(token, signal);
+      // Only a deliberate reconnect with a fresh tab grant may decrypt a token.
+      const credential = token ?? (await readToken(signal));
+      signal.throwIfAborted();
+      if (!credential) throw Error("No saved connection");
+      const client = await connectRealDebrid(credential, signal);
       if (signal.aborted) {
         client.disconnect();
         return;
@@ -59,6 +66,8 @@ export function useConnection(enabled: boolean) {
         },
         { once: true },
       );
+      if (remember) await rememberToken(credential, signal, revision);
+      signal.throwIfAborted();
       update({ ...profile, headers, client });
     } catch (error) {
       operation.abort();
@@ -93,6 +102,9 @@ export function useConnection(enabled: boolean) {
   return {
     device,
     connect,
+    connectSaved: () => connect(null),
+    hasSaved: hasToken,
+    forget: forgetToken,
     disconnect,
     save,
     erase,

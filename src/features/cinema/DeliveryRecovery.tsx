@@ -1,4 +1,11 @@
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { CloseButton } from "../../ui/primitives/button";
 
@@ -14,6 +21,31 @@ export function recoveryTarget(trigger: HTMLElement) {
 
 export type Recovery = ReturnType<typeof recoveryTarget> & { warn: boolean };
 
+export function activeDirectory(directory: HTMLDialogElement | null) {
+  return directory?.isConnected && directory.open ? directory : null;
+}
+
+// Navigation can detach a modal without closing it. React keeps portals in
+// detached nodes, so move the notices back to the page while Undo is live.
+function useNoticeHost(directory: HTMLDialogElement | null) {
+  const subscribe = useCallback(
+    (notify: () => void) => {
+      if (!activeDirectory(directory)) return () => undefined;
+      const observer = new MutationObserver(notify);
+      observer.observe(document.body, { childList: true, subtree: true });
+      return () => {
+        observer.disconnect();
+      };
+    },
+    [directory],
+  );
+  return useSyncExternalStore(
+    subscribe,
+    () => activeDirectory(directory),
+    () => null,
+  );
+}
+
 export function DeliveryRecovery({
   children,
   recovery,
@@ -26,7 +58,7 @@ export function DeliveryRecovery({
   const dismiss = useRef<HTMLButtonElement>(null);
   // After Dismiss, keep any outstanding Undo inside the modal until it closes.
   const [receiptHost, setReceiptHost] = useState<HTMLDialogElement | null>(null);
-  const directory = recovery?.directory ?? receiptHost;
+  const directory = useNoticeHost(recovery?.directory ?? receiptHost);
   useLayoutEffect(() => {
     if (recovery && !recovery.warn) {
       recovery.anchor?.focus({ preventScroll: true });
@@ -53,7 +85,7 @@ export function DeliveryRecovery({
             label="Dismiss"
             ref={dismiss}
             onClick={() => {
-              if (directory?.open) setReceiptHost(directory);
+              if (directory) setReceiptHost(directory);
               recovery.anchor?.focus({ preventScroll: true });
               onDone("locked");
             }}
@@ -62,5 +94,5 @@ export function DeliveryRecovery({
       )}
     </div>
   );
-  return directory?.open ? createPortal(notices, directory) : notices;
+  return directory ? createPortal(notices, directory) : notices;
 }

@@ -1,0 +1,88 @@
+.release-picker {
+  min-inline-size: 0;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+}
+.release-picker legend {
+  padding: 0;
+  font-weight: 900;
+}
+.release-options {
+  position: relative;
+  display: grid;
+  grid-auto-rows: 1fr;
+  margin-block: var(--space-1);
+}
+.release-picker .release-options label {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+  min-height: 44px;
+  margin: var(--space-1) 0;
+  padding: var(--space-2) var(--space-6) var(--space-2) var(--space-2);
+  background: var(--paper);
+  border: 1px solid var(--ink);
+  box-shadow: 2px 2px var(--ink);
+  cursor: pointer;
+}
+.release-picker .release-options label:hover {
+  background: var(--pulp);
+}
+.release-picker .release-options label:has(:checked) {
+  background: var(--canary);
+  box-shadow:
+    inset 0 0 0 1px var(--ink),
+    3px 3px var(--ink);
+}
+.release-number {
+  font: 500 var(--caption)/1 var(--mono);
+  color: var(--line);
+}
+.release-file {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+.release-file strong,
+.release-file small {
+  display: block;
+}
+.release-file strong {
+  font-weight: 900;
+}
+.release-ready {
+  padding: 1px var(--space-1);
+  font: 500 var(--caption)/1.3 var(--mono);
+  border: 1px solid var(--ink);
+  transform: rotate(-3deg);
+}
+.release-options :checked ~ .release-ready {
+  background: var(--ink);
+  color: var(--canary);
+}
+.release-bookmark {
+  position: absolute;
+  top: 0;
+  right: var(--space-2);
+  width: 12px;
+  pointer-events: none;
+}
+.release-bookmark::before {
+  content: "";
+  display: block;
+  height: var(--space-6);
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .release-bookmark {
+    transition: transform 190ms ease-out;
+  }
+  .release-options label {
+    transition:
+      background-color 130ms,
+      box-shadow 130ms;
+  }
+}

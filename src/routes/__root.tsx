@@ -1,5 +1,7 @@
 import Cinema from "../features/cinema/Cinema";
-import { cinemaEnabled, localCinema } from "../lib/cinema-enabled";
+import { createServerOnlyFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { cinemaRequestURL } from "../lib/cinema-enabled";
 import { useRouter } from "@tanstack/react-router";
 import {
   resolveSeries,
@@ -59,14 +61,18 @@ export const Route = createRootRoute({
   component: RootComponent,
 });
 
+const cinemaForRequest = createServerOnlyFn(() => cinemaRequestURL(getRequest())?.origin);
+
 function RootComponent() {
   // Keep the document's release label even if the server upgrades between visits.
   const [appVersion] = useState(() =>
     import.meta.env.SSR ? getAppVersion() : document.documentElement.dataset.appVersion,
   );
-  const [cinema] = useState(() =>
-    import.meta.env.SSR ? cinemaEnabled() : document.documentElement.dataset.cinema === "1",
+  const [cinemaOrigin] = useState(() =>
+    import.meta.env.SSR ? cinemaForRequest() : document.documentElement.dataset.cinema,
   );
+  // A proxy can rewrite Host to loopback and strip every forwarding header.
+  const cinema = !import.meta.env.SSR && cinemaOrigin === window.location.origin;
   const path = useRouterState({
     select: (state) => state.resolvedLocation?.pathname ?? state.location.pathname,
   });
@@ -124,13 +130,9 @@ function RootComponent() {
     },
   });
   return (
-    <RootDocument appVersion={appVersion} cinema={cinema}>
+    <RootDocument appVersion={appVersion} cinemaOrigin={cinemaOrigin}>
       <ViewingContext value={viewing}>
-        <Cinema
-          enabled={
-            cinema && path !== "/login" && (import.meta.env.SSR || localCinema(location.hostname))
-          }
-        >
+        <Cinema enabled={cinema && path !== "/login"}>
           <Shell
             {...(standalone ? {} : { openSettings })}
             path={path}
@@ -157,12 +159,18 @@ function RootComponent() {
 function RootDocument({
   children,
   appVersion,
-  cinema,
-}: Readonly<{ cinema: boolean; children: ReactNode; appVersion: string | undefined }>) {
+  cinemaOrigin,
+}: Readonly<{
+  cinemaOrigin: string | undefined;
+  children: ReactNode;
+  appVersion: string | undefined;
+}>) {
   return (
-    <html lang="en" data-cinema={cinema ? "1" : undefined} data-app-version={appVersion}>
+    <html lang="en" data-cinema={cinemaOrigin} data-app-version={appVersion}>
       <head>
-        {cinema && <meta httpEquiv="Content-Security-Policy" content="media-src 'self' data:" />}
+        {cinemaOrigin && (
+          <meta httpEquiv="Content-Security-Policy" content="media-src 'self' data:" />
+        )}
         <HeadContent />
       </head>
       <body>

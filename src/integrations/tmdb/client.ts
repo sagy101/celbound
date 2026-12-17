@@ -73,22 +73,22 @@ function pointsToShow(links: z.infer<typeof imdbResultsSchema>, id: number) {
   );
 }
 
-function sameEpisode(
+function mappedEpisode(
   listing: z.infer<typeof playbackSeasonSchema>,
   seasonId: number,
   target: PlaybackTarget,
 ) {
-  if (listing.id !== seasonId || listing.season_number !== target.season) return false;
+  if (listing.id !== seasonId || listing.season_number !== target.season) return null;
   const rows = listing.episodes.filter(
     (e) => e.id === target.episodeId || e.episode_number === target.episode,
   );
   const [episode] = rows;
-  return (
-    rows.length === 1 &&
+  return rows.length === 1 &&
     episode?.season_number === target.season &&
     episode.id === target.episodeId &&
     episode.episode_number === target.episode
-  );
+    ? episode
+    : null;
 }
 
 // The external ID must point back to exactly this show. Recheck episode
@@ -117,11 +117,13 @@ export async function getPlaybackSeries(target: PlaybackTarget, signal: AbortSig
   const listing = await request(path + "/season/" + String(target.season), playbackSeasonSchema, {
     signal,
   });
-  if (!sameEpisode(listing, season.id, target)) return null;
+  const episode = mappedEpisode(listing, season.id, target);
+  if (!episode) return null;
   return {
     imdb: ids.imdb_id,
     names: [show.name, show.original_name],
     year: show.first_air_date.slice(0, 4),
+    ...(episode.name ? { episodeTitle: episode.name } : {}),
   };
 }
 export function getWatchRegions() {

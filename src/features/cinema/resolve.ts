@@ -7,7 +7,6 @@ import { checkChoice, searchEpisode, startEpisode } from "./commands";
 import type { Choice } from "./requests";
 
 export interface PickedFile {
-  title: string;
   candidate: VideoCandidate;
   choice: Choice;
   action: "ready" | "preparable";
@@ -25,24 +24,24 @@ export async function resolveEpisode(
     return "missing";
   }
   const candidates = lookup.files.map((file) => file.candidate);
-  const ready = await client.ready(candidates, signal);
-  const candidate =
-    ready ??
-    rankCandidates(
-      candidates.map((candidate) => ({ candidate, ready: false })),
-      Date.now(),
-    )[0];
-  if (!candidate) return "missing";
-  const file = lookup.files.find(
-    ({ candidate: row }) => row.hash === candidate.hash && row.fileIndex === candidate.fileIndex,
-  );
-  if (!file) return "failed";
-  return {
-    title: lookup.title,
-    candidate,
-    choice: file.choice,
-    action: ready ? "ready" : "preparable",
-  } satisfies PickedFile;
+  const ready = await client.readyChoices(candidates, signal);
+  signal.throwIfAborted();
+  const options = ready.length
+    ? ready
+    : rankCandidates(
+        candidates.map((candidate) => ({ candidate, ready: false })),
+        Date.now(),
+      ).slice(0, 1);
+  if (!options.length) return "missing";
+  const files: PickedFile[] = [];
+  for (const candidate of options) {
+    const file = lookup.files.find(
+      ({ candidate: row }) => row.hash === candidate.hash && row.fileIndex === candidate.fileIndex,
+    );
+    if (!file) return "failed";
+    files.push({ candidate, choice: file.choice, action: ready.length ? "ready" : "preparable" });
+  }
+  return { title: lookup.title, files };
 }
 
 export async function deliverEpisode(
