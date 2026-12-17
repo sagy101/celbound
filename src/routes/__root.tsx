@@ -1,7 +1,7 @@
 import Cinema from "../features/cinema/Cinema";
 import { createServerOnlyFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
-import { cinemaRequestURL } from "../lib/cinema-enabled";
+import { cinemaEnabled, cinemaRequestURL } from "../lib/cinema-enabled";
 import { useRouter } from "@tanstack/react-router";
 import {
   resolveSeries,
@@ -61,7 +61,9 @@ export const Route = createRootRoute({
   component: RootComponent,
 });
 
-const cinemaForRequest = createServerOnlyFn(() => cinemaRequestURL(getRequest())?.origin);
+const cinemaForRequest = createServerOnlyFn(() =>
+  cinemaEnabled() ? cinemaRequestURL(getRequest())?.origin : undefined,
+);
 
 function RootComponent() {
   // Keep the document's release label even if the server upgrades between visits.
