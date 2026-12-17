@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { VideoCandidate } from "../../lib/cinema";
 import { connectRealDebrid } from "./client";
+import { deliveryOrigin } from "./delivery";
 
 const root = "https://api.real-debrid.com/rest/1.0/";
 const token = "fictional-token";
@@ -22,11 +23,6 @@ const media = { filename: candidate.filename, filesize: candidate.bytes, downloa
 const account = { type: "premium", premium: 36000 };
 const history = (rows: object[]) =>
   Response.json(rows, { headers: { "X-Total-Count": String(rows.length) } });
-const range = () =>
-  new Response("a", {
-    status: 206,
-    headers: { "Content-Range": "bytes 0-0/12345678", "Content-Type": "video/mp4" },
-  });
 const empty = () => new Response(null, { status: 204 });
 const added = () => Response.json({ id: row.id }, { status: 201 });
 const request = vi.fn<typeof fetch>();
@@ -196,7 +192,7 @@ it.each([
   expect(await client.ready([candidate], controller.signal)).toBeNull();
   expect(request).toHaveBeenCalledTimes(2);
 });
-it("verifies one ready file even without peer counts, rechecks upon play and probes the actual range", async () => {
+it("rechecks the exact ready file, leaving the first media request to the native player", async () => {
   const client = await connect();
   respond(history([row]), Response.json(info));
   const choice = await client.ready([candidate], controller.signal);
@@ -207,7 +203,7 @@ it("verifies one ready file even without peer counts, rechecks upon play and pro
     root + "torrents/info/new",
   ]);
   expect(request.mock.calls.every(([, options]) => !options?.body)).toBe(true);
-  respond(history([row]), Response.json(info), Response.json(media), range());
+  respond(history([row]), Response.json(info), Response.json(media));
   const playback = await client.deliver(candidate, controller.signal);
   expect(playback).toEqual({
     url: download,
@@ -216,24 +212,18 @@ it("verifies one ready file even without peer counts, rechecks upon play and pro
       .update(candidate.hash + ":0:12345678")
       .digest("hex"),
   });
-  expect(request.mock.calls.at(-2)?.[0]).toBe(root + "unrestrict/link");
-  expect(postBody(request.mock.calls.at(-2)?.[1])).toBe(
+  expect(postBody(request.mock.calls.at(-1)?.[1])).toBe(
     new URLSearchParams([["link", restricted]]).toString(),
   );
-  expect(request).toHaveBeenLastCalledWith(
-    download,
-    expect.objectContaining({
-      credentials: "omit",
-      headers: { Range: "bytes=0-0" },
-      redirect: "error",
-      referrerPolicy: "no-referrer",
-    }),
-  );
+  expect(request.mock.calls.slice(3).map(([url]) => url)).toEqual([
+    root + "torrents?limit=5000",
+    root + "torrents/info/new",
+    root + "unrestrict/link",
+  ]);
   respond(
     history([row]),
     Response.json(info),
     Response.json({ ...media, download: download + "2" }),
-    range(),
   );
   expect((await client.deliver(candidate, controller.signal)).cut).toBe(playback.cut);
 });
@@ -271,40 +261,62 @@ it.each([
   });
   expect(request).toHaveBeenCalledTimes(4);
 });
-it.each([
-  new Response("abc"),
-  new Response(null, { status: 206, headers: range().headers }),
-  new Response("xx", { status: 206, headers: range().headers }),
-  new Response("a", {
-    status: 206,
-    headers: { "Content-Type": "text/html", "Content-Range": "bytes 0-0/12345678" },
-  }),
-  new Response("a", {
-    status: 206,
-    headers: { "Content-Type": "video/mp4", "Content-Range": "bytes 0-0/99" },
-  }),
-])("rejects unsupported media or ranges %#", async (response) => {
+it("exposes only the validated delivery origin while preserving the exact signed URL", async () => {
+  const url = download + "/Sky%20Courier.mp4?signature=a%2Fb&format=mp4";
+  expect(deliveryOrigin(url)).toBe("https://a.download.real-debrid.com");
   const client = await connect();
-  respond(history([row]), Response.json(info), Response.json(media), response);
-  await expect(client.deliver(candidate, controller.signal)).rejects.toMatchObject({
-    code: "reconcile",
-  });
+  respond(history([row]), Response.json(info), Response.json({ ...media, download: url }));
+  await expect(client.deliver(candidate, controller.signal)).resolves.toMatchObject({ url });
+  expect(request).toHaveBeenCalledTimes(4);
 });
-it("blocks replay after failed media validation without disabling read-only checks", async () => {
+
+it.each([
+  "not a URL",
+  "http://a.real-debrid.com/file",
+  "https://real-debrid.com/file",
+  "https://api.real-debrid.com/file",
+  "https://www.real-debrid.com/file",
+  "https://a.real-debrid.com.invalid.test/file",
+  "https://a.real-debrid.com./file",
+  "https://a..real-debrid.com/file",
+  "https://-a.real-debrid.com/file",
+  "https://a-.real-debrid.com/file",
+  "https://a_b.real-debrid.com/file",
+  "https://A.real-debrid.com/file",
+  "https://user:secret@a.real-debrid.com/file",
+  "https://a.real-debrid.com:443/file",
+  "https://a.real-debrid.com:8443/file",
+  "https://a.real-debrid.com/",
+  "https://a.real-debrid.com/?file=one",
+  download + "#fragment",
+  download + "\u0000",
+  download + "\\file",
+  download + "/../file",
+  download + "/%2e%2e/file",
+  download + "%2Ffile",
+  download + "%5cfile",
+  download + "%0d%0afile",
+  download + "%00file",
+  download + "%not-encoded",
+  download + "a".repeat(4096),
+])("refuses unsafe or noncanonical delivery URL %# without exposing it", (url) => {
+  expect(() => deliveryOrigin(url)).toThrow(
+    expect.objectContaining({ code: "unsafe", message: "unsafe" }),
+  );
+});
+
+it("blocks replay after rejected delivery without disabling read-only checks", async () => {
   const client = await connect();
   respond(
     history([row]),
     Response.json(info),
-    Response.json(media),
-    new Response("wrong"),
+    Response.json({ ...media, download: download + "/../file" }),
     history([row]),
     Response.json(info),
-    history([row]),
-    Response.json(info),
-    Response.json(media),
-    range(),
   );
-  await expect(client.deliver(candidate, controller.signal)).rejects.toThrow();
+  await expect(client.deliver(candidate, controller.signal)).rejects.toMatchObject({
+    code: "reconcile",
+  });
   await expect(client.ready([candidate], controller.signal)).resolves.toEqual(candidate);
   await expect(client.deliver(candidate, controller.signal)).rejects.toMatchObject({
     code: "reconcile",
@@ -313,15 +325,15 @@ it("blocks replay after failed media validation without disabling read-only chec
     code: "reconcile",
   });
   expect(request.mock.calls.filter(([, options]) => options?.body)).toHaveLength(1);
-  expect(request).toHaveBeenCalledTimes(7);
+  expect(request).toHaveBeenCalledTimes(6);
 });
-it("requires reconciliation after cancellation during the anonymous media probe", async () => {
+it("requires reconciliation after cancellation during link generation", async () => {
   const client = await connect();
   const playback = new AbortController();
-  respond(history([row]), Response.json(info), Response.json(media));
+  respond(history([row]), Response.json(info));
   request.mockImplementationOnce(() => {
     playback.abort();
-    return Promise.resolve(range());
+    return Promise.resolve(Response.json(media));
   });
   await expect(client.deliver(candidate, playback.signal)).rejects.toMatchObject({
     code: "reconcile",
@@ -329,7 +341,7 @@ it("requires reconciliation after cancellation during the anonymous media probe"
   await expect(client.deliver(candidate, controller.signal)).rejects.toMatchObject({
     code: "reconcile",
   });
-  expect(request).toHaveBeenCalledTimes(5);
+  expect(request).toHaveBeenCalledTimes(4);
 });
 it("allows a retry when verification failed before any link request", async () => {
   const client = await connect();
@@ -339,7 +351,6 @@ it("allows a retry when verification failed before any link request", async () =
     history([row]),
     Response.json(info),
     Response.json(media),
-    range(),
   );
   await expect(client.deliver(candidate, controller.signal)).rejects.toMatchObject({
     code: "unsafe",
@@ -402,12 +413,13 @@ it("prepares once, selecting only the exact provider file ID and reporting bound
     Response.json({ ...info, status: "downloading", progress: 50 }),
     Response.json(info),
     Response.json(media),
-    range(),
   );
   const progress = vi.fn();
-  const run = client.prepare(healthy(), controller.signal, true, progress);
+  const run = expect(
+    client.prepare(healthy(), controller.signal, true, progress),
+  ).resolves.toMatchObject({ url: download });
   await vi.advanceTimersByTimeAsync(10000);
-  await expect(run).resolves.toMatchObject({ url: download });
+  await run;
   expect(progress).toHaveBeenCalledWith(50);
   expect(
     request.mock.calls.flatMap(([url, options]) =>

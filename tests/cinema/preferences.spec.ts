@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { testDatabase } from "../e2e/app-fixture";
-import { button, connectCinema, seedCinema } from "./cinema-fixture";
+import { button, connectCinema, episodeVideo, seedCinema } from "./cinema-fixture";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -44,7 +44,7 @@ async function overrideEpisode(page: Page) {
   await directory.getByRole("button", { name: "Play S01E02" }).click();
   await page.getByLabel(/permission to play/).check();
   await button(page, "Play").click();
-  const video = page.locator("video");
+  const video = episodeVideo(page);
   await expect(page.getByRole("combobox", { name: /Subtitles S01E02/ })).toHaveValue("off");
   await video.evaluate((element: HTMLVideoElement) => {
     element.addTextTrack("subtitles", "Hebrew", "he");

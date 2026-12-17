@@ -48,6 +48,7 @@ export function SourceSheet({
   const { dialog, close } = useFrame(trigger, onCancel);
   const exit = useRef<HTMLButtonElement>(null);
   const busy = status === "searching" || status === "opening";
+  const canRetry = status === "missing" || status === "failed";
   function dismiss() {
     close(onClose);
   }
@@ -83,12 +84,12 @@ export function SourceSheet({
       {(status === "ready" || status === "preparable") && (
         <ConfirmSource key={status + title} transfer={status === "preparable"} onPlay={onPlay} />
       )}
-      {(status === "missing" || status === "failed") && (
+      {canRetry && (
         <Button type="button" onClick={onRetry}>
           <Icon name="retry" /> Retry
         </Button>
       )}
-      {onListings && (status === "missing" || status === "failed") && (
+      {onListings && (canRetry || status === "reconcile") && (
         <Button
           type="button"
           onClick={() => {

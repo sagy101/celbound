@@ -1,7 +1,7 @@
 import { rankCandidates } from "../../domain/playback/selection";
 import { z } from "zod";
 import type { VideoCandidate } from "../../lib/cinema";
-import { check, RealDebridError, request, type Api } from "./transport";
+import { check, RealDebridError, type Api } from "./transport";
 
 const transfer = z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/) });
 const row = transfer.extend({
@@ -115,26 +115,26 @@ export async function readyFile(
   return confirmed(await info(api, signal, id, candidate.hash), candidate);
 }
 
-async function probe(url: string, signal: AbortSignal, bytes: number, filename: string) {
-  if (!/^https:\/\/(?:[a-z0-9-]+\.)+real-debrid\.com\//i.test(url))
+// The isolated player makes the first media request. Bind its policy to one
+// canonical delivery origin without altering the provider's signed URL.
+export function deliveryOrigin(url: string): string {
+  if (url.length > 4096 || /[\s\\#\p{C}]|%(?![\da-f]{2})/iu.test(url))
     throw new RealDebridError("unsafe");
-  const mime = filename.toLowerCase().endsWith(".mp4") ? "video/mp4" : "video/webm";
-  await request(url, signal, { headers: { Range: "bytes=0-0" } }, async (response) => {
-    const reader = response.body?.getReader();
-    if (!reader) throw new RealDebridError("unsafe");
-    try {
-      if (
-        response.status !== 206 ||
-        response.headers.get("Content-Range") !== "bytes 0-0/" + String(bytes) ||
-        response.headers.get("Content-Type")?.split(";")[0]?.toLowerCase() !== mime ||
-        (await reader.read()).value?.length !== 1 ||
-        !(await reader.read()).done
-      )
-        throw new RealDebridError("unsafe");
-    } finally {
-      await reader.cancel();
-    }
-  });
+  const parsed = URL.parse(url);
+  if (
+    parsed?.href !== url ||
+    parsed.protocol !== "https:" ||
+    parsed.username ||
+    parsed.password ||
+    parsed.port ||
+    !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+real-debrid\.com$/.test(parsed.hostname) ||
+    parsed.hostname === "api.real-debrid.com" ||
+    parsed.hostname === "www.real-debrid.com" ||
+    parsed.pathname === "/" ||
+    /%(?:2f|5c|00|0d|0a)/i.test(parsed.pathname)
+  )
+    throw new RealDebridError("unsafe");
+  return parsed.origin;
 }
 
 export async function deliver(
@@ -149,7 +149,7 @@ export async function deliver(
   try {
     if (data.filename !== candidate.filename || data.filesize !== bytes)
       throw new RealDebridError("unsafe");
-    await probe(data.download, signal, bytes, candidate.filename);
+    deliveryOrigin(data.download);
     const key = [candidate.hash, candidate.fileIndex, bytes].join(":");
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key));
     check(signal);

@@ -15,13 +15,15 @@ interface PlayerProps extends Source {
   onClose: () => void;
   onFailure?: () => void;
   feedback?: ReactNode;
+  onUncertain?: () => void;
 }
 
 export function Player(props: PlayerProps) {
   const { title, trigger, onClose, onFailure, feedback } = props;
-  const { video, state, session } = usePlayback(props);
+  const { video, state, session, stage } = usePlayback(props);
   const { dialog, close } = useFrame(trigger, () => {
     session.current?.stop();
+    if (state.failed || !state.tracks) props.onUncertain?.();
   });
   const { playing, failed, ended, message } = state;
   const tracks = ended ? undefined : state.tracks;
@@ -56,24 +58,26 @@ export function Player(props: PlayerProps) {
             }}
           />
         </header>
-        <div className="cinema-stage" hidden={failed || ended}>
-          <video
-            ref={video}
-            aria-label={title}
-            crossOrigin="anonymous"
-            playsInline
-            preload="auto"
-            disablePictureInPicture
-            disableRemotePlayback
-            controlsList="nodownload noremoteplayback"
-            onContextMenu={(event) => {
-              event.preventDefault();
-            }}
-          >
-            {props.sampleCaptions && (
-              <track kind="captions" src={props.sampleCaptions} srcLang="en" label="English" />
-            )}
-          </video>
+        <div ref={stage} className="cinema-stage" hidden={failed || ended}>
+          {!props.screen && (
+            <video
+              ref={video}
+              aria-label={title}
+              crossOrigin="anonymous"
+              playsInline
+              preload="auto"
+              disablePictureInPicture
+              disableRemotePlayback
+              controlsList="nodownload noremoteplayback"
+              onContextMenu={(event) => {
+                event.preventDefault();
+              }}
+            >
+              {props.sampleCaptions && (
+                <track kind="captions" src={props.sampleCaptions} srcLang="en" label="English" />
+              )}
+            </video>
+          )}
           {tracks && (
             <>
               <button

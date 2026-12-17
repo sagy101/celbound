@@ -147,6 +147,23 @@ it.each([
   expect(samples).toEqual([]);
 });
 
+it("saves nothing when the media clock advances but presentation fails before a frame", async () => {
+  const held = vi.spyOn(HTMLVideoElement.prototype, "requestVideoFrameCallback").mockReturnValue(1);
+  try {
+    const { video, samples } = render();
+    await button("Play").click();
+    await expect.element(button("Pause")).toBeVisible();
+    await expect.poll(() => video.played.length).toBeGreaterThan(0);
+    video.dispatchEvent(new Event("error"));
+    await expect.element(page.getByRole("alert")).toBeVisible();
+    await button("Close").click();
+    await expect.element(dialog).not.toBeInTheDocument();
+    expect(samples).toEqual([]);
+  } finally {
+    held.mockRestore();
+  }
+});
+
 it("keeps an exit and the episode in fullscreen, including at double text", async () => {
   await page.viewport(1280, 800);
   const { video } = render();

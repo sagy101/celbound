@@ -1,6 +1,7 @@
 import type { useSaves } from "./use-saves";
 import { useEffect, useRef, useState } from "react";
 import { episodeCode } from "../show/components/show-print";
+import { recoveryTarget, type Recovery } from "./DeliveryRecovery";
 import type { Device } from "./connection";
 import { RealDebridError } from "../../integrations/real-debrid/transport";
 import type { PlaybackTarget } from "../../lib/cinema";
@@ -12,7 +13,7 @@ interface Opening {
   trigger: HTMLElement;
   target: PlaybackTarget;
   title: string;
-  directory: boolean;
+  destination: ReturnType<typeof recoveryTarget>;
   file?: PickedFile;
   status: SourceStatus;
   progress?: number;
@@ -33,6 +34,7 @@ export function useSource(
       clearTimeout(timer);
     };
   }, [ready]);
+  const [restriction, restrict] = useState<"locked" | Recovery | null>(null);
   const [source, set] = useState<Opening | null>(null);
   const operation = useRef<AbortController | null>(null);
   function cancel() {
@@ -49,7 +51,7 @@ export function useSource(
     [],
   );
   async function open(target: PlaybackTarget, trigger: HTMLElement) {
-    if (!client) return;
+    if (!client || restriction) return;
     cancel();
     const controller = new AbortController();
     operation.current = controller;
@@ -59,7 +61,7 @@ export function useSource(
       target,
       title,
       trigger,
-      directory: !!trigger.closest("dialog.watch-listings[open]"),
+      destination: recoveryTarget(trigger),
     };
     verify(null);
     set({ ...request, status: "searching" });
@@ -80,8 +82,8 @@ export function useSource(
     if (!client || !source?.file || !operation.current || source.status !== source.file.action)
       return;
     const signal = AbortSignal.any([operation.current.signal, client.client.signal]);
-    const { trigger, target, title } = source;
-    const request = { trigger, target, title, directory: source.directory };
+    const { trigger, target, title, destination } = source;
+    const request = { trigger, target, title, destination };
     set({ ...request, status: "opening" });
     try {
       const movie = await deliverEpisode(client, source.file, signal, (progress) => {
@@ -99,13 +101,14 @@ export function useSource(
           : { ...request, status: "stale" },
       );
     } catch (error) {
-      if (signal.aborted) return;
+      const uncertain = error instanceof RealDebridError && error.code === "reconcile";
+      // Cancelling the sheet cannot roll back a provider write. Mirror the client's
+      // lock even when the sheet has closed, without affecting a new connection.
+      if (client.client.signal.aborted || (signal.aborted && !uncertain)) return;
+      if (uncertain) restrict({ ...destination, warn: signal.aborted });
       verify(null);
-      set({
-        ...request,
-        status:
-          error instanceof RealDebridError && error.code === "reconcile" ? "reconcile" : "failed",
-      });
+      if (signal.aborted) return;
+      set({ ...request, status: uncertain ? "reconcile" : "failed" });
     }
   }
   return {
@@ -115,7 +118,10 @@ export function useSource(
     cancel,
     close,
     ready,
+    restriction,
+    restrict,
     reset: () => {
+      restrict(null);
       verify(null);
       close();
     },

@@ -57,7 +57,7 @@ function EpisodeRow({
         {String(e.episodeNumber).padStart(2, "0")}
       </span>
       <div className="show-ep-info">
-        <h4 ref={bookmark} tabIndex={bookmark ? -1 : undefined}>
+        <h4 ref={bookmark} tabIndex={bookmark || playback !== undefined ? -1 : undefined}>
           {e.name}
         </h4>
         <div className="show-ep-meta">

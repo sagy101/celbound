@@ -162,12 +162,7 @@ function RootDocument({
   return (
     <html lang="en" data-cinema={cinema ? "1" : undefined} data-app-version={appVersion}>
       <head>
-        {cinema && (
-          <meta
-            httpEquiv="Content-Security-Policy"
-            content="media-src 'self' data: https://*.real-debrid.com"
-          />
-        )}
+        {cinema && <meta httpEquiv="Content-Security-Policy" content="media-src 'self' data:" />}
         <HeadContent />
       </head>
       <body>

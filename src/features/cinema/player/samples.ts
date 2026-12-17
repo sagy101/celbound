@@ -21,6 +21,17 @@ export function sample(
   send({ event, position, duration, intervals: intervals(video.played, duration) });
 }
 
+// A low-frame-rate clip can pause before its second frame. Count a preview
+// only when the browser confirms that playback covered that exact frame.
+function playedFrame(video: HTMLVideoElement, time: number | undefined) {
+  if (time === undefined || video.seeking) return false;
+  const { played } = video;
+  for (let i = 0; i < played.length; i++) {
+    if (played.start(i) <= time && time < played.end(i)) return true;
+  }
+  return false;
+}
+
 export function observePlayback(
   video: HTMLVideoElement,
   send: (sample: PlaybackSample) => void,
@@ -30,27 +41,64 @@ export function observePlayback(
   let pendingTracks = false;
   let playing = false;
   let lastSave = 0;
+  let frame: number | undefined;
+  let pending: number | undefined;
+
+  function cancelFrame() {
+    if (pending !== undefined) video.cancelVideoFrameCallback(pending);
+    pending = undefined;
+  }
+  function confirmStart() {
+    if (started || !playing || !playedFrame(video, frame)) return;
+    cancelFrame();
+    started = true;
+    sample(video, "start", send);
+    if (pendingTracks) sample(video, "tracks", send);
+  }
+  function waitForFrame() {
+    if (started || signal.aborted || !("requestVideoFrameCallback" in video)) return;
+    const id = video.requestVideoFrameCallback((_, metadata) => {
+      if (id !== pending || signal.aborted) return;
+      pending = undefined;
+      // The preceding frame may just have entered the played range.
+      confirmStart();
+      frame = metadata.mediaTime;
+      confirmStart();
+      waitForFrame();
+    });
+    pending = id;
+  }
+  function resetFrame() {
+    cancelFrame();
+    frame = undefined;
+    waitForFrame();
+  }
+  waitForFrame();
+  signal.addEventListener("abort", cancelFrame, { once: true });
+  video.addEventListener("seeking", resetFrame, { signal });
+
   function record(event: PlaybackSample["event"]) {
+    if (!started && event === "tracks") {
+      pendingTracks = true;
+      return;
+    }
+    confirmStart();
     if (started) sample(video, event, send);
-    else if (event === "tracks") pendingTracks = true;
   }
   video.addEventListener(
     "playing",
     () => {
-      if (!playing) sample(video, started ? "resume" : "start", send);
-      started = true;
-      if (pendingTracks) {
-        pendingTracks = false;
-        record("tracks");
-      }
+      if (!playing && started) sample(video, "resume", send);
       playing = true;
       lastSave = performance.now();
+      confirmStart();
     },
     { signal },
   );
   video.addEventListener(
     "timeupdate",
     () => {
+      confirmStart();
       if (playing && performance.now() - lastSave >= 15000) {
         record("checkpoint");
         lastSave = performance.now();
@@ -61,8 +109,9 @@ export function observePlayback(
   video.addEventListener(
     "pause",
     () => {
-      playing = false;
       if (!video.ended) record("pause");
+      playing = false;
+      resetFrame();
     },
     { signal },
   );

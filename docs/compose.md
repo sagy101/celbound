@@ -44,7 +44,7 @@ Open [localhost on port 3000](http://localhost:3000) in a browser on this comput
 
 Setup creates both files with owner-only permissions outside Git and the release directory. It refuses to replace an existing instance file. Keep both files private and back them up separately from your library. For another installation, choose a different directory and generate a fresh pair. Anyone with Docker administrator privileges can read the service environment.
 
-The published port is bound to IPv4 loopback. Use `localhost` for local sign-in so the browser accepts the Secure session cookie. Keep this port private. Remote access requires HTTPS, a trusted proxy preserving the public host and request origin, and separate access controls. Keep origin checks and secure cookies enabled.
+The published port is bound to IPv4 loopback. Use `localhost` for local sign-in so the browser accepts the Secure session cookie. Keep this port private. Remote tracker access requires HTTPS, a trusted proxy preserving the public host and request origin, and separate access controls. Keep origin checks and secure cookies enabled. Leave `CELBOUND_CINEMA` unset for remote access.
 
 ## Resume an interrupted first install
 
@@ -102,7 +102,7 @@ TMDB_API_TOKEN=replace-with-your-read-access-token
 | Optional settings | Effect |
 | --- | --- |
 | `TMDB_API_TOKEN` | Search the remote catalog, add shows and refresh metadata. Search terms and metadata requests go to TMDB. |
-| `CELBOUND_CINEMA=1` | Optional [local playback setup](playback.md) on this computer only. Off by default. Remove the line and recreate the service to disable it. Never add a Real-Debrid token here. |
+| `CELBOUND_CINEMA=1` | Experimental [local playback](playback.md) in a compatible Chromium browser on localhost only. Off by default. Remove the line and recreate the service to disable it. Never add a Real-Debrid token here. |
 | `ANILIST_ENABLED=1` | Enable AniList recommendations and airing times only if you have permission. |
 | `MAL_CLIENT_ID` | Request MyAnimeList scores for matching releases in Discover. |
 | `WIKIDATA_CONTACT_URL` | Use a public HTTPS project support URL for [Wikidata series links](wikidata.md). |

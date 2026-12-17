@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { getDatabase } from "../../db/client";
-import { shows, episodes, kv, watchStates } from "../../db/schema";
+import { shows, episodes, kv, playbackSessions, watchStates } from "../../db/schema";
 import type {
   PlaybackTarget,
   LaunchTarget,
@@ -42,7 +42,7 @@ function write(input: LaunchTarget, completion: Completion) {
   return changeEpisode(input.episodeId, true, input.showId);
 }
 function begin(edition = cut, mode: EvidenceMode = "ranges", current: LaunchTarget = target) {
-  const started = beginPlayback(current, edition, owner, mode, validate, "consent");
+  const started = beginPlayback(current, edition, owner, mode, validate, () => "consent");
   if (!started) throw new Error("Playback rejected");
   return started;
 }
@@ -91,13 +91,14 @@ it("binds position and coverage to matching cuts, superseding the earlier player
   expect(save(sample(first.session, { intervals: [[0, 60]] }))?.progress).toEqual(position);
   const second = begin(otherCut);
   expect(second.progress).toBeNull();
-  expect(save(sample(first.session, { sequence: 2 }))).toBeNull();
+  expect(save(sample(first.session, { sequence: 2 }))).not.toBeNull();
   expect(
     save(sample(second.session, { position: 35, intervals: [[60, 85]] }))?.completion,
   ).toBeNull();
   expect(listPositions()).toEqual([
     { episodeId: target.episodeId, addedAt: target.addedAt, ...position, position: 35 },
   ]);
+  expect(save(sample(first.session, { sequence: 3 }))).toBeNull();
   const resumed = begin();
   expect(resumed.progress).toEqual(position);
   expect(save(sample(resumed.session, { duration: 99 }))).toBeNull();
@@ -209,4 +210,86 @@ it("consumes a rewatch even when the watch writer has no new receipt", () => {
   expect(listPositions()).toEqual([]);
   expect(checkpoint(owner, { ...input, sequence: 3 }, validate, mark)?.receipt).toBeNull();
   expect(mark).toHaveBeenCalledTimes(1);
+});
+
+it("keeps the current writer on abandoned, wrong-owner, invalid or interrupted first saves", () => {
+  const active = begin();
+  expect(getDatabase().select().from(playbackSessions).all()).toEqual([]);
+  expect(save(sample(active.session, { event: "start" }))).not.toBeNull();
+  const abandoned = begin();
+  expect(abandoned.progress).toEqual(position);
+  const next = sample(begin().session);
+  expect(checkpoint("different", next, validate, write, observe)).toBeNull();
+  expect(save({ ...next, duration: 99 })).toBeNull();
+  expect(save({ ...next, position: -1 })).toBeNull();
+  expect(observe).toHaveBeenCalledTimes(1);
+  expect(save(sample(active.session, { sequence: 2, position: 94 }))?.progress.position).toBe(94);
+  observe.mockImplementationOnce(() => {
+    throw Error("interrupted");
+  });
+  expect(() => save(next)).toThrow("interrupted");
+  expect(listPositions()[0]?.position).toBe(94);
+  expect(save(sample(active.session, { sequence: 3 }))).not.toBeNull();
+  expect(save(next)).not.toBeNull();
+  expect(save(sample(active.session, { sequence: 4 }))).toBeNull();
+  expect(save(sample(abandoned.session))).toBeNull();
+});
+
+it.each([true, false])(
+  "keeps the newest confirmed opening when pending saves arrive in launch order %s",
+  (ordered) => {
+    const first = sample(begin().session);
+    const second = sample(begin().session);
+    if (ordered) expect(save(first)).not.toBeNull();
+    expect(save(second)).not.toBeNull();
+    expect(save(first)).toBeNull();
+    expect(save({ ...first, sequence: 2 })).toBeNull();
+    expect(save({ ...second, sequence: 2 })).not.toBeNull();
+  },
+);
+
+it("rejects a pending launch when the writer changed outside this process", () => {
+  const active = begin();
+  expect(save(sample(active.session))).not.toBeNull();
+  const delayed = sample(begin().session);
+  const successor = crypto.randomUUID();
+  getDatabase().update(playbackSessions).set({ session: successor }).run();
+  expect(save(delayed)).toBeNull();
+  expect(save(sample(successor, { sequence: 2 }))).not.toBeNull();
+});
+
+it("clears unconfirmed launches when positions are erased", () => {
+  const pending = sample(begin().session);
+  erasePlayback();
+  expect(save(pending)).toBeNull();
+  expect(listPositions()).toEqual([]);
+  expect(observe).not.toHaveBeenCalled();
+});
+
+it.each([11 * 60_000, 12 * 3_600_000 - 1])(
+  "allows a delayed first play after %i ms without extending the original session",
+  (delay) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const first = sample(begin().session, { event: "start" });
+    vi.advanceTimersByTime(delay);
+    // Opening another cut must not prune a player still waiting at its language prompt.
+    if (delay > 11 * 60_000) begin(otherCut);
+    expect(listPositions()).toEqual([]);
+    expect(observe).not.toHaveBeenCalled();
+    expect(save(first)?.progress).toEqual(position);
+    vi.advanceTimersByTime(12 * 3_600_000 - delay);
+    expect(save({ ...first, sequence: 2, event: "pause" })).toBeNull();
+    expect(observe).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("bounds abandoned openings without evicting an active writer", () => {
+  const active = sample(begin().session);
+  expect(save(active)).not.toBeNull();
+  const oldest = sample(begin().session);
+  const next = begin();
+  for (let i = 1; i < 128; i++) begin();
+  expect(save(oldest)).toBeNull();
+  expect(save({ ...active, sequence: 2 })).not.toBeNull();
+  expect(save(sample(next.session))).not.toBeNull();
 });

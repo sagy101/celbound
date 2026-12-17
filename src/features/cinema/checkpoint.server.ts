@@ -13,6 +13,7 @@ import type {
 } from "../../lib/cinema";
 import type { EpisodeReceipt } from "../show/tracking";
 import { checkpointSchema } from "./checkpoint-contract";
+import { cancelOpenings, confirmed, eraseOpenings, pendingSession, stage } from "./pending.server";
 import { readCut, saveCut } from "./checkpoint-progress.server";
 
 export { listPositions } from "./checkpoint-progress.server";
@@ -50,33 +51,35 @@ export function beginPlayback(
   owner: string,
   mode: EvidenceMode,
   validate: Validate,
-  interval: string | null = null,
+  consent: () => string | null = () => null,
 ) {
   if (!owner || !/^[a-f0-9]{64}$/.test(cut)) return null;
   return getDatabase().transaction(
-    (tx) => {
+    () => {
       if (!current(target, validate)) return null;
       const { episodeId } = target;
       const session = randomUUID();
-      const now = Date.now();
-      tx.delete(sessions)
-        .where(or(eq(sessions.episodeId, episodeId), lte(sessions.expiresAt, now)))
-        .run();
-      tx.insert(sessions)
-        .values({
+      const saved = readCut(target, cut);
+      stage(
+        {
           episodeId,
           session,
           owner: digest(owner),
-          target,
+          target: { ...target },
           cut,
           mode,
-          consent: interval,
+          consent: consent(),
           sequence: 0,
           closed: false,
-          expiresAt: now + 12 * 3600000,
-        })
-        .run();
-      const saved = readCut(target, cut);
+          expiresAt: Date.now() + 12 * 3600000,
+          digest: null,
+          markedAt: null,
+          completion: null,
+          undoToken: null,
+          milestone: null,
+        },
+        consent,
+      );
       return {
         session,
         progress:
@@ -117,8 +120,14 @@ function remember(
 ) {
   const { sequence, event } = input;
   const { markedAt, completion, receipt } = outcome;
-  getDatabase()
-    .update(sessions)
+  const db = getDatabase();
+  if (session.sequence === 0) {
+    db.delete(sessions)
+      .where(or(eq(sessions.episodeId, session.episodeId), lte(sessions.expiresAt, Date.now())))
+      .run();
+    db.insert(sessions).values(session).run();
+  }
+  db.update(sessions)
     .set({
       sequence,
       digest: fingerprint,
@@ -186,13 +195,16 @@ export function checkpoint(
 ): Acknowledgement | null {
   const parsed = checkpointSchema.safeParse(input);
   if (!parsed.success) return null;
-  return getDatabase().transaction(
+  const fingerprint = digest(owner);
+  const result = getDatabase().transaction(
     (tx) => {
-      const session = tx
-        .select()
-        .from(sessions)
-        .where(and(eq(sessions.session, input.session), eq(sessions.owner, digest(owner))))
-        .get();
+      const session =
+        pendingSession(input.session, fingerprint) ??
+        tx
+          .select()
+          .from(sessions)
+          .where(and(eq(sessions.session, input.session), eq(sessions.owner, fingerprint)))
+          .get();
       if (
         !session ||
         Date.now() >= session.expiresAt ||
@@ -203,13 +215,18 @@ export function checkpoint(
     },
     { behavior: "immediate" },
   );
+  if (result) confirmed(input.session);
+  return result;
 }
 
 export function endPlayback(owner: string) {
-  getDatabase()
+  const fingerprint = digest(owner);
+  const removed = getDatabase()
     .delete(sessions)
-    .where(eq(sessions.owner, digest(owner)))
-    .run();
+    .where(eq(sessions.owner, fingerprint))
+    .returning({ session: sessions.session })
+    .all();
+  cancelOpenings(fingerprint, new Set(removed.map((row) => row.session)));
 }
 
 export function erasePlayback() {
@@ -220,4 +237,5 @@ export function erasePlayback() {
     },
     { behavior: "immediate" },
   );
+  eraseOpenings();
 }

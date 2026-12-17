@@ -1,12 +1,14 @@
 import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { checkAccess } from "./features/auth/guard";
+import { cinemaScreen } from "./features/cinema/screen.server";
 import { clearCountryIfSignedOut } from "./features/settings/country-recheck";
 import { readEnv } from "./lib/env";
 
 const auth = createMiddleware().server(({ request, handlerType, next }) => {
   setResponseHeader("Cache-Control", "private, no-store");
-  return checkAccess(request, handlerType === "serverFn", readEnv().SESSION_SECRET) ?? next();
+  const denied = checkAccess(request, handlerType === "serverFn", readEnv().SESSION_SECRET);
+  return cinemaScreen(request, denied) ?? denied ?? next();
 });
 const csrf = createCsrfMiddleware({
   filter: ({ handlerType, request }) =>

@@ -1,3 +1,5 @@
+import { openScreen } from "./player/media-screen";
+import { RealDebridError } from "../../integrations/real-debrid/transport";
 import type { Device } from "./connection";
 import type { PlaybackTarget, VideoCandidate } from "../../lib/cinema";
 import { rankCandidates } from "../../domain/playback/selection";
@@ -51,17 +53,27 @@ export async function deliverEpisode(
 ) {
   if (!(await checkChoice({ headers, signal, data: file.choice }))) return null;
   signal.throwIfAborted();
-  const media =
-    file.action === "ready"
-      ? await client.deliver(file.candidate, signal)
-      : await client.prepare(file.candidate, signal, true, progress);
-  signal.throwIfAborted();
-  const launch = await startEpisode({
-    headers,
-    data: { choice: file.choice, bytes: media.bytes },
-    signal,
-  });
-  signal.throwIfAborted();
-  if (launch?.cut !== media.cut) return null;
-  return { session: launch.session, progress: launch.progress, url: media.url };
+  const screen = await openScreen(signal);
+  let issued = false;
+  try {
+    screen.check();
+    const media =
+      file.action === "ready"
+        ? await client.deliver(file.candidate, screen.signal)
+        : await client.prepare(file.candidate, screen.signal, true, progress);
+    issued = true;
+    screen.check();
+    const launch = await startEpisode({
+      headers,
+      data: { choice: file.choice, bytes: media.bytes },
+      signal: screen.signal,
+    });
+    screen.check();
+    if (launch?.cut !== media.cut) throw new RealDebridError("reconcile");
+    return { session: launch.session, progress: launch.progress, url: media.url, screen };
+  } catch (error) {
+    screen.remove();
+    if (issued) throw new RealDebridError("reconcile");
+    throw error;
+  }
 }

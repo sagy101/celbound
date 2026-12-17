@@ -2,16 +2,26 @@
 
 **Celbound starts as a tracker.** Fresh installs and upgrades need no playback settings. Skip this guide to keep using the episode guide, watch circles, trailers and **Where to watch** listings.
 
-This experimental option is for one viewer using a private browser on the Docker host. Open Celbound at `localhost` or `127.0.0.1`. Use the same hostname throughout. Railway, cloud servers, custom domains, LAN addresses and phones connecting to another computer are unsupported. Leave playback off there.
+This experimental option is for one viewer using a compatible Chromium browser on the Docker host. Open Celbound at `localhost` or `127.0.0.1`. Use the same hostname throughout. Railway, cloud servers, custom domains, LAN addresses and phones connecting to another computer are unsupported. Leave playback off there.
 
-The walkthrough was tested in Chromium with simulated providers. The setup clip uses original color frames, quiet tones and English captions. Other browsers, multi-track playback and live cross-origin access need separate verification. A phone or installed app pointing at another host stays in tracking mode. Live browser delivery from a personal Real-Debrid account remains unverified. After connecting, you can check the player with a local sample that uses no provider media. Even a successful connection cannot guarantee a playable episode.
+**Live episode playback on a deployed installation remains unverified.** In a read-only test, an isolated local Chromium player opened one authorized film through an existing Real-Debrid link. It played a few seconds, reopened at a position held in memory and sought to 93%. The test created no transfer or link and used no library database. It did not test episode matching, saved progress across restarts, captions or other browsers. Normal playback can change your provider history.
+
+The setup walkthrough used simulated providers. **Test player** checks the bundled clip on this computer. A successful sample or account connection cannot confirm that a provider file will play.
 
 ## Before connecting an account
 
 - Use only files you have permission to play. You need your own active Real-Debrid subscription and a matching, ready file already in your account. Celbound includes no subscription, episodes or viewing rights.
 - Review the [provider’s terms](https://real-debrid.com/terms), account limits and charges. Generating a link or playing a file can use your allowance and leave account history. Keep account tokens and playback links private.
 - [Connect TMDB](../README.md#connect-the-catalog) for episode identification. A deliberate lookup sends public identifiers to TMDB and the IMDb series ID, season and episode number to Torrentio. These requests can reveal what you want to watch.
-- Your browser contacts Real-Debrid directly. It checks account access and file availability, then obtains a temporary link for a matching file. Video travels from the delivery host to your browser. The Celbound server receives playback progress. It needs no Real-Debrid token.
+- Your browser sends the token directly to the Real-Debrid API to check access and file availability. Confirming **Play** can generate a new link. The delivery host sees your IP address and the requested link. The Celbound server receives file identifiers and playback progress. The browser does not send the video, generated link or Real-Debrid token to the Celbound server.
+
+## How the browser opens video
+
+Celbound checks the selected file against the provider’s filename and byte count. Chromium’s video element loads the HTTPS link in a separate frame inside the player. No script requests the first byte separately. The file must support seeking. Progress starts when the browser reports a frame through `requestVideoFrameCallback` and confirms that its timestamp falls within a played interval. A paused preview or a jump forward earns no watched time.
+
+The player requires `Cross-Origin-Embedder-Policy: credentialless` to omit cookies on cross-origin video requests and `Referrer-Policy: no-referrer` to suppress the referring page. Its Content Security Policy restricts `media-src` to one delivery origin for that video. Redirects to another origin are blocked. A redirect to another path on the same origin can still play, so you must trust the delivery host. Page scripts cannot inspect the final response headers for this video request or prove that the returned bytes match the selected file.
+
+Use a direct connection to the local app. A proxy that rewrites the frame’s response headers can defeat these protections. Before requesting a link, Celbound checks the local policy headers, opens a sandboxed screen and verifies its address and document marker. The browser must support moving the screen without reloading it (`moveBefore`). A separate header check cannot detect an intermediary that changes only the final navigation response.
 
 ## Enable setup on local Compose
 
@@ -68,12 +78,15 @@ If a stream is missing or the player fails, choose **Where to watch**. From Up N
 
 | Symptom | Next step |
 | --- | --- |
-| No Playback section | Check the local hostname, release and exact flag in the private file. Recreate the container and reload. |
+| No Playback section | Open Celbound on the Docker host at `localhost` or `127.0.0.1`. Check the release and exact flag in the private file. Recreate the container and reload. |
+| Browser isolation unavailable | Use a current Chromium browser directly on localhost. Celbound checks isolation support before requesting a link or starting a transfer. Leave browser protections enabled and use **Where to watch** if the check fails. |
 | No Play action | Connect in this tab and request a lookup for an aired regular episode. Use **Where to watch** if the identity or edition is uncertain. |
 | Expired or denied access | Check your account and subscription directly with the provider. Reconnect privately when authorized. |
 | No ready match or uncertain source health | Use service listings. Celbound skips automatic preparation of uncached files. A seeder count cannot establish readiness. |
 | Missing language | Review the tracks exposed by your browser. Choose an acceptable track or leave the player. |
-| Unsupported file, stalled video or seek failure | Only trusted direct MP4 or WebM files with compatible codecs and seeking are candidates. Use the listings if your browser cannot play the file. |
+| A link or transfer may already exist | Stop and check your Real-Debrid transfers and link history before reconnecting. Closing the dialog or restoring a backup cannot undo a provider request. |
+| Connected, but no first frame | The host may have redirected to another origin or the browser may have failed to decode the file. Check your Real-Debrid history before requesting another link. Use **Where to watch**. |
+| Unsupported file, stalled video or seek failure | Only direct MP4 or WebM files with compatible codecs and working seeks are candidates. Close the player and check your saved position. Use the listings if the file cannot play or seek. |
 | Provider unavailable or rate limited | Wait before another lookup. Check account history before requesting another link. |
 | Progress is stale | Close the older player, reload the latest library state and open the exact episode again. A newer session or manual edit can invalidate an earlier save. |
 

@@ -15,7 +15,7 @@ afterEach(() => {
   document.documentElement.style.removeProperty("font-size");
 });
 
-function render(initial: SourceStatus) {
+function render(initial: SourceStatus, listings = false) {
   const host = document.createElement("div");
   const parent = document.createElement("dialog");
   const close = document.createElement("button");
@@ -27,13 +27,16 @@ function render(initial: SourceStatus) {
   parent.showModal();
   trigger.focus();
   const root = createRoot(host);
+  const dismiss = () => {
+    root.render(null);
+  };
+  const onListings = vi.fn(dismiss);
   const callbacks = {
     onPlay: vi.fn(),
     onRetry: vi.fn(),
     onCancel: vi.fn(),
-    onClose: vi.fn(() => {
-      root.render(null);
-    }),
+    onClose: vi.fn(dismiss),
+    ...(listings && { onListings }),
   };
   cleanup = () => {
     root.unmount();
@@ -55,7 +58,7 @@ function render(initial: SourceStatus) {
     });
   }
   update(initial);
-  return { ...callbacks, trigger, close, update };
+  return { ...callbacks, onListings, trigger, close, update };
 }
 
 it("requires a fresh decision to start a transfer and a separate decision to play", async () => {
@@ -105,10 +108,35 @@ it.each(["failed", "missing"] as const)(
   },
 );
 
+it("offers listings without retrying an uncertain transfer", async () => {
+  const { update, trigger, onPlay, onRetry, onCancel, onClose, onListings } = render(
+    "preparable",
+    true,
+  );
+  await permission.click();
+  update("reconcile");
+  expect(sheet.getByRole("status").element().textContent).toMatch(/Don’t retry.+Real-Debrid/);
+  expect(action("Retry").all()).toHaveLength(0);
+  expect(action("Start transfer").all()).toHaveLength(0);
+  expect(action("Where to watch").all()).toHaveLength(1);
+  await expect.element(action("Close")).toHaveFocus();
+  await userEvent.tab();
+  await expect.element(action("Where to watch")).toHaveFocus();
+  expect(onListings).not.toHaveBeenCalled();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(sheet).not.toBeInTheDocument();
+  expect(document.activeElement).toBe(trigger);
+  expect(onCancel).toHaveBeenCalledOnce();
+  expect(onListings).toHaveBeenCalledOnce();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(onPlay).not.toHaveBeenCalled();
+  expect(onRetry).not.toHaveBeenCalled();
+});
+
 it.each([
   ["reconcile", /check your Real-Debrid account/i],
   ["stale", /Where to watch/],
-] as const)("only allows closing a %s result", async (status, message) => {
+] as const)("only Close for %s without listings", async (status, message) => {
   const { onPlay, onRetry, onCancel, onClose, trigger } = render(status);
   expect(sheet.getByRole("status").element().textContent).toMatch(message);
   expect(sheet.getByRole("button").all()).toHaveLength(1);

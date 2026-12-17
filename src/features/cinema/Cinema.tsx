@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { CinemaContext, type CinemaAccess } from "./context";
+import { DeliveryRecovery } from "./DeliveryRecovery";
 import { useSource } from "./use-source";
 import { useConnection } from "./connection";
 import { useSaves } from "./use-saves";
@@ -52,6 +53,8 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
     play,
     cancel,
     ready,
+    restriction,
+    restrict,
     reset: resetSource,
   } = useSource(device, feedback.forSession);
   const resetConnection = useEffectEvent(() => {
@@ -90,7 +93,7 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
       choose((prev) => new Map(prev).set(key(target), next));
     },
     episode(target) {
-      if (!device) return null;
+      if (!device || restriction) return null;
       const k = key(target);
       const tracks = overrides.get(k);
       const progress = activity.has(k) ? activity.get(k) : saved.get(k);
@@ -121,11 +124,20 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
     </div>
   );
   const movie = source?.movie;
+  const status = connected && device && !movie ? receipt : null;
+  const recovery =
+    device && !source && !alternative && restriction !== "locked" ? restriction : null;
+  const cleanupFailed = connected && account.cleanupFailed;
   function listings() {
     close();
     // Returning to an already open directory preserves its selection and focus.
-    if (source && !source.directory)
-      showAlternative({ target: source.target, trigger: source.trigger });
+    if (source && !source.destination.directory)
+      showAlternative({
+        target: source.target,
+        trigger: source.trigger.isConnected
+          ? source.trigger
+          : (source.destination.anchor ?? source.trigger),
+      });
   }
   return (
     <CinemaContext value={connected ? access : null}>
@@ -164,6 +176,10 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
             {...movie.actions}
             title={source.title}
             url={movie.url}
+            screen={movie.screen}
+            onUncertain={() => {
+              restrict({ ...source.destination, warn: true });
+            }}
             initialTime={
               movie.progress && movie.progress.position < movie.progress.duration
                 ? movie.progress.position
@@ -196,11 +212,15 @@ export default function Cinema({ children, enabled }: { children: ReactNode; ena
           }}
         />
       )}
-      {connected && device && !movie && receipt}
-      {connected && account.cleanupFailed && (
-        <p role="alert" className="cinema-receipt">
-          Disconnected locally. Couldn’t confirm server sign-out.
-        </p>
+      {(status !== null || recovery !== null || cleanupFailed) && (
+        <DeliveryRecovery recovery={recovery} onDone={restrict}>
+          {status}
+          {cleanupFailed && (
+            <p role="alert" className="cinema-receipt">
+              Disconnected locally. Couldn’t confirm server sign-out.
+            </p>
+          )}
+        </DeliveryRecovery>
       )}
     </CinemaContext>
   );

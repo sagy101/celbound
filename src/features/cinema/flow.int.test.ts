@@ -1,6 +1,7 @@
 import { it, beforeEach, afterEach, expect, vi } from "vitest";
 import type { PlaybackCheckpoint } from "../../lib/cinema";
 import { getDatabase } from "../../db/client";
+import { playbackSessions } from "../../db/schema";
 import { cinemaSelected, cinemaQueue } from "../../tests/cinema-fixture";
 import { setupSuiteDatabase } from "../../tests/suite-database";
 import { changeResearch, researchStatus } from "../research/store.server";
@@ -65,10 +66,11 @@ it("resumes independently of research, marks only the chosen row and keeps Undo 
   expect(listPositions()).toMatchObject([{ episodeId: 31112, position: 93 }]);
   const play = begin();
   expect(play.progress?.position).toBe(93);
-  expect(saveSample(owner, pause)).toBeNull();
+  expect(saveSample(owner, pause)?.progress.position).toBe(93);
   const finish: typeof pause = { ...pause, session: play.session, intervals: [[23, 85]] };
   const result = saveSample(owner, finish);
   expect(result?.completion).toBe("measured");
+  expect(saveSample(owner, pause)).toBeNull();
   expect(saveSample(owner, finish)).toEqual(result);
   expect(getShow(cinemaQueue.showId)?.episodes.map((row) => row.source)).toEqual([
     null,
@@ -118,4 +120,48 @@ it("refuses a launch after an intervening manual edit", () => {
   changeEpisode(cinemaSelected.episodeId, true, 3111);
   expect(currentChoice(owner, launch)).toBe(false);
   expect(openMovie(owner, launch, 1024)).toBeNull();
+});
+
+it("does not persist abandoned launches or reattach consent deleted before first play", () => {
+  optIn();
+  begin();
+  const { session } = begin();
+  expect(events()).toEqual([]);
+  expect(listPositions()).toEqual([]);
+  expect(getDatabase().select().from(playbackSessions).all()).toEqual([]);
+  changeResearch({ action: "delete", revision: researchStatus().revision });
+  optIn();
+  expect(
+    saveSample(owner, { session, sequence: 1, event: "start", duration: 100, position: 0 }),
+  ).not.toBeNull();
+  expect(getDatabase().select().from(playbackSessions).get()?.consent).toBeNull();
+  expect(events()).toEqual([]);
+});
+
+it("keeps a pending opening valid when another episode prunes an expired writer", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const first = begin();
+    const sample = {
+      session: first.session,
+      sequence: 1,
+      event: "start" as const,
+      position: 1,
+      duration: 100,
+    };
+    expect(saveSample(owner, sample)).not.toBeNull();
+    vi.advanceTimersByTime(12 * 3600000 - 1);
+    const delayed = begin();
+    vi.advanceTimersByTime(1);
+    const other = openMovie(
+      owner,
+      bindChoice(owner, { ...cinemaQueue, intent: "episode" }, file),
+      1024,
+    );
+    if (!other) throw Error("Missing second episode");
+    expect(saveSample(owner, { ...sample, session: other.session })).not.toBeNull();
+    expect(saveSample(owner, { ...sample, session: delayed.session })).not.toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
 });

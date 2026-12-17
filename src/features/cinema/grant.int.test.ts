@@ -105,12 +105,15 @@ it.each([false, true])("ends only the disconnected tab’s playback after prunin
   `);
   const first = issueGrant(owner);
   const one = play(cinemaQueue, first);
+  expect(one()).not.toBeNull();
+  const pending = play(cinemaSelected, first);
   if (prune) vi.setSystemTime(Date.now() + 7200000);
   const second = issueGrant(owner);
-  const two = play(cinemaSelected, second);
+  const two = play(cinemaQueue, second);
   expect(one()).not.toBeNull();
   revokeGrant(owner, first);
   expect(one()).toBeNull();
+  expect(pending()).toBeNull();
   expect(two()).not.toBeNull();
   expect(verifyGrant(owner, second)).toBeTruthy();
 });

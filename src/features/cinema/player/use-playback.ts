@@ -3,7 +3,9 @@ import type { PlaybackPreferences, PlaybackSample } from "../../../lib/cinema";
 import { bindTracks, type TrackChoices } from "./tracks";
 import { observePlayback } from "./samples";
 
+import type { MediaScreen } from "./media-screen";
 export interface Source {
+  screen?: MediaScreen | undefined;
   url: string;
   sampleCaptions?: string | undefined;
   initialTime: number;
@@ -91,8 +93,10 @@ function connect(
     try {
       await video.play();
     } catch (error) {
-      if (signal.aborted || (error instanceof DOMException && error.name === "AbortError")) return;
-      if (error instanceof DOMException && error.name === "NotAllowedError") {
+      const MediaException = video.ownerDocument.defaultView?.DOMException ?? DOMException;
+      if (signal.aborted || (error instanceof MediaException && error.name === "AbortError"))
+        return;
+      if (error instanceof MediaException && error.name === "NotAllowedError") {
         window.clearTimeout(deadline);
         update({ message: "Press Play to start." });
       } else fail();
@@ -216,11 +220,29 @@ export function usePlayback(source: Source) {
     failed: false,
     ended: false,
   });
+  const stage = useRef<HTMLDivElement>(null);
   const onSample = useEffectEvent(source.onSample);
   const onTracks = useEffectEvent(source.onTracks);
-  const { url, initialDuration, initialTime, sampleCaptions } = source;
+  const { screen, url, initialDuration, initialTime, sampleCaptions } = source;
   const [preferences] = useState(source.preferences);
   useLayoutEffect(() => {
+    function invalidated() {
+      session.current?.stop();
+      setState((current) => ({
+        ...current,
+        failed: true,
+        playing: false,
+        message: "Can’t play this episode on this device.",
+      }));
+    }
+    if (screen && stage.current) {
+      try {
+        video.current = screen.mount(stage.current, url, invalidated);
+      } catch {
+        invalidated();
+        return;
+      }
+    }
     if (!video.current) return;
     const connection = connect(
       video.current,
@@ -231,6 +253,6 @@ export function usePlayback(source: Source) {
     );
     session.current = connection;
     return connection.stop;
-  }, [url, initialDuration, initialTime, preferences, sampleCaptions]);
-  return { video, state, session };
+  }, [screen, url, initialDuration, initialTime, preferences, sampleCaptions]);
+  return { video, state, session, stage };
 }

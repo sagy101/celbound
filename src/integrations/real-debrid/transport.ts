@@ -28,7 +28,7 @@ export function check(signal: AbortSignal) {
     );
 }
 
-export async function request<T>(
+async function request<T>(
   url: string,
   parent: AbortSignal,
   options: RequestInit,

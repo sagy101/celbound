@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { researchEvent } from "../../src/features/research/events";
 import { testDatabase } from "../e2e/app-fixture";
-import { button, connectCinema, seedCinema } from "./cinema-fixture";
+import { button, connectCinema, episodeVideo, seedCinema } from "./cinema-fixture";
 
 test.use({ reducedMotion: "reduce" });
 
@@ -22,11 +22,11 @@ async function enroll(page: Page) {
   );
 }
 
-async function watchEpisode(page: Page) {
+async function watchEpisode(page: Page, started: () => boolean) {
   await button(page, "Find a stream for S01E02").click();
   await page.getByLabel(/permission to play/).check();
   await button(page, "Play").click();
-  const video = page.locator("video");
+  const video = episodeVideo(page);
   const captions = page.getByRole("combobox", { name: /Subtitles S01E02/ });
   await expect(captions).toHaveValue("off");
   // Add captions to the local clip through the browser’s native text-track API.
@@ -35,6 +35,14 @@ async function watchEpisode(page: Page) {
   });
   await captions.selectOption("he");
   await button(page, "Play").click();
+  await expect
+    .poll(() =>
+      video.evaluate((element: HTMLVideoElement) =>
+        element.played.length ? element.played.end(0) : 0,
+      ),
+    )
+    .toBeGreaterThan(0.1);
+  await expect.poll(started).toBe(true);
   await button(page, "Pause").click();
   await captions.selectOption("off");
   await button(page, "Play").click();
@@ -63,7 +71,7 @@ test("Cinema consent records playback separately from manual marks and deletion 
     await enroll(page);
     await page.keyboard.press("Escape");
 
-    await watchEpisode(page);
+    await watchEpisode(page, () => playback().some((event) => event.event === "start"));
     await expect.poll(() => playback().map((event) => event.event)).toContain("end");
     await button(page, "Mark S01E01 watched").click();
     await expect
@@ -122,6 +130,7 @@ test("Test player plays local sound and captions without sending activity to the
     const captions = page.getByRole("combobox", { name: "Subtitles Playback test" });
     await expect(captions).toHaveValue("en", { timeout: 3000 });
     await expect(picture).toHaveJSProperty("paused", true);
+    await expect(page.locator("iframe.cinema-media")).toHaveCount(0);
     await expect(
       page.getByText("Play four quiet tones and check the captions. Nothing is saved."),
     ).toBeVisible({ timeout: 1200 });

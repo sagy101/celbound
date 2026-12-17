@@ -2,7 +2,9 @@
 
 Use this procedure for a **local Docker Compose installation** with the named volume at `/data`. The app pauses for a backup. Recovery uses a new project so you can keep the original volume intact. No cloud account or provider key is needed. Run one writer per library. Never use `docker compose down -v` to upgrade or recover.
 
-**Playback during recovery.** Leave `CELBOUND_CINEMA` unset and close any connected tabs before restoring. A backup can contain saved positions, played ranges, playback session records and language preferences. It contains no Real-Debrid token. A restored library requires a fresh personal connection. Erasing positions in the app cannot remove earlier copies from backups. Check ordinary watch history before [re-enabling local playback](playback.md).
+**Playback during recovery.** Disconnect playback in every tab, close those tabs and leave `CELBOUND_CINEMA` unset before restoring. If playback was interrupted, check Real-Debrid transfers and link history before trying again. Restoring Celbound cannot undo provider activity.
+
+A backup can contain saved positions, played ranges, playback session records and language preferences. It contains no Real-Debrid token. A restored library requires a fresh personal connection. Erasing positions in the app cannot remove earlier copies from backups. Check ordinary watch history before [re-enabling local playback](playback.md) on the Docker host. Leave playback off on remote installations.
 
 **Research privacy during recovery.** Keep the original backup private. Before starting the app on a restored volume, leave out or remove only `/data/.research-binding` on the restored copy, including on Railway. Do this with the writer stopped. A full volume snapshot can reproduce both the database and its enrollment marker. Without the marker, startup clears restored research records and leaves ordinary tracking intact. Confirm **Settings → Recommendation research** is Off before using the restored library. A new collection period requires fresh consent. Independent exports and backups have their own retention.
 

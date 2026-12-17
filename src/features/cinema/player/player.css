@@ -66,7 +66,11 @@
   column-gap: var(--space-2);
   flex: 1;
 }
-.cinema-stage video {
+.cinema-media {
+  border: 0;
+  pointer-events: none;
+}
+.cinema-stage :is(video, .cinema-media) {
   grid-column: 1 / -1;
   display: block;
   width: 100%;
@@ -75,7 +79,7 @@
   max-height: 60dvh;
   object-fit: contain;
 }
-.cinema-screen:fullscreen video {
+.cinema-screen:fullscreen :is(video, .cinema-media) {
   max-height: none;
   height: 100%;
 }

@@ -14,10 +14,17 @@
   color: var(--paper);
   padding: var(--space-2) var(--space-3);
   min-height: 44px;
+  white-space: nowrap;
 }
-.cinema-receipt:not(.cinema-screen *) {
+.cinema-notices {
+  --notice-offset: min(6rem, 20dvh);
   position: fixed;
-  bottom: 6rem;
+  display: grid;
+  gap: var(--space-2);
+  max-height: calc(100dvh - var(--notice-offset) - var(--space-4));
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+  bottom: var(--notice-offset);
   left: 50%;
   transform: translateX(-50%);
   width: min(92vw, 28rem);

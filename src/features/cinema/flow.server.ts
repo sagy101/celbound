@@ -53,7 +53,9 @@ export function openMovie(owner: string, choice: Choice, bytes: number) {
   const verified = confirmChoice(owner, choice, bytes);
   if (!verified) return null;
   const { target, cut } = verified;
-  const opened = beginPlayback(target, cut, owner, "ranges", playbackTarget, interval("cinema"));
+  const opened = beginPlayback(target, cut, owner, "ranges", playbackTarget, () =>
+    interval("cinema"),
+  );
   if (!opened) return null;
   return { ...opened, cut, progress: replay(target) ? null : opened.progress };
 }

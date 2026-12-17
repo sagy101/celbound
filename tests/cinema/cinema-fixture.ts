@@ -16,7 +16,7 @@ const cors = {
 };
 
 function video(route: Route, bytes: Buffer, ranges: string[]) {
-  const headers = { ...cors, "Accept-Ranges": "bytes", "Content-Type": "video/webm" };
+  const headers = { "Accept-Ranges": "bytes", "Content-Type": "video/webm" };
   const range = route.request().headers().range;
   if (!range) return route.fulfill({ headers, body: bytes });
   ranges.push(range);
@@ -57,9 +57,20 @@ async function cinemaFixture(page: Page) {
   await page.route(/^https?:\/\/(?:[a-z0-9-]+\.)*real-debrid\.com[:/]/i, async (route) => {
     const req = route.request();
     const url = req.url();
+    if (url === download) {
+      expect(req.method()).toBe("GET");
+      expect(req.resourceType()).toBe("media");
+      expect(req.frame().url()).toBe(new URL("/cinema-screen", page.url()).href);
+      const headers = Object.keys(await req.allHeaders());
+      expect(
+        headers.filter((key) =>
+          ["cookie", "referer", "authorization", "x-cinema-tab"].includes(key),
+        ),
+      ).toEqual([]);
+      return video(route, bytes, ranges);
+    }
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: cors });
     const auth = req.headers().authorization;
-    if (url === download && req.method() === "GET" && !auth) return video(route, bytes, ranges);
     if (!url.startsWith(api)) return route.abort();
     const path = url.slice(api.length);
     calls.push(path);
@@ -92,6 +103,10 @@ async function cinemaFixture(page: Page) {
 export function seedCinema(db: ReturnType<typeof testDatabase>) {
   db.exec(`INSERT INTO show VALUES(3111,'Sky Courier','Sky Courier','A flight.',NULL,NULL,'Ended','2024-03-01','["Adventure"]','[]',NULL,'2020-01-01','2020-01-01','2020-01-01');
  INSERT INTO episode(tmdb_id,show_id,season_number,episode_number,name,air_date) VALUES (31111,3111,1,1,'Departure','2024-03-01'),(31112,3111,1,2,'The Old Hangar','2024-03-08')`);
+}
+
+export function episodeVideo(page: Page) {
+  return page.frameLocator("iframe.cinema-media").locator("video");
 }
 
 export function button(page: Page, name: string | RegExp) {
