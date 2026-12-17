@@ -88,15 +88,45 @@ it("keeps the token out of serialized state and disconnects locally", async () =
   });
   expect(request).toHaveBeenCalledTimes(1);
 });
-it.each([1, 36000])("expires before the device or account limit (%i)", async (premium) => {
-  const client = await connect({ ...account, premium });
-  vi.advanceTimersByTime(Math.min(premium, 7200) * 1000);
-  expect(client.signal.aborted).toBe(true);
-  await expect(client.deliver(candidate, controller.signal)).rejects.toMatchObject({
-    code: "cancelled",
-  });
-  expect(request).toHaveBeenCalledTimes(1);
-});
+
+const limits = [
+  { premium: 1, lifetime: 1000 },
+  { premium: 36000, lifetime: 7200000 },
+];
+
+it.each(limits)(
+  "disconnects an idle client exactly at its $lifetime ms limit",
+  async ({ premium, lifetime }) => {
+    const client = await connect({ ...account, premium });
+    vi.advanceTimersByTime(lifetime - 1);
+    expect(client.signal.aborted).toBe(false);
+    vi.advanceTimersByTime(1);
+    expect(client.signal.aborted).toBe(true);
+    await expect(client.deliver(candidate, controller.signal)).rejects.toMatchObject({
+      code: "cancelled",
+    });
+    expect(request).toHaveBeenCalledTimes(1);
+  },
+);
+
+it.each(limits)(
+  "blocks requests at $lifetime ms even when a suspended tab has not run its timer",
+  async ({ premium, lifetime }) => {
+    const client = await connect({ ...account, premium });
+    const deadline = Date.now() + lifetime;
+    vi.setSystemTime(deadline - 1);
+    respond(empty(), empty());
+    expect(await client.ready([candidate], controller.signal)).toBeNull();
+    vi.setSystemTime(deadline);
+    expect(client.signal.aborted).toBe(false);
+    await expect(client.ready([candidate], controller.signal)).rejects.toMatchObject({
+      code: "cancelled",
+    });
+    expect(client.signal.aborted).toBe(true);
+    expect(request).toHaveBeenCalledTimes(2);
+  },
+);
+
 it.each([401, 403])("invalidates the client on revoked credentials (%i)", async (status) => {
   const client = await connect();
   respond(new Response(token, { status }));

@@ -329,3 +329,37 @@ test("reloading the screen during the final provider read prevents link creation
     db.close();
   }
 });
+
+test("the open directory keeps earned Undo after closing a player and a failed replay", async ({
+  page,
+  baseURL,
+}) => {
+  const db = testDatabase();
+  try {
+    seedCinema(db);
+    await openChoice(page, baseURL, true);
+    await button(page, "Play").click();
+    const player = page.locator("dialog.cinema-player");
+    await player.getByRole("button", { name: "Play", exact: true }).click();
+    await expect(player.getByRole("button", { name: "Undo" })).toBeVisible({ timeout: 9000 });
+    await page.keyboard.press("Escape");
+    const directory = page.getByRole("dialog", { name: "Sky Courier · Season 1" });
+    await expect(directory).toBeVisible();
+    const undo = directory.getByRole("button", { name: "Undo" });
+    await expect(undo).toBeVisible();
+    await undo.click({ trial: true });
+
+    await directory.getByRole("button", { name: /^(?:Play|Replay) S01E02$/ }).click();
+    await page.getByLabel(/permission to play/).check();
+    await page.route("**/unrestrict/link", (route) => route.abort("failed"));
+    await button(page, "Play").click();
+    await expect(page.getByRole("dialog", { name: /S01E02/ })).toContainText("Don’t retry");
+    await page.keyboard.press("Escape");
+    await expect(directory.getByRole("button", { name: "Close" })).toBeFocused();
+    await undo.click();
+    await expect(directory).toContainText("Watch history restored");
+  } finally {
+    db.exec("DELETE FROM show WHERE tmdb_id=3111");
+    db.close();
+  }
+});

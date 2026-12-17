@@ -76,18 +76,18 @@ If **Search** says **No shows found**, try another spelling or title. Use **Retr
 
 ### Optional browser playback
 
-After [connecting TMDB](#save-a-first-episode), choose the HTTPS address you use to sign in. In **Service → Variables**, add the two nonsecret settings below separately. Replace the example with your exact Railway or custom domain. Use a lowercase hostname and omit the port, path and trailing slash.
+The bundled sample needs no catalog or playback account. For episodes, [connect TMDB](#save-a-first-episode). Choose the HTTPS address you use to sign in. In **Service → Variables**, add the two nonsecret settings below separately. Replace the example with your exact Railway or custom domain. Use a lowercase hostname and omit the port, path and trailing slash.
 
 ```dotenv
 CELBOUND_CINEMA=1
 CELBOUND_CINEMA_ORIGIN=https://celbound.example
 ```
 
-Check the [HTTPS proxy requirements](playback.md#https-proxy-requirements) for your domain. Railway’s live forwarding behavior remains unverified. The app needs the public `Host` without a port and the browser’s `Origin` and `Sec-Fetch-Site` when present. The trusted proxy must strip untrusted forwarding headers, omit `Forwarded` and send a single `X-Forwarded-Proto: https` over internal HTTP. `X-Forwarded-Host` must be absent or match the public hostname exactly. Preserve the security headers on HEAD and GET for `/cinema-screen`.
+Check the [HTTPS proxy requirements](playback.md#https-proxy-requirements) for your domain. A Railway preview preserved the signed-in screen headers. Verify your own deployment separately. The app needs the public `Host` without a port and the browser’s `Origin` and `Sec-Fetch-Site` when present. The trusted proxy must strip untrusted forwarding headers, omit `Forwarded` and send a single `X-Forwarded-Proto: https` over internal HTTP. `X-Forwarded-Host` must be absent or match the public hostname exactly. Preserve the security headers on HEAD and GET for `/cinema-screen`.
 
 Deploy the change. Reload that exact HTTPS address in a [compatible browser](playback.md#browser-compatibility) and open **Settings → Playback**. Follow [Connect and test the player](playback.md#connect-and-test-the-player). Without the origin, setup is limited to localhost and `127.0.0.1`. Health checks cannot confirm playback.
 
-The viewing device needs no Docker installation. Its browser contacts Real-Debrid directly for account access and video. Each tab connects for up to two hours. By default, the token stays in memory. [Remember this device](playback.md#remember-this-device) optionally saves an encrypted copy in that browser. After reopening, choose **Reconnect Real-Debrid** in Playback settings. Real-Debrid did not allow the browser’s account check from either tested Railway origin. Try **Settings → Playback → Test player** without a token. Keep episode playback disabled until your origin can complete the account check.
+The viewing device needs no Docker installation. Its browser contacts Real-Debrid directly for account access and video. Each tab connects for up to two hours. By default, the token stays in memory. [Remember this device](playback.md#remember-this-device) optionally saves an encrypted copy in that browser. After reopening, choose **Reconnect Real-Debrid** in Playback settings. Real-Debrid did not allow the browser’s account check from either tested Railway origin. Try **Settings → Playback → Test player** without a token. If the account check is blocked, stay disconnected and use **Where to watch**.
 
 To disable setup, disconnect every tab. To remove a saved token, choose **Forget this device** in each browser profile before removing both variables and deploying the change.
 

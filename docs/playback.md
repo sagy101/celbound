@@ -2,7 +2,7 @@
 
 **Celbound starts as a tracker.** Fresh installs and upgrades need no playback settings. Skip this guide to keep using the episode guide, watch circles, trailers and **Where to watch** listings.
 
-**Already using a hosted installation?** Open its exact HTTPS address in a [compatible browser](#browser-compatibility) on your private device. If **Settings → Playback** is available, [connect in that tab](#connect-and-test-the-player). You need no Docker installation on the viewing device. Only the operator needs to [enable setup](#enable-setup-on-the-server).
+**Already using a hosted installation?** Open its exact HTTPS address in a [compatible browser](#browser-compatibility) on your private device. If **Settings → Playback** is available, [test the player in that tab](#connect-and-test-the-player). You need no Docker installation on the viewing device. Only the operator needs to [enable setup](#enable-setup-on-the-server).
 
 **Playback is experimental. Live hosted episode delivery and playback on Android remain unverified.** In a read-only test, an isolated local Chromium player opened one authorized film through an existing Real-Debrid link. It played a few seconds, reopened at a position held in memory and sought to 93%. The test created no transfer or link and used no library database. It did not test episode matching, saved progress across restarts, captions or other browsers. Normal playback can change your provider history.
 
@@ -79,7 +79,9 @@ Preserve the response headers on **both HEAD and GET** for `/cinema-screen`, inc
 
 ## Connect and test the player
 
-Before connecting, open **Settings → Playback**. Leave the token field empty. Select **Test player** to open the bundled sample. Press **Play**. Over 12 seconds the screen changes from blue through red and green to orange. Each color has a higher tone and a matching English caption. Try mute, pause, seek and resume. Switch **Subtitles** to **Off**, then close the player. This test uses a bundled WebM and a caption file. It creates no watch marks, resume positions, research events or provider activity.
+Before connecting, open **Settings → Playback**. Leave the token field empty or skip **Reconnect Real-Debrid**. No catalog or Real-Debrid account is required. Select **Test player** to open the bundled sample. Press **Play**. Over 12 seconds the screen changes from blue through red and green to orange. Each color has a higher tone and a matching English caption. Try mute, pause, seek and resume. Switch **Subtitles** to **Off**, then close the player. This test uses a bundled WebM and a caption file. It creates no watch marks, resume positions, research events or provider activity.
+
+For episode playback, continue only if your site supports direct browser access to the provider.
 
 1. On a device you control, sign in to [Real-Debrid](https://real-debrid.com/) and locate your personal API token. It grants access to your account. Paste it only into the masked **Real-Debrid API token** field in **Settings → Playback**. Never put it in an environment file, build argument, chat, URL or support report.
 2. Leave **Remember this device** unchecked for a connection that lasts only in this tab. On a trusted private device, you can [save the token in this browser](#remember-this-device) by checking the box before connecting.
@@ -90,9 +92,9 @@ The player offers only tracks the browser exposes. In our Chromium test, the bro
 
 The setup screens below use a simulated account. The bundled clip tests captions and sound independently of the tracks that a provider file may offer.
 
-| Connect in Settings | Check the connection | Test the bundled clip |
+| Start in Settings | Test the bundled clip | Optional connection |
 | --- | --- | --- |
-| ![Empty API token field, unchecked Remember this device and Connect Real-Debrid button](media/playback-empty.png) | ![Audio and subtitle defaults with Test player and Disconnect](media/playback-connected.png) | ![Playback test paused on the red frame with an English caption](media/playback-sample.png) |
+| ![Test player, empty API token field, unchecked Remember this device and Connect Real-Debrid button](media/playback-empty.png) | ![Playback test paused on the red frame with an English caption](media/playback-sample.png) | ![Audio and subtitle defaults with Test player and Disconnect](media/playback-connected.png) |
 
 ## Remember this device
 
@@ -143,7 +145,8 @@ If a stream is missing or the player fails, choose **Where to watch**. From Up N
 | --- | --- |
 | No Playback section | Check the release, flag, exact HTTPS origin and [proxy headers](#https-proxy-requirements) with the operator. A different hostname will not match. Without an origin, use `localhost` or `127.0.0.1` on the server computer. Apply changes and reload. |
 | Browser isolation unavailable | Use a current Chromium browser and check that the host preserves the player security headers. Celbound checks isolation support before requesting a link or starting a transfer. Leave browser protections enabled and use **Where to watch** if the check fails. |
-| No Play action | Connect in this tab and request a lookup for an aired regular episode. Use **Where to watch** if the identity or edition is uncertain. |
+| Browser couldn’t complete the account check | The browser may have lost connectivity or the provider may have blocked access from your site. Keep the token private. Try the sample and use **Where to watch**. |
+| No episode Play action | Connect in this tab and request a lookup for an aired regular episode. Use **Where to watch** if the identity or edition is uncertain. |
 | No saved connection | Check that you’re using the same browser profile and site. If the saved token is unavailable, connect with your token again. |
 | Expired or denied access | Check your account and subscription directly with the provider. Reconnect privately when authorized. |
 | No ready match or uncertain source health | Use service listings. Celbound skips automatic preparation of uncached files. A seeder count cannot establish readiness. |

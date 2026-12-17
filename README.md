@@ -134,7 +134,7 @@ In Discover, look below **Browse Library** for **Credits**. You can read the pro
 
 **Playback is experimental and off by default.** Open your trusted Celbound site in a compatible Chromium browser. With a hosted installation, the viewing device needs no Docker setup. Real-Debrid account requests and video go directly between your browser and the provider. In Railway tests, Real-Debrid did not allow the browser’s account check. You can try the bundled **Test player** without a token. Live hosted episodes and Android playback remain unverified.
 
-Follow [playback setup](./docs/playback.md) for localhost or one hosted HTTPS address. You need TMDB, your own Real-Debrid subscription and permission to play the file. Requesting a link can leave account history or use provider allowance even if playback fails. If no file is ready, use **Where to watch**.
+Follow [playback setup](./docs/playback.md) for localhost or one hosted HTTPS address. For episodes you need TMDB, your own Real-Debrid subscription and permission to play the file. The bundled sample needs none of these. Requesting a link can leave account history or use provider allowance even if playback fails. If no file is ready, use **Where to watch**.
 
 Connect in **Settings → Playback** for up to two hours per tab. By default, the token stays in memory. On your own trusted device, check [Remember this device](./docs/playback.md#remember-this-device) before connecting to save an encrypted copy in that browser. After reopening, choose **Reconnect Real-Debrid** in Settings.
 
