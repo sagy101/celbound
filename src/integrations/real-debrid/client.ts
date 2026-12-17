@@ -1,8 +1,10 @@
 import { authorize, check, RealDebridError, type Api } from "./transport";
-import { readyChoices, readyFile, prepare, deliver } from "./delivery";
+import { readyChoices, readyFile, deliver } from "./delivery";
+import { hostedPreparation, prepare, type TransferState } from "./transfer";
 import type { PlaybackMedia, VideoCandidate } from "../../lib/cinema";
 
 export { supportsRealDebrid } from "./transport";
+export type { TransferState } from "./transfer";
 
 export interface RealDebrid {
   readonly signal: AbortSignal;
@@ -10,8 +12,17 @@ export interface RealDebrid {
   readyChoices(
     candidates: readonly VideoCandidate[],
     signal: AbortSignal,
+    excluded?: Set<string>,
   ): Promise<VideoCandidate[]>;
   deliver(candidate: VideoCandidate, signal: AbortSignal): Promise<PlaybackMedia>;
+  prepareStep?(
+    candidate: VideoCandidate,
+    signal: AbortSignal,
+    state?: TransferState,
+  ): Promise<
+    | { ready: true; candidate: VideoCandidate }
+    | { ready: false; progress: number; state: TransferState }
+  >;
   prepare(
     candidate: VideoCandidate,
     signal: AbortSignal,
@@ -46,10 +57,7 @@ export function device(
       throw error;
     }
   };
-  async function write(
-    signal: AbortSignal,
-    select: (operation: AbortSignal) => ReturnType<typeof readyFile>,
-  ) {
+  async function write<T>(signal: AbortSignal, action: (operation: AbortSignal) => Promise<T>) {
     check(signal);
     check(session.signal);
     if (reconcile) throw new RealDebridError("reconcile");
@@ -57,8 +65,7 @@ export function device(
     writing = true;
     const operation = AbortSignal.any([signal, session.signal, AbortSignal.timeout(120000)]);
     try {
-      const media = await deliver(api, operation, await select(operation));
-      return resolveMedia ? await resolveMedia(media, operation) : media;
+      return await action(operation);
     } catch (error) {
       if (error instanceof RealDebridError && error.code === "reconcile") reconcile = true;
       throw error;
@@ -66,6 +73,16 @@ export function device(
       writing = false;
     }
   }
+  function play(
+    signal: AbortSignal,
+    select: (operation: AbortSignal) => ReturnType<typeof readyFile>,
+  ) {
+    return write(signal, async (operation) => {
+      const media = await deliver(api, operation, await select(operation));
+      return resolveMedia ? await resolveMedia(media, operation) : media;
+    });
+  }
+  const step = session.remote ? hostedPreparation(api) : null;
   return {
     signal: session.signal,
     disconnect: session.disconnect,
@@ -73,15 +90,20 @@ export function device(
       const choice = await readyFile(api, signal, candidates);
       return choice?.candidate ?? null;
     },
-    readyChoices(candidates, signal) {
-      return readyChoices(api, signal, candidates);
+    readyChoices(candidates, signal, excluded) {
+      return readyChoices(api, signal, candidates, excluded, step?.owns);
     },
     deliver(candidate, signal) {
-      return write(signal, (operation) => readyFile(api, operation, [candidate]));
+      return play(signal, (operation) => readyFile(api, operation, [candidate]));
     },
+    ...(step && {
+      prepareStep(candidate: VideoCandidate, signal: AbortSignal, state?: TransferState) {
+        return write(signal, (operation) => step.advance(candidate, operation, state));
+      },
+    }),
     prepare(candidate, signal, authorized, progress) {
       if (session.remote) return Promise.reject(new RealDebridError("unsupported"));
-      return write(signal, (operation) => prepare(api, operation, candidate, authorized, progress));
+      return play(signal, (operation) => prepare(api, operation, candidate, authorized, progress));
     },
   };
 }

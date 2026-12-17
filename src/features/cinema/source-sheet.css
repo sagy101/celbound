@@ -39,7 +39,7 @@
   border-bottom: 2px solid;
 }
 .cinema-source p,
-.cinema-source progress,
+.cinema-source .transfer-meter,
 .cinema-source label,
 .cinema-source > button {
   width: 100%;
@@ -56,11 +56,47 @@
 .source-tracks {
   margin-top: var(--space-2);
 }
-.cinema-source progress,
-.cinema-source input {
-  accent-color: var(--ink);
+.transfer-meter {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.transfer-meter progress {
+  min-width: 0;
+  flex: 1;
+  appearance: none;
+  height: var(--space-6);
+  border: 2px solid var(--ink);
+  background: var(--dots), var(--cyan);
+  box-shadow: 2px 2px var(--ink);
+}
+.transfer-meter progress::-webkit-progress-bar {
+  background: transparent;
+}
+.transfer-meter progress::-webkit-progress-value {
+  background: var(--ink);
+}
+.transfer-meter progress::-moz-progress-bar {
+  background: var(--ink);
+}
+.transfer-meter progress:indeterminate {
+  background: repeating-linear-gradient(-45deg, var(--ink) 0 16%, var(--canary) 16% 50%) 0 0 / 18px
+    18px;
+}
+.transfer-meter progress:indeterminate::-moz-progress-bar {
+  background: transparent;
+}
+.transfer-meter strong {
+  max-width: 60%;
+  padding: var(--space-1) var(--space-2);
+  font: 400 var(--subhead)/1.3 var(--display);
+  background: var(--canary);
+  border: 2px solid var(--ink);
+  box-shadow: 2px 2px var(--ink);
+  transform: rotate(-3deg);
 }
 .cinema-source input {
+  accent-color: var(--ink);
   flex: none;
   width: 22px;
   height: 22px;
@@ -89,6 +125,14 @@
   display: block;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .transfer-meter progress:indeterminate {
+    animation: cinema-transfer 1s linear 4;
+  }
+  @keyframes cinema-transfer {
+    to {
+      background-position-x: 36px;
+    }
+  }
   .cinema-source [role="status"] span {
     animation: cinema-print 190ms ease-out;
   }

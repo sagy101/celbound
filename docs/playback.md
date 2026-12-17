@@ -26,22 +26,22 @@ In a separate offline test, Chromium 160.0.8195.19 played a local MKV sample wit
 
 **Browser-mode account check.** In Chromium on a Railway preview, the Real-Debrid API response to the browser’s preliminary request lacked the required cross-origin permission (CORS). A separate check using a second Railway origin also lacked that header. The browser stopped before sending the token. Changing tokens cannot fix this response. Keep browser protections enabled. Use **Where to watch** or review [private Railway mode](railway.md#private-railway-mode) if you operate your own single-user installation.
 
-**Private Railway account check.** In a live preview the server connected to Real-Debrid. No release passed the episode search filters, so Celbound offered **Where to watch** before checking which files were ready in the account. The separate film trial above did not test live episode discovery or MKV delivery.
+**Private Railway account check.** The preview server connected to Real-Debrid. One episode lookup stopped before checking account files because no release passed the search filters. Another found matches but no verified ready file. Both offered **Where to watch**. Neither started a transfer or requested a link. The separate film trial above did not test preparation or MKV delivery.
 
 **Test player** uses a separate 12-second clip bundled with Celbound. A successful sample or account connection cannot confirm that a provider file will play.
 
 ## Before connecting an account
 
-- Use only files you have permission to play. You need your own active Real-Debrid subscription and a matching, ready file already in your account. Celbound includes no subscription, episodes or viewing rights.
+- Use only files you have permission to play. You need your own active Real-Debrid subscription. Preparing an episode also requires permission to copy it. Celbound includes no subscription, episodes or viewing rights.
 - Review the [provider’s terms](https://real-debrid.com/terms), account limits and charges. Generating a link or playing a file can use your allowance and leave account history. Keep account tokens and playback links private.
-- [Connect TMDB](../README.md#connect-the-catalog) for episode identification. A deliberate lookup sends public identifiers to TMDB. Once TMDB confirms the series and episode mapping, Celbound sends the IMDb series ID, season and episode number to Torrentio. These requests can reveal what you want to watch.
+- [Connect TMDB](../README.md#connect-the-catalog) for episode identification. A deliberate lookup sends public identifiers to TMDB. Once TMDB confirms the series and episode mapping, Celbound sends the IMDb series ID, season and episode number to Torrentio. It never gives the index your Real-Debrid token. These requests can reveal what you want to watch.
 
 ### Choose how to connect
 
 | Mode | Where the account token goes | What happens on Play |
 | --- | --- | --- |
 | Browser | Enter it in your trusted Celbound tab. The browser checks your account directly with Real-Debrid. | The browser requests the link. The Celbound server receives neither the token nor the generated link. |
-| [Private Railway](railway.md#private-railway-mode) | Seal the private token in Railway. The server checks your account. Celbound never sends the API token to your browser. | For a ready file only, the server requests a link with [`remote=1`](https://api.real-debrid.com/). It [checks the delivery headers](#private-railway-link-check) and returns the final URL to your device. |
+| [Private Railway](railway.md#private-railway-mode) | Seal the private token in Railway. The server checks your account. Celbound never sends the API token to your browser. | If needed, [prepare one file](#prepare-an-episode-on-private-railway) with explicit permission. Once the file is verified ready, the server requests a link with [`remote=1`](https://api.real-debrid.com/). It [checks the delivery headers](#private-railway-link-check) and returns the final URL to your device. |
 
 In either mode, your device downloads video directly from the delivery host. The host sees your IP address and the requested link. Celbound receives file identifiers and playback progress and never relays video.
 
@@ -49,7 +49,7 @@ In either mode, your device downloads video directly from the delivery host. The
 
 ### Private Railway link check
 
-After you confirm **Play**, the server briefly handles the signed link. It sends a HEAD request to the generated HTTPS URL on `*.download.real-debrid.com`. If the host replies with HTTP 302, the server validates the destination against the same HTTPS download-host rule and sends one more HEAD request. It rejects a redirect back to the same URL, a different redirect status or a second hop.
+After **Play** or a successful **Prepare & play**, the server briefly handles the signed link. It sends a HEAD request to the generated HTTPS URL on `*.download.real-debrid.com`. If the host replies with HTTP 302, the server validates the destination against the same HTTPS download-host rule and sends one more HEAD request. It rejects a redirect back to the same URL, a different redirect status or a second hop.
 
 Each HEAD request uses a signed URL without an API token, cookies or a referrer. The delivery hosts see the server’s IP address and the requested URLs. The final HEAD response must return HTTP 200, a `Content-Length` matching the selected file’s byte count and `Accept-Ranges: bytes`. Only then does the server return the final URL. Your browser downloads the episode directly. Keep the URLs private.
 
@@ -159,17 +159,31 @@ In a fictional library, episode 6 of _Rooftop Post_ is halfway through. The watc
 | Watch episode 4 again | Pick episode 4 in the episode guide and use **Replay** when available. Replaying a watched episode adds no second mark. |
 | Correct a mark | Select **Undo** on the completion message, or use the usual watch circle. A later attempt must earn completion again. |
 
-A lookup checks for a ready file. It never starts a transfer. If a source has uncertain availability, use **Where to watch**. Private Railway mode never starts transfers. In browser mode, if **Start transfer** appears, confirm only if you also have permission to copy the episode. The transfer can continue after you close the dialog.
+A lookup checks for a ready file. It never starts a transfer. If no ready file qualifies, private Railway mode may offer [**Prepare & play**](#prepare-an-episode-on-private-railway). If you are unsure, use **Where to watch**. Browser mode still requires a recent seeder measurement for preparation. An undated index report cannot qualify a file in that mode.
 
 Tap the picture or use the button beside the timeline to pause or play. Celbound marks an episode watched once it measures **85% unique played time** for that cut. It checks at periodic checkpoints during playback and when you pause, stop or reach the end. It never estimates completion from the playhead position alone. Repeated sections count once across sessions. Jumping to the credits leaves the skipped section unwatched. If there are more than 256 separate ranges for the same cut, Celbound retains the longest, which can undercount playback.
 
 **If the picture freezes**, pause and check the last scene you saw. Your resume position can follow the audio clock while the picture stays still. Celbound counts played time supported by video frames and allows up to one second after the last reported frame. When frames return, a longer gap stays unwatched until you play it again. Seek back to the last scene you saw. If the video plays without sound, check the audio track promptly. The player can count displayed video even if you hear nothing.
 
-**Optional research.** Playback and resume work with research off. Under **Settings → Recommendation research**, **Include Cinema playback and search diagnostics** starts unchecked. To opt in for everyone using this server, select it, choose **Collect signals**, review the disclosure and confirm **Start collecting**. Navigation and media consent alone leaves Cinema off. Existing playback-only consent leaves search diagnostics off.
+**Optional research.** Playback and resume work with research off. Under **Settings → Recommendation research**, **Include Cinema playback and search diagnostics** starts unchecked. To opt in for everyone using this server, select it, choose **Collect signals**, review the disclosure and confirm **Start collecting**. Navigation and media consent alone leaves Cinema off. Existing playback-only consent leaves search and selection diagnostics off.
 
-With this [research option](recommendation-research.md#cinema-playback) on, a lookup can create a record before you press **Play**, even if nothing matches. It includes the show and episode IDs, season and episode numbers, lookup type, outcome and counts. For up to five results in provider order, it records the container, resolution category and acceptance or rejection reason. It omits search text, filenames, links, hashes and credentials. Acceptance means the release passed the matching rules. It doesn’t prove the file was ready or selected. Playback events are recorded separately.
+With this [research option](recommendation-research.md#cinema-playback) on, a lookup can create a record before you choose **Play** or **Prepare & play**, even if nothing matches. It includes the show and episode IDs, season and episode numbers, lookup type, outcome and counts. For up to five results in provider order, it records the container, resolution category and acceptance or rejection reason. It omits search text, filenames, links, hashes and credentials. Acceptance means the release passed the matching rules. It doesn’t prove the file was ready or selected.
+
+Only the expanded opt-in allows a separate selection record. It can include up to three unnamed options with file container, resolution and reported seeder count when available. It also records the action, number of ready choices and selected position if known. Global cache status stays unknown. A selection cannot prove that playback started. Playback events are recorded separately.
 
 **Trailers.** While Cinema is connected, select **Watch on YouTube** to open a trailer externally. The ordinary tracker retains its inline trailer option when Cinema is disconnected or disabled. [YouTube can serve ads in privacy-enhanced embeds](https://support.google.com/youtube/answer/171780?hl=en). A trailer never counts as episode playback.
+
+## Prepare an episode on private Railway
+
+**Check for a ready file first.** Celbound looks for an exact match in your Real-Debrid account. The [official Real-Debrid API](https://api.real-debrid.com/) documents no global cache lookup. The anonymous Torrentio results used here include no cache status either. An empty ready list says nothing about the global cache.
+
+If no ready file qualifies, Celbound may offer up to three exact matches with **at least five seeders**. Seeders are peers reported to have the complete file. Celbound accepts a measurement up to 15 minutes old or, when no measurement exists, an undated index report. An undated report can be stale. Neither count guarantees availability, speed or a playable file.
+
+1. Check the show and episode. If there are multiple releases, choose one. If you have permission to copy and play this ad-free episode, check the permission box and choose **Prepare & play** once. That action authorizes both preparation and a playback link when ready.
+2. Celbound rechecks your account for the exact file. It can use the file if already ready, reuse a matching active transfer or add one transfer and select just that file. It never switches to another release automatically.
+3. Keep the dialog open for playback. Celbound checks progress for about two minutes. It rejects transfers with multiple videos or conflicting file details. Once the provider reports the file ready, Celbound verifies the selected file before requesting the [Remote Traffic link](#private-railway-link-check). Video goes directly to your device.
+
+**Closing the dialog or reaching the time limit can leave a transfer running.** Celbound never deletes the transfer or automatically retries the request. Check your Real-Debrid transfers, link history and allowance before trying again. Use **Where to watch** to leave without authorizing another account action.
 
 ## When playback fails
 
@@ -184,8 +198,9 @@ If a stream is missing or the player fails, choose **Where to watch**. From Up N
 | No episode Play action | Connect in this tab and request a lookup for an aired regular episode. Use **Where to watch** if the identity or edition is uncertain. |
 | No saved connection | Check that you’re using the same browser profile and site. If the saved token is unavailable, connect with your token again. |
 | Expired or denied access | Check your account and subscription directly with the provider. Reconnect privately when authorized. |
-| No confirmed stream | The episode mapping may be missing, no release may have passed the matching rules, or the account may have no verified ready file. Choose **Where to watch**. A seeder count cannot establish readiness. |
+| No confirmed stream | The episode mapping may be missing, no release may have passed the matching rules, or no file may qualify for playback or preparation. Choose **Where to watch**. A seeder count cannot establish readiness. |
 | Missing language | Review the tracks exposed by your browser. Choose an acceptable track or leave the player. |
+| Preparation stalled or timed out | Review the transfer in Real-Debrid. The seeder report can be out of date. Avoid starting a duplicate. Use **Where to watch**. |
 | A link or transfer may already exist | Stop and check your Real-Debrid transfers and link history before reconnecting. Closing the dialog or restoring a backup cannot undo a provider request. |
 | Connected, but no first frame | The link may have failed the header check, the player may have blocked a further redirect or the browser may have failed to decode the file. Check your Real-Debrid history before requesting another link. Use **Where to watch**. |
 | Unsupported file, stalled video or seek failure | Choose **Where to watch** for the same episode. Celbound never retries the link request automatically. Check your saved position and provider history before requesting another link. |
@@ -195,6 +210,8 @@ If a stream is missing or the player fails, choose **Where to watch**. From Up N
 Use the message at the failed action to diagnose playback. Keep browser request traces, screenshots containing account details and generated links private.
 
 ## Disconnect, erase or disable
+
+These controls leave provider transfers and link history intact. Check outstanding transfers in your Real-Debrid account.
 
 - **Erase resume data.** While connected, choose **Erase saved positions** and confirm **Erase positions**, or cancel with **Keep positions**. This clears saved positions, played intervals and playback sessions for the library. Ordinary watch history and language defaults remain. [Recommendation research](recommendation-research.md) has separate consent and erasure controls.
 - **Disconnect this tab.** Close the player and choose **Settings → Playback → Disconnect**. With unsaved changes, choose **Discard playback edits and disconnect**. This ends the current tab’s connection. Disconnect separately in every other open tab. The Railway secret and remembered browser tokens remain in place. In browser mode, the tab clears its in-memory token even if server sign-out fails. Reloading does not retry server cleanup. The server grant expires two hours after issue. Its hash and timestamp may remain until the next cleanup.

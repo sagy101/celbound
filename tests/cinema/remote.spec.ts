@@ -115,6 +115,76 @@ test("hosted remote playback keeps the provider account on the server and stream
   );
 });
 
+test("hosted Prepare & play requires permission, transfers once and offers the ready episode next time", async () => {
+  const responses: string[] = [];
+  await withHostedServer(
+    async (page, db) => {
+      seedCinema(db);
+      const log = join(dirname(db.name), remoteFixture.log);
+      const calls = () => readFileSync(log, "utf8").split("\n").filter(Boolean);
+      const traffic = await monitorTraffic(page, responses, true);
+      await unlockHome(page);
+      await expect(page.locator(".key-guide:enabled")).toBeAttached();
+      await page.goto("/show/3111");
+      await button(page, "Settings").click();
+      await button(page, "Connect Real-Debrid").click();
+      await expect(button(page, "Disconnect")).toBeVisible();
+      await page.keyboard.press("Escape");
+
+      const find = button(page, "Find a stream for S01E02");
+      const prepare = button(page, "Prepare & play");
+      const permission = page.getByLabel(/permission to copy and play/);
+      await find.click();
+      await expect(prepare).toBeDisabled();
+      await expect(
+        page.getByRole("heading", { name: "S01E02 · Sky Courier · The Old Hangar", exact: true }),
+      ).toBeVisible();
+      await expect(permission).not.toBeChecked();
+      await permission.check();
+      await expect(prepare).toBeEnabled();
+      expect(calls()).toEqual(["user", "list"]);
+      await page.keyboard.press("Escape");
+      await find.click();
+      await expect(prepare).toBeDisabled();
+      await expect(permission).not.toBeChecked();
+      await permission.check();
+      const discovery = ["user", "list", "list"];
+      await expect(prepare).toBeEnabled();
+      expect(calls()).toEqual(discovery);
+      expect(traffic.ranges).toEqual([]);
+      await traffic.check();
+
+      await prepare.click();
+      const meter = page.getByRole("progressbar", { name: "Episode preparation" });
+      await expect(meter).toBeVisible();
+      await expect(meter).toHaveJSProperty("value", 61, { timeout: 10000 });
+      const preparing = [...discovery, "list", "add", "info", "select", "info"];
+      expect(calls()).toEqual(preparing);
+      expect(traffic.ranges).toEqual([]);
+      expect(db.prepare("SELECT episode_id FROM playback_session").all()).toEqual([]);
+      const video = episodeVideo(page);
+      await expect(video).toHaveJSProperty("currentSrc", remoteFixture.download, { timeout: 8000 });
+      const delivered = [...preparing, "info", ...deliveryCalls];
+      expect(calls()).toEqual(delivered);
+      await button(page, "Play").click();
+      await expect
+        .poll(() => video.evaluate((v: HTMLVideoElement) => v.currentTime))
+        .toBeGreaterThan(0.5);
+      await button(page, "Pause").click();
+      await page.keyboard.press("Escape");
+      await expect(page.locator("iframe.cinema-media")).toHaveCount(0);
+      await button(page, /^(?:Resume|Play|Find a stream for) S01E02/).click();
+      await expect(button(page, "Play")).toBeDisabled();
+      await expect(page.getByLabel(/permission to play/)).not.toBeChecked();
+      await expect(prepare).toHaveCount(0);
+      expect(calls()).toEqual([...delivered, "list", "info"]);
+      expect(traffic.ranges).toEqual(["bytes=0-"]);
+      await traffic.check();
+    },
+    { responses, matroska: true, prepare: true },
+  );
+});
+
 async function openRemoteEpisode(page: Page, action: string | RegExp) {
   await button(page, action).click();
   const permission = page.getByLabel(/permission to play/);

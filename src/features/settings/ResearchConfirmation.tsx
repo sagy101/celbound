@@ -10,7 +10,7 @@ export const cinemaNotice =
   "Save everyone’s Cinema playback on this server by show and episode IDs, including times, positions, duration, pauses, resumes, seeks, stops, stalls, repeat plays, completion evidence and language choices.";
 
 export const cinemaSearchNotice =
-  "For each Cinema search on this server, save the show and episode IDs, season and episode number, lookup type, outcome and result counts. For up to five unnamed results in provider order, save whether each was accepted or rejected, any rejection reason, file container and resolution category. Exclude search text, filenames, links, hashes and credentials.";
+  "For each Cinema search on this server, save the show and episode IDs, season and episode number, lookup type, outcome and result counts. For up to five unnamed results in provider order, save whether each was accepted or rejected, any rejection reason, file container and resolution category. For up to three playback options, save readiness, reported seeder counts when available and which option you picked. Global cache status is unknown. Exclude search text, filenames, links, hashes and credentials.";
 
 export const tasteNotice =
   "Provider details can include a snapshot of the taste profile behind current rankings, including weights, traits and dates of activity from before you opted in. Restarting after deletion can include them again because your library and preferences stay. We never count past events as new activity.";

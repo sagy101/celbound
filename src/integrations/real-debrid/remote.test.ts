@@ -248,7 +248,7 @@ it("rejects invalid setup and redacts profile failures without retrying", async 
   expect(vi.getTimerCount()).toBe(0);
 });
 
-it("never prepares a transfer, including with consent and a healthy candidate", async () => {
+it("rejects the browser-only prepare method even with consent and a healthy candidate", async () => {
   const client = await connect();
   await expect(client.prepare(candidate, signal, true)).rejects.toMatchObject({
     code: "unsupported",
@@ -273,7 +273,7 @@ it("refuses unexpected transfer identifiers and link origins before issuance", a
   client.disconnect();
 });
 
-it("limits the remote transport to inventory reads and a single validated link field", async () => {
+it("refuses unrelated remote requests and requires a single validated field for issuance", async () => {
   request.mockResolvedValueOnce(Response.json({ type: "premium", premium: 7200 }));
   const session = await authorize(token, signal, "remote");
   const denied: [string, Record<string, string> | undefined][] = [

@@ -170,8 +170,8 @@ function LanguageDefaults({ cinema, onDirty, onSaving }: EditorProps) {
       {cinema.remote ? (
         <p>
           Choosing Play for an episode uses Remote Traffic on the server’s Real-Debrid account.
-          Disconnecting ends access in this tab only. Your progress and the server account stay in
-          place.
+          Prepare &amp; play can start a transfer that continues after you disconnect. Disconnecting
+          ends access in this tab only. Your progress and the server account stay in place.
         </p>
       ) : (
         <p>

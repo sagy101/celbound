@@ -601,7 +601,7 @@ it("discloses Cinema search and playback before confirming both together", async
   const dialog = page.getByRole("dialog").element();
   expect(dialog).toHaveAccessibleDescription(disclosure);
   expect(dialog).toHaveAccessibleDescription(
-    /container.+search text.+filenames.+links.+hashes.+credentials/i,
+    /container.+reported seeder counts.+picked.+search text.+filenames.+links.+hashes.+credentials/i,
   );
   expect(save).not.toHaveBeenCalled();
   await button("Start collecting").click();

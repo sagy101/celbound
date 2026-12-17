@@ -390,3 +390,82 @@ it("distinguishes plausible matches rejected for unknown metadata from missing i
     ],
   ]);
 });
+
+const standalone = { ...hint, title: filename };
+const metadataLine = "👤 12 💾 1.25 GB";
+async function discoverFile(
+  streams: (typeof standalone & { description?: string; name?: string })[],
+) {
+  metadata();
+  fetchFixture.mockResolvedValueOnce(Response.json({ streams }));
+  const result = await discoverEpisode(cinemaSelected);
+  if (result.status !== "matches" || result.candidates.length !== 1)
+    throw Error("Expected the original ready-file hint");
+  return result.candidates[0];
+}
+
+it.each([
+  [{ title: filename + "\n" + metadataLine }, 12],
+  [{ description: filename + "\r\n👤 5 💾 720 MB ⚙️ Index" }, 5],
+  [{ title: filename + "\n👤 142 💾 1.27 GB ⚙️ Index\n🇺🇸 🇪🇸" }, 142],
+  [{ title: metadataLine, description: metadataLine }, 12],
+  [{ title: "👤 0 💾 750 MB" }, 0],
+] as const)("retains the reported count separately from dated health %#", async (label, count) => {
+  const source = { ...standalone, ...label };
+  expect(await discoverFile([source, { ...source }])).toEqual({
+    hash: "b".repeat(40),
+    fileIndex: 2,
+    filename,
+    bytes: 10_000_000,
+    seeders: null,
+    observedAt: null,
+    reportedSeeders: count,
+  });
+});
+
+it.each([
+  { name: metadataLine },
+  { title: filename + " " + metadataLine },
+  { title: "12 seeders 💾 1.25 GB" },
+  { title: "👤 12" },
+  { title: "👤 12\n💾 1.25 GB" },
+  { title: "👤 12.5 💾 1.25 GB" },
+  { title: "👤 -12 💾 1.25 GB" },
+  { title: "👤 12k 💾 1.25 GB" },
+  { title: "👤 9007199254740992 💾 1.25 GB" },
+  { title: "👤 １２ 💾 1.25 GB" },
+  { title: "👤 12 💾 unknown" },
+  { title: "👤 12 💾 0 GB" },
+  { title: "👤 12 💾 " + "1".repeat(400) + " GB" },
+  { title: metadataLine + " 75" },
+  { title: metadataLine + " 👤 99" },
+  { title: metadataLine, description: "👤 13 💾 1.25 GB" },
+  { title: metadataLine + "\n👤 ? 💾 1.25 GB" },
+  { title: metadataLine + "\n👤 9 💾 1.25 GB" },
+  { title: "Sky.Courier.S01.COMPLETE\n" + metadataLine },
+  { title: "Sky_Courier_Season_Pack\n" + metadataLine },
+  { title: "Sky Courier Season 1\n" + metadataLine },
+  { title: "📂 Sky Courier\n" + metadataLine },
+])("keeps the ready hint without ambiguous, malformed or pack counts %#", async (label) => {
+  expect(await discoverFile([{ ...standalone, ...label }])).not.toHaveProperty("reportedSeeders");
+});
+
+it("checks conflicting counts and pack siblings before filtering by episode", async () => {
+  const valid = { ...standalone, title: metadataLine };
+  for (const other of [
+    standalone,
+    { ...standalone, title: "👤 30 💾 1.25 GB" },
+    { ...standalone, title: "👤 ? 💾 1.25 GB" },
+    {
+      ...valid,
+      fileIdx: 1,
+      behaviorHints: { ...hint.behaviorHints, filename: "Sky.Courier.2024.S01E01.mp4" },
+    },
+  ]) {
+    for (const streams of [
+      [valid, other],
+      [other, valid],
+    ])
+      expect(await discoverFile(streams)).not.toHaveProperty("reportedSeeders");
+  }
+});

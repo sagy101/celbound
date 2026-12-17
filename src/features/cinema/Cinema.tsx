@@ -187,6 +187,7 @@ export default function Cinema({
             onRetry={() => {
               void open(source.target, source.trigger);
             }}
+            preparing={source.preparing === true}
             progress={source.progress}
           />
         ) : (

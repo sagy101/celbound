@@ -36,6 +36,7 @@ const metadata = z.strictObject({
   kind: z.enum([
     "cinema",
     "cinema-search",
+    "cinema-selection",
     "actions",
     "tracking",
     "exposure",
@@ -74,7 +75,8 @@ function summarize(interval: Interval, events: z.infer<typeof metadata>[], now: 
       ((event.scope === "archive" || event.section === "archive") && !archive) ||
       !acceptsScope(event) ||
       (event.scope === "cinema" && !interval.cinema) ||
-      (event.kind === "cinema-search" && !interval.cinemaSearch) ||
+      ((event.kind === "cinema-search" || event.kind === "cinema-selection") &&
+        !interval.cinemaSearch) ||
       (event.scope === "providers" && !interval.providers) ||
       (event.scope === "interactions" && !interactions)
     )

@@ -105,6 +105,9 @@ globalThis.fetch = (input, init) => {
               {
                 infoHash: sky.hash,
                 fileIdx: 0,
+                ...(env.E2E_CINEMA_PREPARE === "1" && {
+                  title: sky.filename + "\n👤 12 💾 1.3 GB ⚙️ Example",
+                }),
                 behaviorHints: { filename: sky.filename, videoSize: sky.bytes },
               },
             ],

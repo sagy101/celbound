@@ -28,10 +28,16 @@ export async function resolveEpisode(
   }
   if ("find" in client) {
     if (!lookup.files.length) return "missing";
-    return {
-      title: lookup.title,
-      files: lookup.files.map((file) => ({ ...file, action: "ready" as const })),
-    };
+    // The sheet asks for one kind of permission for the entire menu.
+    const files: PickedFile[] = [];
+    for (const file of lookup.files) {
+      const transfer = "preparable" in file;
+      if (transfer && file.preparable !== true) return "failed";
+      const action = transfer ? "preparable" : "ready";
+      if (files.length && files[0]?.action !== action) return "failed";
+      files.push({ candidate: file.candidate, choice: file.choice, action });
+    }
+    return { title: lookup.title, files };
   }
   const candidates = lookup.files.map((file) => file.candidate);
   const ready = await client.readyChoices(candidates, signal);
@@ -54,6 +60,21 @@ export async function resolveEpisode(
   return { title: lookup.title, files };
 }
 
+function requestMedia(
+  client: Device["client"],
+  file: PickedFile,
+  signal: AbortSignal,
+  progress: (n: number) => void,
+) {
+  if ("issue" in client)
+    return file.action === "preparable"
+      ? client.prepareAndIssue(file.choice, signal, progress)
+      : client.issue(file.choice, signal);
+  return file.action === "ready"
+    ? client.deliver(file.candidate, signal)
+    : client.prepare(file.candidate, signal, true, progress);
+}
+
 export async function deliverEpisode(
   { client, headers }: Device,
   file: PickedFile,
@@ -66,12 +87,7 @@ export async function deliverEpisode(
   let issued = false;
   try {
     screen.check();
-    const media =
-      "issue" in client
-        ? await client.issue(file.choice, screen.signal)
-        : file.action === "ready"
-          ? await client.deliver(file.candidate, screen.signal)
-          : await client.prepare(file.candidate, screen.signal, true, progress);
+    const media = await requestMedia(client, file, screen.signal, progress);
     issued = true;
     screen.check();
     const launch = await startEpisode({

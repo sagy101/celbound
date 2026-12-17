@@ -337,7 +337,7 @@ export function record(
         const payload = make();
         if (!payload) return;
         if (
-          payload.kind === "cinema-search" &&
+          (payload.kind === "cinema-search" || payload.kind === "cinema-selection") &&
           (scope !== "cinema" || expected === undefined || !searchGranted(db, period.id))
         )
           return;

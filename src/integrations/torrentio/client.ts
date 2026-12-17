@@ -54,6 +54,30 @@ function consistent(item: z.infer<typeof stream>, target: PlaybackTarget) {
   return true;
 }
 
+// An index report is undated. Accept only a complete metadata line and
+// withhold the report on any conflicting or malformed seeder label.
+const reportLine =
+  /^👤 (0|[1-9]\d*) 💾 ((?:0|[1-9]\d*)(?:\.\d+)?) [KMGT]i?B(?: ⚙️? [A-Za-z0-9._-]+)?$/u;
+const packLabel =
+  /📂|📁|\b(?:pack|batch|complete|collection)\b|\b(?:season|s)[ .-]*\d+\b(?![ .-]*(?:episode|ep|e)[ .-]*\d)/iu;
+
+function reportedSeeders(item: z.infer<typeof stream>) {
+  const labels = [item.title, item.description].join("\n");
+  if (packLabel.test([labels, item.name].join("\n").replaceAll("_", " "))) return;
+  let count: number | undefined;
+  for (const line of labels.split(/\r?\n/u)) {
+    if (!line.includes("👤")) continue;
+    const match = reportLine.exec(line);
+    if (!match) return;
+    const size = Number(match[2]);
+    if (!Number.isFinite(size) || size <= 0) return;
+    const value = Number(match[1]);
+    if (!Number.isSafeInteger(value) || (count !== undefined && count !== value)) return;
+    count = value;
+  }
+  return count;
+}
+
 const key = (hash: string, index: number) => hash + ":" + String(index);
 
 function files(items: z.infer<typeof responseSchema>["streams"], target: PlaybackTarget) {
@@ -64,8 +88,7 @@ function files(items: z.infer<typeof responseSchema>["streams"], target: Playbac
       if (!item) return [];
       if (!consistent(item, target)) conflicts.add(key(item.infoHash, item.fileIdx));
       const { filename, videoSize } = item.behaviorHints;
-      // No dated swarm measurements in the stream contract. Never treat a
-      // display label, HTTP response date or cached status as current health.
+      const count = reportedSeeders(item);
       const candidate: VideoCandidate = {
         hash: item.infoHash,
         fileIndex: item.fileIdx,
@@ -73,6 +96,7 @@ function files(items: z.infer<typeof responseSchema>["streams"], target: Playbac
         bytes: videoSize ?? null,
         seeders: null,
         observedAt: null,
+        ...(count === undefined ? {} : { reportedSeeders: count }),
       };
       return [{ candidate, ready: false }];
     }),

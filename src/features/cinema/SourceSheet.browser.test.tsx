@@ -44,7 +44,7 @@ function render(initial: SourceStatus, listings = false, multiple = false) {
     parent.remove();
     host.remove();
   };
-  function update(status: SourceStatus, progress?: number) {
+  function update(status: SourceStatus, progress?: number, preparing?: boolean) {
     flushSync(() => {
       root.render(
         <SourceSheet
@@ -66,6 +66,7 @@ function render(initial: SourceStatus, listings = false, multiple = false) {
           trigger={trigger}
           status={status}
           progress={progress}
+          preparing={preparing}
         />,
       );
     });
@@ -74,13 +75,17 @@ function render(initial: SourceStatus, listings = false, multiple = false) {
   return { ...callbacks, onListings, trigger, close, update };
 }
 
-it("requires a fresh decision to start a transfer and a separate decision to play", async () => {
+it("requires permission to prepare and play, with fresh consent on a later ready release", async () => {
   const { onPlay, onRetry, update } = render("searching");
   await expect.element(action("Cancel")).toHaveFocus();
   expect(sheet.getByRole("button").all()).toHaveLength(1);
   update("preparable");
-  expect(sheet.getByRole("status").element().textContent).toMatch(/Real-Debrid/);
-  const prepare = action("Start transfer");
+  expect(sheet.getByRole("status").element().textContent).toMatch(/Real-Debrid may add a transfer/);
+  expect(sheet.getByRole("status").element().textContent).toContain("Remote Traffic");
+  await expect
+    .element(sheet.getByRole("checkbox", { name: /permission to copy and play/i }))
+    .toBeVisible();
+  const prepare = action("Prepare & play");
   await expect.element(prepare).toBeDisabled();
   expect(action("Play").all()).toHaveLength(0);
   await permission.click();
@@ -90,7 +95,7 @@ it("requires a fresh decision to start a transfer and a separate decision to pla
   expect(onPlay).toHaveBeenCalledOnce();
   await expect.element(prepare).toBeDisabled();
   update("opening", 37);
-  await expect.element(action("Cancel")).toHaveFocus();
+  await expect.element(action("Close")).toHaveFocus();
   await expect.element(sheet.getByRole("progressbar")).toHaveAttribute("value", "37");
   expect(permission.all()).toHaveLength(0);
   update("ready");
@@ -101,6 +106,42 @@ it("requires a fresh decision to start a transfer and a separate decision to pla
   await action("Play").click();
   expect(onPlay).toHaveBeenCalledTimes(2);
   expect(onRetry).not.toHaveBeenCalled();
+});
+
+it("shows genuine transfer progress without promising cancellation or starting another play", async () => {
+  const { update, trigger, onClose, onPlay } = render("searching");
+  const meter = sheet.getByRole("progressbar", { name: "Episode preparation" });
+  update("opening", undefined, true);
+  await expect.element(sheet.getByRole("heading", { name: title })).toBeVisible();
+  await expect.element(meter).toBeVisible();
+  await expect.element(meter).not.toHaveAttribute("value");
+  expect(sheet.element().textContent).toMatch(/won’t cancel the transfer/);
+  expect(sheet.element().textContent).not.toContain("%");
+  expect(action("Cancel").all()).toHaveLength(0);
+  for (const value of [0, 37.5, 100]) {
+    update("opening", value, true);
+    await expect.element(meter).toHaveAttribute("value", String(value));
+    await expect.element(meter).toHaveAttribute("max", "100");
+    await expect.element(sheet.getByText(String(value) + "%")).toBeVisible();
+  }
+  expect(sheet.getByRole("status").element().textContent).toMatch(/Finishing/);
+  for (const value of [-1, 101, Number.NaN]) {
+    update("opening", value, true);
+    await expect.element(meter).not.toHaveAttribute("value");
+    expect(sheet.element().textContent).not.toContain("%");
+  }
+  await action("Close").click();
+  await expect.element(sheet).not.toBeInTheDocument();
+  expect(document.activeElement).toBe(trigger);
+  expect(onClose).toHaveBeenCalledOnce();
+  expect(onPlay).not.toHaveBeenCalled();
+});
+
+it("keeps ordinary link opening cancellable without implying a transfer", async () => {
+  render("opening");
+  await expect.element(action("Cancel")).toHaveFocus();
+  expect(sheet.getByRole("progressbar").all()).toHaveLength(0);
+  expect(sheet.element().textContent).not.toMatch(/transfer/i);
 });
 
 it.each(["failed", "missing"] as const)(
@@ -130,7 +171,7 @@ it("offers listings without retrying an uncertain transfer", async () => {
   update("reconcile");
   expect(sheet.getByRole("status").element().textContent).toMatch(/Don’t retry.+Real-Debrid/);
   expect(action("Retry").all()).toHaveLength(0);
-  expect(action("Start transfer").all()).toHaveLength(0);
+  expect(action("Prepare & play").all()).toHaveLength(0);
   expect(action("Where to watch").all()).toHaveLength(1);
   await expect.element(action("Close")).toHaveFocus();
   await userEvent.tab();
@@ -207,9 +248,32 @@ it("keeps consent and cancellation reachable at double text", async () => {
   text.selectNodeContents(action("Close").element());
   expect(text.getClientRects()).toHaveLength(1);
   await permission.click();
-  await expect.element(action("Start transfer")).toBeEnabled();
+  await expect.element(action("Prepare & play")).toBeEnabled();
   await action("Close").click();
   await expect.element(sheet).not.toBeInTheDocument();
+});
+
+it("fits the transfer meter on a narrow phone at double text with reduced motion", async () => {
+  await page.viewport(320, 568);
+  document.documentElement.style.fontSize = "200%";
+  const browser = cdp();
+  await browser.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  try {
+    const { update } = render("searching");
+    for (const value of [undefined, 100]) {
+      update("opening", value, true);
+      const dialog = sheet.element();
+      await expect.element(sheet.getByRole("progressbar")).toBeVisible();
+      expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
+      expect(dialog.getAnimations({ subtree: true })).toHaveLength(0);
+    }
+    await action("Close").click();
+    await expect.element(sheet).not.toBeInTheDocument();
+  } finally {
+    await browser.send("Emulation.setEmulatedMedia", { features: [] });
+  }
 });
 
 it("reveals the new decision and stamps consent, keeping the status readable", async () => {

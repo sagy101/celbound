@@ -19,6 +19,7 @@ interface Opening {
   evidence?: (TrackEvidence | undefined)[];
   status: SourceStatus;
   progress?: number;
+  preparing?: boolean;
   movie?: Movie & {
     onEvidence: (evidence: TrackEvidence) => void;
     actions: ReturnType<ReturnType<typeof useSaves>["forSession"]>;
@@ -91,7 +92,13 @@ export function useSource(
     if (!client || !file || !operation.current || source.status !== file.action) return;
     const signal = AbortSignal.any([operation.current.signal, client.client.signal]);
     const { trigger, target, title, destination } = source;
-    const request = { trigger, target, title, destination };
+    const request = {
+      trigger,
+      target,
+      title,
+      destination,
+      preparing: file.action === "preparable",
+    };
     set({ ...request, status: "opening" });
     try {
       const movie = await deliverEpisode(client, file, signal, (progress) => {

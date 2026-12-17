@@ -73,16 +73,41 @@ export function restrictedLink(link: string | undefined): link is string {
   return !!link && /^https:\/\/real-debrid\.com\/d\/[A-Za-z0-9_-]+$/.test(link);
 }
 
-function allowedRemote(path: string, fields?: Record<string, string>) {
-  if (fields)
-    return (
-      path === "unrestrict/link" && Object.keys(fields).length === 1 && restrictedLink(fields.link)
-    );
-  return (
-    path === "user" ||
-    path === "torrents?limit=5000" ||
-    /^torrents\/info\/[a-zA-Z0-9_-]{1,128}$/.test(path)
-  );
+function remoteForm(path: string, status: number, fields?: Record<string, string>) {
+  if (!fields) {
+    if (
+      status === 200 &&
+      (path === "user" ||
+        path === "torrents?limit=5000" ||
+        /^torrents\/info\/[a-zA-Z0-9_-]{1,128}$/.test(path))
+    )
+      return;
+    throw new RealDebridError("unsupported");
+  }
+
+  const entries = Object.entries(fields);
+  const [field] = entries;
+  if (!field || entries.length !== 1) throw new RealDebridError("unsupported");
+  const [key, value] = field;
+  if (typeof value !== "string") throw new RealDebridError("unsupported");
+  if (path === "unrestrict/link" && status === 200 && key === "link" && restrictedLink(value))
+    return new URLSearchParams([field, ["remote", "1"]]);
+  if (
+    path === "torrents/addMagnet" &&
+    status === 201 &&
+    key === "magnet" &&
+    /^magnet:\?xt=urn:btih:[a-f0-9]{40}$/.test(value)
+  )
+    return new URLSearchParams([field]);
+  if (
+    /^torrents\/selectFiles\/[a-zA-Z0-9_-]{1,128}$/.test(path) &&
+    status === 204 &&
+    key === "files" &&
+    /^[1-9]\d{0,15}$/.test(value) &&
+    Number.isSafeInteger(Number(value))
+  )
+    return new URLSearchParams([field]);
+  throw new RealDebridError("unsupported");
 }
 
 export function supportsRealDebrid() {
@@ -117,12 +142,11 @@ export async function authorize(token: string, signal: AbortSignal, mode: "brows
     if (Date.now() >= expires) disconnect();
     check(connection.signal);
     if (Date.now() < retry) throw new RealDebridError("rate-limit");
-    if (remote && !allowedRemote(path, fields)) throw new RealDebridError("unsupported");
     const options: RequestInit = { headers: { Authorization: "Bearer " + token } };
-    if (fields) {
+    const body = remote ? remoteForm(path, status, fields) : fields && new URLSearchParams(fields);
+    if (body) {
       options.method = "POST";
-      options.body = new URLSearchParams(fields);
-      if (remote) options.body.set("remote", "1");
+      options.body = body;
     }
     return request(
       root + path,

@@ -37,6 +37,8 @@ export interface VideoCandidate {
   bytes: number | null;
   seeders: number | null;
   observedAt: number | null;
+  // Undated index hint for explicit preparation only.
+  reportedSeeders?: number;
 }
 export interface PlaybackMedia {
   bytes: number;

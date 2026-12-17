@@ -12,7 +12,9 @@ writeFileSync(log, "", { flag: "wx" });
 
 const { id, hash, filename, bytes, contentType } = remoteRelease(env.E2E_CINEMA_MKV === "1");
 const torrent = { id, hash, status: "downloaded" };
-const file = { id: 1, path: "/" + filename, bytes, selected: 1 };
+const prepare = env.E2E_CINEMA_PREPARE === "1";
+const file = { id: prepare ? 17 : 1, path: "/" + filename, bytes, selected: 1 };
+let stage: "empty" | "waiting" | "downloading" | "ready" = prepare ? "empty" : "ready";
 const api = "https://api.real-debrid.com/rest/1.0/";
 const offlineCatalog = globalThis.fetch;
 
@@ -67,17 +69,60 @@ globalThis.fetch = async (input, init) => {
   const path = request.url.slice(api.length);
   if (request.method === "GET") {
     if (path === "user") return record("user", Response.json({ type: "premium", premium: 7200 }));
-    if (path === "torrents?limit=5000")
-      return record("list", Response.json([torrent], { headers: { "X-Total-Count": "1" } }));
-    if (path === "torrents/info/" + torrent.id)
+    if (path === "torrents?limit=5000") {
+      if (stage === "empty") return record("list", new Response(null, { status: 204 }));
+      if (stage === "ready")
+        return record("list", Response.json([torrent], { headers: { "X-Total-Count": "1" } }));
+    }
+    if (path === "torrents/info/" + torrent.id && stage !== "empty") {
+      if (stage !== "ready") {
+        const waiting = stage === "waiting";
+        if (!waiting) stage = "ready";
+        return record(
+          "info",
+          Response.json({
+            id,
+            hash,
+            status: waiting ? "waiting_files_selection" : "downloading",
+            files: [{ ...file, selected: waiting ? 0 : 1 }],
+            links: [],
+            progress: waiting ? 0 : 61,
+          }),
+        );
+      }
       return record(
         "info",
         Response.json({ ...torrent, files: [file], links: [remoteFixture.link], progress: 100 }),
       );
+    }
   }
-  if (request.method === "POST" && path === "unrestrict/link") {
+  if (request.method === "POST") {
     const form = new URLSearchParams(await request.text());
-    if (form.size === 2 && form.get("remote") === "1" && form.get("link") === remoteFixture.link)
+    if (
+      stage === "empty" &&
+      path === "torrents/addMagnet" &&
+      form.size === 1 &&
+      form.get("magnet") === "magnet:?xt=urn:btih:" + hash
+    ) {
+      stage = "waiting";
+      return record("add", Response.json({ id }, { status: 201 }));
+    }
+    if (
+      stage === "waiting" &&
+      path === "torrents/selectFiles/" + id &&
+      form.size === 1 &&
+      form.get("files") === String(file.id)
+    ) {
+      stage = "downloading";
+      return record("select", new Response(null, { status: 204 }));
+    }
+    if (
+      stage === "ready" &&
+      path === "unrestrict/link" &&
+      form.size === 2 &&
+      form.get("remote") === "1" &&
+      form.get("link") === remoteFixture.link
+    )
       return record(
         "unrestrict",
         Response.json({ filename, filesize: file.bytes, download: remoteFixture.intermediate }),

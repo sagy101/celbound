@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 import type { VideoCandidate } from "../../lib/cinema";
-import { rankCandidates } from "../../domain/playback/selection";
+import { rankCandidates, rankPreparation } from "../../domain/playback/selection";
 
 const now = 1_800_000_000_000;
 function row(
@@ -131,4 +131,71 @@ it("keeps ready MKV ahead of unready files and leaves preparation ranking unchan
     mkv.candidate,
     mp4.candidate,
   ]);
+});
+
+function reported(hash: string, reportedSeeders: number): VideoCandidate {
+  return { ...row(2, null, false, null).candidate, hash: hash.repeat(40), reportedSeeders };
+}
+
+it("uses undated reports only for explicit preparation, with five as the minimum", () => {
+  const first = reported("a", 5);
+  const second = { ...reported("b", 5), bytes: null };
+  const popular = { ...reported("c", 12), filename: "Sky.Courier.2024.S01E02.mkv" };
+  const weak = reported("d", 4);
+  const invalid = [NaN, Infinity, 5.5, Number.MAX_SAFE_INTEGER + 1];
+  const hints = [first, second, popular, weak];
+  for (const files of [hints, hints.toReversed()]) {
+    expect(rankPreparation(files, now)).toEqual([popular, first, second]);
+    expect(
+      rankCandidates(
+        files.map((candidate) => ({ candidate, ready: false })),
+        now,
+      ),
+    ).toEqual([]);
+    expect(
+      rankCandidates(
+        files.map((candidate) => ({ candidate, ready: true })),
+        now,
+      ),
+    ).toEqual([first, weak, second, popular]);
+  }
+  for (const value of invalid) expect(rankPreparation([reported("a", value)], now)).toEqual([]);
+});
+
+it("uses the dated measurement whenever present and never substitutes a report for stale health", () => {
+  const edge = { ...reported("c", 1), seeders: 5, observedAt: now - 900_000 };
+  const fresh = { ...row(0, 10).candidate, hash: "d".repeat(40) };
+  const report = reported("b", 6);
+  expect(rankPreparation([edge, report, fresh], now)).toEqual([fresh, report, edge]);
+  for (const [seeders, observedAt] of [
+    [4, now],
+    [10, now - 900_001],
+    [10, now + 1],
+    [10, null],
+    [null, now],
+    [10.5, now],
+  ] as const) {
+    expect(rankPreparation([{ ...reported("a", 30), seeders, observedAt }], now)).toEqual([]);
+  }
+});
+
+it("suppresses preparation on duplicate conflicts and sibling indices in either order", () => {
+  const first = reported("a", 9);
+  const dated = { ...first, seeders: 5, observedAt: now };
+  const other = reported("b", 6);
+  for (const pair of [
+    [first, { ...first, reportedSeeders: 10 }],
+    [first, row(2, null, false, null).candidate],
+    [first, { ...first, fileIndex: 0 }],
+    [dated, { ...dated, fileIndex: 3 }],
+    [dated, { ...dated, reportedSeeders: 10 }],
+    [dated, { ...dated, observedAt: now - 1 }],
+    [dated, { ...dated, seeders: 10 }],
+    [first, { ...first, bytes: 42 }],
+    [first, { ...first, filename: "Sky.Courier.2024.S01E03.mp4" }],
+  ]) {
+    expect(rankPreparation([other, ...pair], now)).toEqual([other]);
+    expect(rankPreparation([...pair.toReversed(), other], now)).toEqual([other]);
+  }
+  expect(rankPreparation([first, { ...first }, other], now)).toEqual([first, other]);
 });

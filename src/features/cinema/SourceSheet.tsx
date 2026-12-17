@@ -14,7 +14,7 @@ const messages = {
   searching: "Checking for this episode…",
   ready: "Open this episode in the Celbound player.",
   preparable:
-    "This episode needs a transfer to your Real-Debrid account. The transfer may continue after you close this sheet.",
+    "Real-Debrid may add a transfer to your account. Private Railway playback uses paid Remote Traffic. Closing won’t cancel the transfer.",
   opening: "Getting this episode ready…",
   missing: "No confirmed stream for this episode. Check the show’s Where to watch listings.",
   stale:
@@ -39,6 +39,7 @@ interface SourceSheetProps {
   onRetry: () => void;
   onListings?: () => void;
   progress?: number | undefined;
+  preparing?: boolean | undefined;
 }
 
 export function SourceSheet({
@@ -54,10 +55,16 @@ export function SourceSheet({
   onRetry,
   onListings,
   progress,
+  preparing = progress !== undefined,
 }: SourceSheetProps) {
   const { dialog, close } = useFrame(trigger, onCancel);
   const exit = useRef<HTMLButtonElement>(null);
-  const busy = status === "searching" || status === "opening";
+  const transfer = status === "opening" && preparing;
+  const canCancel = status === "searching" || (status === "opening" && !transfer);
+  let message = messages[status];
+  if (status === "ready" && options.length > 1)
+    message = "Select a release, then confirm playback.";
+  if (transfer) message = progress === 100 ? "Finishing preparation…" : "Preparing on Real-Debrid…";
   const canRetry = status === "missing" || status === "failed";
   function dismiss() {
     close(onClose);
@@ -81,20 +88,14 @@ export function SourceSheet({
       <header>
         <small>Celbound Cinema</small>
         <button type="button" className="paper-button" ref={exit} onClick={dismiss}>
-          {busy ? "Cancel" : "Close"}
+          {canCancel ? "Cancel" : "Close"}
         </button>
       </header>
       <h2>{title}</h2>
       <p role="status">
-        <span key={status}>
-          {status === "ready" && options.length > 1
-            ? "Select a release, then confirm playback."
-            : messages[status]}
-        </span>
+        <span key={status}>{message}</span>
       </p>
-      {status === "opening" && progress !== undefined && (
-        <progress aria-label="Episode preparation" max={100} value={progress} />
-      )}
+      {transfer && <TransferMeter progress={progress} />}
       {(status === "ready" || status === "preparable") && (
         <ConfirmSource
           key={status + title}
@@ -121,6 +122,19 @@ export function SourceSheet({
         </Button>
       )}
     </dialog>
+  );
+}
+
+function TransferMeter({ progress }: Pick<SourceSheetProps, "progress">) {
+  const value = progress !== undefined && progress >= 0 && progress <= 100 ? progress : undefined;
+  return (
+    <>
+      <div className="transfer-meter">
+        <progress aria-label="Episode preparation" max={100} value={value} />
+        {value !== undefined && <strong aria-hidden="true">{value}%</strong>}
+      </div>
+      <p>Keep this open for playback. Closing won’t cancel the transfer.</p>
+    </>
   );
 }
 
@@ -166,7 +180,7 @@ function ConfirmSource({
           }}
         />
         {transfer
-          ? "I have permission to copy this ad-free episode."
+          ? "I have permission to copy and play this ad-free episode."
           : "I have permission to play this ad-free episode."}
       </label>
       <Button
@@ -177,8 +191,8 @@ function ConfirmSource({
           onPlay(selected);
         }}
       >
-        {!transfer && <Icon name="play" />}
-        {transfer ? "Start transfer" : "Play"}
+        <Icon name="play" />
+        {transfer ? "Prepare & play" : "Play"}
       </Button>
     </>
   );

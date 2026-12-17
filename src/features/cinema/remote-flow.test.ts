@@ -5,12 +5,17 @@ import { RealDebridError } from "../../integrations/real-debrid/transport";
 import type { VideoCandidate } from "../../lib/cinema";
 import { cinemaSelected } from "../../tests/cinema-fixture";
 import { deferred } from "../../tests/deferred";
+import { recordSelection } from "../research/cinema-selection.server";
 import { currentChoice, search } from "./flow.server";
 import { bindChoice } from "./launch.server";
-import { remoteDeliver, remoteSearch } from "./remote-flow.server";
+import { remoteDeliver, remoteSearch, remotePrepare } from "./remote-flow.server";
 import { getRemote } from "./remote-session.server";
 import type { Choice } from "./requests";
 
+vi.mock("../research/cinema-selection.server", () => ({
+  selectionPeriod: () => "active",
+  recordSelection: vi.fn(),
+}));
 vi.mock("./flow.server", () => ({ search: vi.fn(), currentChoice: vi.fn() }));
 vi.mock("./remote-session.server", () => ({ getRemote: vi.fn(), connectRemote: vi.fn() }));
 
@@ -43,6 +48,7 @@ function fixture() {
     signal: new AbortController().signal,
     ready: vi.fn<RealDebrid["ready"]>(),
     readyChoices: vi.fn<RealDebrid["readyChoices"]>().mockResolvedValue([other, ready]),
+    prepareStep: vi.fn<NonNullable<RealDebrid["prepareStep"]>>(),
     prepare: vi.fn<RealDebrid["prepare"]>(),
     deliver: vi.fn<RealDebrid["deliver"]>().mockResolvedValue(media),
     disconnect: vi.fn<RealDebrid["disconnect"]>(),
@@ -232,4 +238,94 @@ it("strips arbitrary exception details from both operations", async () => {
   const choice = await selected(signal);
   client.deliver.mockRejectedValueOnce(Error(media.url));
   expect(await remoteDeliver(owner, choice, signal)).toEqual({ ok: false, error: "unavailable" });
+});
+
+async function seeded() {
+  const { client, signal } = fixture();
+  const candidates = [hint, other, pending].map((file, index) => ({
+    ...file,
+    reportedSeeders: [12, 18, 1][index] ?? 0,
+  }));
+  vi.mocked(search).mockResolvedValue({
+    status: "matches",
+    title,
+    files: candidates.map((candidate) => ({
+      candidate,
+      choice: bindChoice(owner, target, candidate),
+    })),
+  });
+  client.readyChoices.mockResolvedValue([]);
+  const state = { progress: 10 };
+  client.prepareStep
+    .mockResolvedValueOnce({ ready: false, progress: 10, state })
+    .mockResolvedValueOnce({ ready: true, candidate: ready });
+  const { files } = await offers(signal);
+  const [first, second] = files;
+  if (!first || !second) throw Error("Expected two seeded choices");
+  return { client, signal, first, second, state, files };
+}
+
+it("keeps search read-only, consumes one seeded selection and requires verified readiness before issuing", async () => {
+  const { client, signal, first, second, state, files } = await seeded();
+  expect(files.map((f) => f.candidate.hash)).toEqual([other.hash, hint.hash]);
+  expect(files.every((f) => f.preparable)).toBe(true);
+  expect(vi.mocked(recordSelection).mock.calls.map((c) => c[4])).toEqual([null]);
+  expect(client.prepareStep).not.toHaveBeenCalled();
+  expect(await remoteDeliver(owner, second.choice, signal)).toEqual(unsafe);
+  const initial = remotePrepare(owner, second.choice, signal);
+  expect(await remotePrepare(owner, second.choice, signal)).toEqual(unsafe);
+  expect(await initial).toEqual({ ok: true, value: { progress: 10, ready: false } });
+  expect(await remotePrepare(owner, first.choice, signal)).toEqual(unsafe);
+  expect(await remoteDeliver(owner, second.choice, signal)).toEqual(unsafe);
+  expect(await remotePrepare(owner, second.choice, signal)).toEqual({
+    ok: true,
+    value: { progress: 100, ready: true },
+  });
+  expect(client.prepareStep.mock.calls[1]?.[2]).toBe(state);
+  expect(await remotePrepare(owner, second.choice, signal)).toEqual(unsafe);
+  expect(client.deliver).not.toHaveBeenCalled();
+  expect(await remoteDeliver(owner, second.choice, signal)).toEqual({ ok: true, value: media });
+  expect(client.deliver.mock.calls[0]?.[0].bytes).toBe(ready.bytes);
+  expect(vi.mocked(recordSelection).mock.calls.map((c) => c[4])).toEqual([null, 2]);
+  expect(await remoteDeliver(owner, second.choice, signal)).toEqual(unsafe);
+  expect(client.deliver).toHaveBeenCalledOnce();
+});
+
+it("never upgrades ready Play to a transfer or starts one for a changed episode", async () => {
+  const { signal, client } = fixture();
+  expect(await remotePrepare(owner, await selected(signal), signal)).toEqual(unsafe);
+  expect(client.prepareStep).not.toHaveBeenCalled();
+  const selection = await seeded();
+  expect(
+    await remotePrepare(owner, { ...selection.first.choice, hash: pending.hash }, selection.signal),
+  ).toEqual(unsafe);
+  vi.mocked(currentChoice).mockReturnValue(false);
+  expect(await remotePrepare(owner, selection.first.choice, selection.signal)).toEqual(unsafe);
+  expect(selection.client.prepareStep).not.toHaveBeenCalled();
+});
+
+it("forgets a failed preparation and never replays a lost write", async () => {
+  const { client, signal, first } = await seeded();
+  client.prepareStep.mockReset().mockRejectedValue(new RealDebridError("reconcile"));
+  expect(await remotePrepare(owner, first.choice, signal)).toEqual({
+    ok: false,
+    error: "reconcile",
+  });
+  expect(await remotePrepare(owner, first.choice, signal)).toEqual(unsafe);
+  expect(client.prepareStep).toHaveBeenCalledOnce();
+});
+
+it("suppresses known invalid inventory before proposing seeded transfers", async () => {
+  const { client, signal } = fixture();
+  client.readyChoices.mockImplementation((_files, _signal, excluded) => {
+    excluded?.add(pending.hash);
+    return Promise.resolve([]);
+  });
+  const candidate = { ...pending, reportedSeeders: 99 };
+  vi.mocked(search).mockResolvedValue({
+    status: "matches",
+    title,
+    files: [{ candidate, choice: bindChoice(owner, target, candidate) }],
+  });
+  expect((await offers(signal)).files).toHaveLength(0);
 });

@@ -4,7 +4,7 @@ import { z } from "zod";
 import type { VideoCandidate } from "../../lib/cinema";
 import { check, RealDebridError, restrictedLink, type Api } from "./transport";
 
-const transfer = z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/) });
+export const transfer = z.object({ id: z.string().regex(/^[a-zA-Z0-9_-]{1,128}$/) });
 const row = transfer.extend({
   hash: z
     .string()
@@ -30,19 +30,21 @@ const generated = z.object({
 });
 type Details = z.infer<typeof details>;
 
-function validated(candidate: VideoCandidate) {
+export function validated(candidate: VideoCandidate) {
   if (
     !/^[a-f0-9]{40}$/.test(candidate.hash) ||
     !Number.isSafeInteger(candidate.fileIndex) ||
     candidate.fileIndex < 0 ||
     candidate.fileIndex >= 500 ||
+    (candidate.bytes !== null &&
+      (!Number.isSafeInteger(candidate.bytes) || candidate.bytes <= 0)) ||
     !isPlaybackFile(candidate.filename)
   )
     throw new RealDebridError("unsafe");
   return { ...candidate };
 }
 
-function checkedFile(data: Details, candidate: VideoCandidate) {
+export function checkedFile(data: Details, candidate: VideoCandidate) {
   const target = data.files[candidate.fileIndex];
   const ids = new Set(data.files.map((item) => item.id));
   if (
@@ -67,7 +69,7 @@ function checkedFile(data: Details, candidate: VideoCandidate) {
   return pack ? null : target;
 }
 
-function confirmed(
+export function confirmed(
   data: Details,
   candidate: VideoCandidate,
   selected = checkedFile(data, candidate),
@@ -85,14 +87,52 @@ function confirmed(
   return { link, candidate: { ...candidate, bytes: selected.bytes } };
 }
 
-async function info(api: Api, signal: AbortSignal, id: string, hash: string) {
+export async function info(api: Api, signal: AbortSignal, id: string, hash: string) {
   const { data } = await api(signal, "torrents/info/" + id, details);
   if (data.id !== id || data.hash !== hash) throw new RealDebridError("unsafe");
   return data;
 }
 
-function list(api: Api, signal: AbortSignal) {
+export function list(api: Api, signal: AbortSignal) {
   return api(signal, "torrents?limit=5000", z.array(row).max(5000));
+}
+
+const active = new Set(["magnet_conversion", "queued", "downloading", "compressing", "uploading"]);
+
+export function activeTransfer(status: string) {
+  return active.has(status);
+}
+
+type Owns = (id: string, hash: string) => boolean;
+
+function indexDownloads(
+  { data, total }: Awaited<ReturnType<typeof list>>,
+  candidates: readonly VideoCandidate[],
+  excluded?: Set<string>,
+  owns?: Owns,
+) {
+  const wanted = new Set(candidates.map(({ hash }) => hash));
+  const repeatedId = new Set(data.map(({ id }) => id)).size !== data.length;
+  // Preparation requires a complete, unambiguous inventory. Keep the existing
+  // ready scan independent of the count header and page limit.
+  if (excluded && (repeatedId || total !== String(data.length) || data.length >= 5000))
+    for (const hash of wanted) excluded.add(hash);
+  const downloaded = new Map<string, string | null>();
+  if (repeatedId) return downloaded;
+  for (const { id, hash, status } of data) {
+    if (!wanted.has(hash)) continue;
+    const repeated = downloaded.has(hash);
+    if (excluded) {
+      const reusable =
+        status === "downloaded" ||
+        activeTransfer(status) ||
+        (status === "waiting_files_selection" && owns?.(id, hash));
+      if (repeated || !reusable) excluded.add(hash);
+    }
+    // Repeated hashes cannot identify a single transfer, even if only one is ready.
+    downloaded.set(hash, status === "downloaded" && !repeated ? id : null);
+  }
+  return downloaded;
 }
 
 async function* inspectDownloads(
@@ -100,17 +140,11 @@ async function* inspectDownloads(
   signal: AbortSignal,
   candidates: readonly VideoCandidate[],
   limit: 2 | 3,
+  excluded?: Set<string>,
+  owns?: Owns,
 ) {
   const choices = candidates.map(validated);
-  const { data } = await list(api, signal);
-  const ids = new Set<string>();
-  const downloaded = new Map<string, string | null>();
-  for (const { id, hash, status } of data) {
-    if (ids.has(id)) return;
-    ids.add(id);
-    // Repeated hashes cannot identify a single transfer, even if only one is ready.
-    downloaded.set(hash, status === "downloaded" && !downloaded.has(hash) ? id : null);
-  }
+  const downloaded = indexDownloads(await list(api, signal), choices, excluded, owns);
   const ready = choices.filter((candidate) => downloaded.get(candidate.hash));
   const ranked = rankCandidates(
     ready.map((candidate) => ({ candidate, ready: true })),
@@ -121,7 +155,9 @@ async function* inspectDownloads(
     if (!id) continue;
     // One details read per hash. A rejected pack also spends that read.
     downloaded.delete(candidate.hash);
-    yield confirmed(await info(api, signal, id, candidate.hash), candidate);
+    const match = confirmed(await info(api, signal, id, candidate.hash), candidate);
+    if (!match) excluded?.add(candidate.hash);
+    yield match;
     if (--limit === 0) return;
   }
 }
@@ -144,9 +180,11 @@ export async function readyChoices(
   api: Api,
   signal: AbortSignal,
   candidates: readonly VideoCandidate[],
+  excluded?: Set<string>,
+  owns?: Owns,
 ) {
   const choices = [];
-  for await (const match of inspectDownloads(api, signal, candidates, 3)) {
+  for await (const match of inspectDownloads(api, signal, candidates, 3, excluded, owns)) {
     if (match) choices.push({ candidate: match.candidate, ready: true });
   }
   // Provider details can fill in missing sizes and change the final order.
@@ -204,7 +242,7 @@ export async function deliver(
   }
 }
 
-function wait(signal: AbortSignal) {
+export function waitForTransfer(signal: AbortSignal) {
   check(signal);
   return new Promise<void>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -217,73 +255,4 @@ function wait(signal: AbortSignal) {
     }
     signal.addEventListener("abort", stop, { once: true });
   });
-}
-
-async function createTransfer(api: Api, signal: AbortSignal, hash: string) {
-  const { data: before, total } = await list(api, signal);
-  if (
-    total !== String(before.length) ||
-    before.length >= 5000 ||
-    before.some((entry) => entry.hash === hash)
-  )
-    throw new RealDebridError("conflict");
-  const {
-    data: { id },
-  } = await api(
-    signal,
-    "torrents/addMagnet",
-    transfer,
-    { magnet: "magnet:?xt=urn:btih:" + hash },
-    201,
-  );
-  if (before.some((entry) => entry.id === id)) throw new RealDebridError("conflict");
-  return id;
-}
-
-export async function prepare(
-  api: Api,
-  signal: AbortSignal,
-  choice: VideoCandidate,
-  authorized: boolean,
-  progress?: (percent: number) => void,
-) {
-  const candidate = validated(choice);
-  const { hash } = candidate;
-  if (!authorized || !rankCandidates([{ candidate, ready: false }], Date.now()).length)
-    throw new RealDebridError("unsafe");
-  const id = await createTransfer(api, signal, hash);
-  let selected: z.infer<typeof file> | undefined;
-  for (let attempt = 0; attempt < 40; attempt++) {
-    if (attempt) await wait(signal);
-    const data = await info(api, signal, id, hash);
-    progress?.(data.progress);
-    if (data.status === "downloaded" || data.status === "waiting_files_selection") {
-      const target = checkedFile(data, candidate);
-      if (!target) throw new RealDebridError("unsafe");
-      if (
-        selected &&
-        (target.id !== selected.id ||
-          target.bytes !== selected.bytes ||
-          target.path !== selected.path)
-      )
-        throw new RealDebridError("unsafe");
-      if (data.status === "downloaded") return confirmed(data, candidate, target);
-      if (!selected) {
-        await api(
-          signal,
-          "torrents/selectFiles/" + id,
-          z.null(),
-          { files: String(target.id) },
-          204,
-        );
-        selected = target;
-      }
-    } else if (
-      !["magnet_conversion", "queued", "downloading", "compressing", "uploading"].includes(
-        data.status,
-      )
-    )
-      throw new RealDebridError("unavailable");
-  }
-  throw new RealDebridError("timeout");
 }

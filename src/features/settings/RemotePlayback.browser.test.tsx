@@ -54,6 +54,7 @@ it("offers the local sample before explicit server connection without checking t
   expect(account.host.textContent).toMatch(/directly from Real-Debrid/i);
   expect(account.host.textContent).toMatch(/Play.*Remote Traffic/);
   expect(account.host.textContent).not.toMatch(/token|remember|forget|reconnect/i);
+  expect(account.host.textContent).toMatch(/Prepare & play.*transfer/i);
   await sample.click();
   expect(account.sample).toHaveBeenCalledExactlyOnceWith(sample.element());
   expect(account.connect).not.toHaveBeenCalled();

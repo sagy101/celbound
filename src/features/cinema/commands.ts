@@ -12,7 +12,7 @@ import { choiceSchema, targetSchema } from "./requests";
 import { checkpointSchema } from "./checkpoint-contract";
 import { erasePlayback, listPositions } from "./checkpoint.server";
 import { issueGrant, verifyGrant, revokeGrant } from "./grant.server";
-import { remoteConnect, remoteDeliver, remoteSearch } from "./remote-flow.server";
+import { remoteConnect, remoteDeliver, remotePrepare, remoteSearch } from "./remote-flow.server";
 import { closeRemote } from "./remote-session.server";
 import { currentChoice, openMovie, saveSample, search } from "./flow.server";
 
@@ -53,6 +53,10 @@ export const findHosted = createServerFn({ method: "POST" })
   .middleware([scoped])
   .validator(targetSchema)
   .handler(({ data, context }) => remoteSearch(context.owner, data, context.signal));
+export const prepareHosted = createServerFn({ method: "POST" })
+  .middleware([scoped])
+  .validator(choiceSchema)
+  .handler(({ data, context }) => remotePrepare(context.owner, data, context.signal));
 export const deliverHosted = createServerFn({ method: "POST" })
   .middleware([scoped])
   .validator(choiceSchema)

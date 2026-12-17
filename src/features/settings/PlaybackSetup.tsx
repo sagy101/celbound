@@ -138,7 +138,7 @@ export function PlaybackSetup({
         <p>
           Connect to the Real-Debrid account configured on this private server. Video streams
           directly from Real-Debrid to this device. Choosing Play for an episode uses Remote
-          Traffic.
+          Traffic. Prepare &amp; play can start a transfer that continues after you close Celbound.
         </p>
       ) : (
         <p>
