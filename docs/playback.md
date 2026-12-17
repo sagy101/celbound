@@ -4,7 +4,9 @@
 
 **Already using a hosted installation?** Open its exact HTTPS address in a [compatible browser](#browser-compatibility) on your private device. If **Settings → Playback** is available, [test the player in that tab](#connect-and-test-the-player). You need no Docker installation on the viewing device. Only the operator needs to [enable setup](#enable-setup-on-the-server).
 
-**Playback is experimental. Live hosted episode delivery and playback on Android remain unverified.** In a read-only test, an isolated local Chromium player opened one authorized film through an existing Real-Debrid link. It played a few seconds, reopened at a position held in memory and sought to 93%. The test created no transfer or link and used no library database. It did not test episode matching, saved progress across restarts, captions or other browsers. Normal playback can change your provider history.
+**Playback is experimental. Full episode playback through a live hosted installation remains unverified.**
+
+In a separate Remote Traffic trial, the private server issued one link for an authorized open film that was already available. The player initially blocked a redirect. After the server checked the destination, two Chromium profiles decoded 1080p video and audio directly from the provider. The second resumed at the saved position after a server restart. Seeking past 85% left the episode unwatched. This trial paired real media with a fictional episode in a disposable library. It does not establish availability for any series.
 
 ## Browser compatibility
 
@@ -16,9 +18,11 @@ Try a current Chromium browser. The table covers six offline runs on Linux throu
 | 156.0.8078.4, headless shell | Passed | Passed |
 | 156.0.8078.4, full browser | Passed | Passed |
 
-We didn’t test physical Android or iOS devices, Google Chrome, Microsoft Edge, Safari, Firefox or WebKit in these runs. The results cover buffered WebM playback only. In a separate local HTTPS rehearsal, Chromium played a permitted 1080p MP4 and resumed after a server restart. That rehearsal used a real media link with simulated catalog and account responses. Speaker output and full live episode discovery remain unverified.
+We didn’t test physical Android or iOS devices, Google Chrome, Microsoft Edge, Safari, Firefox or WebKit in these runs. The results cover buffered WebM playback only. In a separate local HTTPS rehearsal, Chromium played a permitted 1080p MP4 and resumed after a server restart. That rehearsal used a real media link with simulated catalog and account responses. These runs did not verify speaker output.
 
 **Browser-mode account check.** In Chromium on a Railway preview, the Real-Debrid API response to the browser’s preliminary request lacked the required cross-origin permission (CORS). A separate check using a second Railway origin also lacked that header. The browser stopped before sending the token. Changing tokens cannot fix this response. Keep browser protections enabled. Use **Where to watch** or review [private Railway mode](railway.md#private-railway-mode) if you operate your own single-user installation.
+
+**Private Railway account check.** In a live preview the server connected to Real-Debrid. An episode search found no ready match and kept **Where to watch** available. A separate diagnostic resolved a delivery redirect and played a verified copy of an open film already in the account. Full episode playback and resume in the live hosted app remain unverified, including on physical Android devices.
 
 **Test player** uses a separate 12-second clip bundled with Celbound. A successful sample or account connection cannot confirm that a provider file will play.
 
@@ -33,17 +37,23 @@ We didn’t test physical Android or iOS devices, Google Chrome, Microsoft Edge,
 | Mode | Where the account token goes | What happens on Play |
 | --- | --- | --- |
 | Browser | Enter it in your trusted Celbound tab. The browser checks your account directly with Real-Debrid. | The browser requests the link. The Celbound server receives neither the token nor the generated link. |
-| [Private Railway](railway.md#private-railway-mode) | Seal the private token in Railway. The server checks your account. Celbound never sends the API token to your browser. | For a ready file only, the server requests a link with [`remote=1`](https://api.real-debrid.com/). It handles the URL briefly and returns it to your device. |
+| [Private Railway](railway.md#private-railway-mode) | Seal the private token in Railway. The server checks your account. Celbound never sends the API token to your browser. | For a ready file only, the server requests a link with [`remote=1`](https://api.real-debrid.com/). It [checks the delivery headers](#private-railway-link-check) and returns the final URL to your device. |
 
 In either mode, your device downloads video directly from the delivery host. The host sees your IP address and the requested link. Celbound receives file identifiers and playback progress and never relays video.
 
-**Private Railway mode is for the account owner alone.** Any signed-in session can use your allowance. Never enable it on a shared site. The [provider’s terms](https://real-debrid.com/terms) require Remote Traffic for cloud use at extra cost beyond the subscription. Check your allowance before playing. A link request can affect account history even if playback fails. Live Railway playback with Remote Traffic remains unverified.
+**Private Railway mode is for the account owner alone.** Any signed-in session can use your allowance. Never enable it on a shared site. The [provider’s terms](https://real-debrid.com/terms) require Remote Traffic for cloud use at extra cost beyond the subscription. Check your allowance before playing. A link request can affect account history even if playback fails.
+
+### Private Railway link check
+
+After you confirm **Play**, the server briefly handles the signed link. It sends a HEAD request to the generated HTTPS URL on `*.download.real-debrid.com`. If the host replies with HTTP 302, the server validates the destination against the same HTTPS download-host rule and sends one more HEAD request. It rejects a redirect back to the same URL, a different redirect status or a second hop.
+
+Each HEAD request uses a signed URL without an API token, cookies or a referrer. The delivery hosts see the server’s IP address and the requested URLs. The final HEAD response must return HTTP 200, a `Content-Length` matching the selected file’s byte count and `Accept-Ranges: bytes`. Only then does the server return the final URL. Your browser downloads the episode directly. Keep the URLs private.
 
 ## How the browser opens video
 
 Celbound checks the selected file against the provider’s filename and byte count. Chromium’s video element loads the HTTPS link in a separate frame inside the player. No script requests the first byte separately. The file must support seeking. Progress starts when the browser reports a frame through `requestVideoFrameCallback` and confirms that its timestamp falls within a played interval. A paused preview or a jump forward earns no watched time.
 
-The player requires `Cross-Origin-Embedder-Policy: credentialless` to omit cookies on cross-origin video requests and `Referrer-Policy: no-referrer` to suppress the referring page. Its Content Security Policy restricts `media-src` to one delivery origin for that video. Redirects to another origin are blocked. A redirect to another path on the same origin can still play, so you must trust the delivery host. Page scripts cannot inspect the final response headers for this video request or prove that the returned bytes match the selected file.
+The player requires `Cross-Origin-Embedder-Policy: credentialless` to omit cookies on cross-origin video requests and `Referrer-Policy: no-referrer` to suppress the referring page. Its Content Security Policy restricts `media-src` to the final delivery origin. Once the browser starts the video request, it blocks redirects to any other origin. A redirect to another path on the same origin can still play, so you must trust the delivery host. Page scripts cannot inspect the final response headers for this video request or prove that the returned bytes match the selected file.
 
 Use only a Celbound installation and operator you trust. The site supplies the player code and can handle sensitive account data. A proxy that rewrites the frame’s response headers can defeat these protections. Before requesting a link, Celbound checks the player’s policy headers, opens a sandboxed screen and verifies its address and document marker. The browser must support moving the screen without reloading it (`moveBefore`). A separate header check cannot detect an intermediary that changes only the final navigation response.
 
@@ -165,7 +175,7 @@ If a stream is missing or the player fails, choose **Where to watch**. From Up N
 | No ready match or uncertain source health | Use service listings. Celbound skips automatic preparation of uncached files. A seeder count cannot establish readiness. |
 | Missing language | Review the tracks exposed by your browser. Choose an acceptable track or leave the player. |
 | A link or transfer may already exist | Stop and check your Real-Debrid transfers and link history before reconnecting. Closing the dialog or restoring a backup cannot undo a provider request. |
-| Connected, but no first frame | The host may have redirected to another origin or the browser may have failed to decode the file. Check your Real-Debrid history before requesting another link. Use **Where to watch**. |
+| Connected, but no first frame | The link may have failed the header check, the player may have blocked a further redirect or the browser may have failed to decode the file. Check your Real-Debrid history before requesting another link. Use **Where to watch**. |
 | Unsupported file, stalled video or seek failure | Only direct MP4 or WebM files with compatible codecs and working seeks are candidates. Close the player and check your saved position. Use the listings if the file cannot play or seek. |
 | Provider unavailable or rate limited | Wait before another lookup. Check account history before requesting another link. |
 | Progress is stale | Close the older player, reload the latest library state and open the exact episode again. A newer session or manual edit can invalidate an earlier save. |

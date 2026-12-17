@@ -87,7 +87,7 @@ Check the [HTTPS proxy requirements](playback.md#https-proxy-requirements) for y
 
 Deploy the change. Reload that exact HTTPS address in a [compatible browser](playback.md#browser-compatibility) and open **Settings → Playback**. Follow [Connect and test the player](playback.md#connect-and-test-the-player). Without the origin, setup is limited to localhost and `127.0.0.1`. Health checks cannot confirm playback.
 
-The viewing device needs no Docker installation. Start with **Settings → Playback → Test player**. The bundled clip tests your browser without contacting Real-Debrid. Live hosted episode playback remains unverified.
+The viewing device needs no Docker installation. Start with **Settings → Playback → Test player**. The bundled clip tests your browser without contacting Real-Debrid.
 
 **Browser mode** applies when `REAL_DEBRID_API_TOKEN` is absent. Account requests go directly from the browser to Real-Debrid. Both Railway origins tested lacked the provider’s required cross-origin permission. Changing the token cannot grant that permission. If blocked, use **Where to watch** or review the separate option below.
 
@@ -109,7 +109,11 @@ For a fresh preview, use a separate service with disposable data and its own sig
 3. Open the variable’s three-dot menu and choose **Seal**. [Railway sealing](https://docs.railway.com/variables#sealed-variables) hides the value from later dashboard and API reads. Builds and deployments still receive it. Restrict who can deploy code or read logs. Keep request bodies and authorization headers out of logs.
 4. Review and deploy the staged changes. Reload the exact site. Under **Settings → Playback**, choose **Connect Real-Debrid** in each tab you want to use. There is no token field or **Remember this device** in this mode. If you see a token field, stop and check the deployment. Each tab connects for up to two hours. Reconnect explicitly after a reload.
 
-The server checks your account on connection. Episode lookups return only matching files marked ready there. When you confirm permission and choose **Play**, the server rechecks the file and requests a link with [`remote=1`](https://api.real-debrid.com/). It never starts a transfer in this mode. The server handles the generated URL briefly to return it to your device. Your browser downloads video directly from the delivery host. Celbound never relays media. A failed attempt can still leave link history or consume allowance. Check the account before trying again.
+The server checks your account on connection. Episode lookups return only matching files marked ready there. When you confirm permission and choose **Play**, the server rechecks the file and requests a link with [`remote=1`](https://api.real-debrid.com/). It never starts a transfer in this mode.
+
+Allow outbound HTTPS for the [delivery check](playback.md#private-railway-link-check). The server sends a HEAD request to the generated `*.download.real-debrid.com` URL without cookies or the API token. It accepts at most one HTTP 302 to another permitted Real-Debrid download URL and checks that target with HEAD. The final response must report the expected file size and byte-range support. Keep both URLs out of logs. The server returns the final URL to your device, which downloads video directly. Railway carries no episode video data. A failed attempt can still leave link history or consume allowance. Check the account before trying again.
+
+**What the preview proved.** The server connected to a live account. An episode search found no ready file and left **Where to watch** available. A separate diagnostic resolved a redirect and played a verified copy of an open film already in the account. Full episode playback through the live app remains unverified.
 
 **Roll back.** Disconnect each tab. Remove `REAL_DEBRID_API_TOKEN` and deploy to return to browser mode. To keep only the tracker, remove `CELBOUND_CINEMA` and `CELBOUND_CINEMA_ORIGIN` in the same change. Reload and verify the expected settings. Disconnecting does not remove the Railway secret. Removing it does not revoke the token at Real-Debrid. Revoke it there if exposed. Check historical deployment variables before restoring an earlier release.
 

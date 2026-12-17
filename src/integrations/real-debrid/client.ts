@@ -22,10 +22,13 @@ export interface RealDebrid {
 }
 
 export async function connectRealDebrid(token: string, signal: AbortSignal): Promise<RealDebrid> {
-  return device(await authorize(token, signal, "browser"));
+  return device(await authorize(token, signal, "browser"), null);
 }
 
-export function device(session: Awaited<ReturnType<typeof authorize>>): RealDebrid {
+export function device(
+  session: Awaited<ReturnType<typeof authorize>>,
+  resolveMedia: ((media: PlaybackMedia, signal: AbortSignal) => Promise<PlaybackMedia>) | null,
+): RealDebrid {
   let writing = false;
   let reconcile = false;
   const api: Api = async (signal, path, schema, fields, status) => {
@@ -54,7 +57,8 @@ export function device(session: Awaited<ReturnType<typeof authorize>>): RealDebr
     writing = true;
     const operation = AbortSignal.any([signal, session.signal, AbortSignal.timeout(120000)]);
     try {
-      return await deliver(api, operation, await select(operation));
+      const media = await deliver(api, operation, await select(operation));
+      return resolveMedia ? await resolveMedia(media, operation) : media;
     } catch (error) {
       if (error instanceof RealDebridError && error.code === "reconcile") reconcile = true;
       throw error;

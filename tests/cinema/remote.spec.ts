@@ -6,9 +6,13 @@ import { unlockHome } from "../e2e/app-fixture";
 import { button, cinemaFixture, episodeVideo, seedCinema } from "./cinema-fixture";
 import { hosted, withHostedServer } from "./hosted-server";
 
+const intermediateHost = new URL(remoteFixture.intermediate).hostname;
+const deliveryCalls = ["list", "info", "unrestrict", "redirect HEAD", "final HEAD"];
+
 function expectPrivate(traffic: string) {
   expect(traffic.includes(remoteFixture.token)).toBe(false);
   expect(traffic.includes("private-offline-link")).toBe(false);
+  expect(traffic.includes(intermediateHost)).toBe(false);
 }
 
 async function monitorTraffic(page: Page, responses: string[]) {
@@ -79,7 +83,7 @@ test("hosted remote playback keeps the provider account on the server and stream
       await button(page, "Play").click();
       const video = episodeVideo(page);
       await expect(video).toHaveJSProperty("currentSrc", remoteFixture.download);
-      const delivery = [...discovery, "list", "info", "unrestrict"];
+      const delivery = [...discovery, ...deliveryCalls];
       expect(calls()).toEqual(delivery);
       await button(page, "Play").click();
       await expect
@@ -199,7 +203,7 @@ test("Search opens the library guide for remote playback, resume, completion and
         db.prepare("SELECT episode_id FROM playback_progress WHERE episode_id=31111").all(),
       ).toEqual([]);
       expect(db.prepare("SELECT key FROM kv WHERE key GLOB 'research/event/*'").all()).toEqual([]);
-      const launch = ["list", "info", "list", "info", "unrestrict"];
+      const launch = ["list", "info", ...deliveryCalls];
       const log = readFileSync(join(dirname(db.name), remoteFixture.log), "utf8");
       expect(log.split("\n").filter(Boolean)).toEqual(["user", ...launch, ...launch]);
       await traffic.check();

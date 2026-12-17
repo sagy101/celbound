@@ -44,17 +44,50 @@ function ready() {
   request.mockResolvedValueOnce(Response.json([row])).mockResolvedValueOnce(Response.json(details));
 }
 
-it("rechecks a ready file and requests Remote Traffic on every link without fetching media", async () => {
+const finalURL = "https://second.download.real-debrid.com/file.mp4?signature=a%3D";
+const length = String(candidate.bytes);
+function head(status = 200, size = length, ranges = "bytes") {
+  const headers = new Headers();
+  if (size) headers.set("Content-Length", size);
+  if (ranges) headers.set("Accept-Ranges", ranges);
+  return new Response(null, { status, headers });
+}
+
+function redirect(location: string, status = 302) {
+  return new Response(null, { status, headers: { Location: location } });
+}
+
+function expectHeads(urls: string[]) {
+  const heads = request.mock.calls.filter(
+    ([url]) => typeof url !== "string" || !url.startsWith(root),
+  );
+  expect(heads.map(([url]) => url)).toEqual(urls);
+  for (const [, options] of heads) {
+    expect(options).toMatchObject({
+      method: "HEAD",
+      credentials: "omit",
+      redirect: "manual",
+      cache: "no-store",
+    });
+    const headers = new Headers(options?.headers);
+    for (const name of ["authorization", "cookie", "referer", "x-cinema-tab"])
+      expect(headers.has(name)).toBe(false);
+    expect(options?.body).toBeUndefined();
+  }
+}
+
+it("rechecks a ready file and verifies every Remote Traffic link with an anonymous HEAD", async () => {
   const client = await connect();
   ready();
   expect(await client.readyChoices([candidate], signal)).toEqual([candidate]);
   for (let n = 0; n < 2; n++) {
     ready();
-    request.mockResolvedValueOnce(Response.json(media));
+    request.mockResolvedValueOnce(Response.json(media)).mockResolvedValueOnce(head());
     await expect(client.deliver(candidate, signal)).resolves.toMatchObject({
       url: media.download,
       bytes: candidate.bytes,
     });
+    expect(request.mock.calls.at(-1)?.[0]).toBe(media.download);
   }
   expect(request.mock.calls.map(([url]) => url)).toEqual([
     root + "user",
@@ -63,11 +96,15 @@ it("rechecks a ready file and requests Remote Traffic on every link without fetc
     root + "torrents?limit=5000",
     root + "torrents/info/ready",
     root + "unrestrict/link",
+    media.download,
     root + "torrents?limit=5000",
     root + "torrents/info/ready",
     root + "unrestrict/link",
+    media.download,
   ]);
+  expectHeads([media.download, media.download]);
   for (const [url, options] of request.mock.calls) {
+    if (url === media.download) continue;
     expect(options).toMatchObject({
       headers: { Authorization: "Bearer " + token },
       credentials: "omit",
@@ -86,6 +123,88 @@ it("rechecks a ready file and requests Remote Traffic on every link without fetc
   }
   expect(JSON.stringify(client)).not.toContain(token);
   client.disconnect();
+});
+
+it("verifies exactly one 302 destination before returning its signed URL", async () => {
+  const client = await connect();
+  ready();
+  request
+    .mockResolvedValueOnce(Response.json(media))
+    .mockResolvedValueOnce(redirect(finalURL))
+    .mockResolvedValueOnce(head());
+  await expect(client.deliver(candidate, signal)).resolves.toMatchObject({
+    url: finalURL,
+    bytes: candidate.bytes,
+  });
+  expectHeads([media.download, finalURL]);
+  expect(request).toHaveBeenCalledTimes(6);
+  client.disconnect();
+});
+
+async function expectReconciliation(download: string, heads: Response[], urls: string[]) {
+  const client = await connect();
+  ready();
+  request.mockResolvedValueOnce(Response.json({ ...media, download }));
+  for (const response of heads) request.mockResolvedValueOnce(response);
+  request.mockRejectedValueOnce(new Error(token));
+  for (let attempt = 0; attempt < 2; attempt++) {
+    await expect(client.deliver(candidate, signal)).rejects.toMatchObject({
+      code: "reconcile",
+      message: "reconcile",
+    });
+  }
+  expectHeads(urls);
+  expect(request).toHaveBeenCalledTimes(4 + urls.length);
+  client.disconnect();
+}
+
+it.each([
+  "https://other.real-debrid.com/video",
+  "https://download.real-debrid.com/video",
+  "https://otherdownload.real-debrid.com/video",
+  "https://other.download.real-debrid.com.example/video",
+  "http://second.download.real-debrid.com/video",
+  "https://second.download.real-debrid.com:443/video",
+  "https://second.download.real-debrid.com:8443/video",
+  "https://user@second.download.real-debrid.com/video",
+  "https://second.download.real-debrid.com/../video",
+  "https://second.download.real-debrid.com/video#private",
+])("rejects unsafe URL %# before either the initial or redirected HEAD", async (url) => {
+  await expectReconciliation(url, [], []);
+  request.mockReset();
+  await expectReconciliation(media.download, [redirect(url)], [media.download]);
+});
+
+it.each([
+  ["missing redirect target", head(302)],
+  ["permanent redirect", redirect(finalURL, 301)],
+  ["temporary redirect other than 302", redirect(finalURL, 307)],
+  ["partial response", head(206)],
+  ["missing size", head(200, "")],
+  ["wrong size", head(200, "123455")],
+  ["malformed size", head(200, length + " bytes")],
+  ["missing range support", head(200, length, "")],
+  ["unsupported range unit", head(200, length, "none")],
+] as const)("locks delivery after %s on either HEAD", async (_, response) => {
+  await expectReconciliation(media.download, [response], [media.download]);
+  request.mockReset();
+  await expectReconciliation(
+    media.download,
+    [redirect(finalURL), response],
+    [media.download, finalURL],
+  );
+});
+
+it("never follows a second redirect to another otherwise valid host", async () => {
+  await expectReconciliation(
+    media.download,
+    [redirect(finalURL), redirect("https://third.download.real-debrid.com/file")],
+    [media.download, finalURL],
+  );
+});
+
+it("redacts an interrupted verification and never repeats issuance", async () => {
+  await expectReconciliation(media.download, [], [media.download]);
 });
 
 it("refuses the server client in a secure browser", async () => {

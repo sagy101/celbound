@@ -21,8 +21,39 @@ function record(operation: string, response: Response) {
   return response;
 }
 
+// No media body is available to the app. Only Chromium's range request can read it.
+function deliveryHead(request: Request) {
+  if (
+    request.method !== "HEAD" ||
+    request.redirect !== "manual" ||
+    request.credentials !== "omit" ||
+    request.referrerPolicy !== "no-referrer" ||
+    request.body !== null ||
+    [...request.headers].length !== 0
+  )
+    return record("unsafe media request", new Response(null, { status: 403 }));
+  if (request.url === remoteFixture.intermediate)
+    return record(
+      "redirect HEAD",
+      new Response(null, { status: 302, headers: { Location: remoteFixture.download } }),
+    );
+  return record(
+    "final HEAD",
+    new Response(null, {
+      status: 200,
+      headers: {
+        "Content-Length": String(file.bytes),
+        "Content-Type": "video/webm",
+        "Accept-Ranges": "bytes",
+      },
+    }),
+  );
+}
+
 globalThis.fetch = async (input, init) => {
   const request = new Request(input, init);
+  if (request.url === remoteFixture.intermediate || request.url === remoteFixture.download)
+    return deliveryHead(request);
   if (!request.url.startsWith(api)) {
     if (
       request.url.includes("real-debrid.com") ||
@@ -49,7 +80,7 @@ globalThis.fetch = async (input, init) => {
     if (form.size === 2 && form.get("remote") === "1" && form.get("link") === remoteFixture.link)
       return record(
         "unrestrict",
-        Response.json({ filename, filesize: file.bytes, download: remoteFixture.download }),
+        Response.json({ filename, filesize: file.bytes, download: remoteFixture.intermediate }),
       );
   }
   return record("unexpected request", new Response(null, { status: 400 }));
