@@ -1,6 +1,7 @@
 import { and, desc, eq, getTableColumns } from "drizzle-orm";
 import { getDatabase } from "../../db/client";
-import { episodes, shows, watchStates } from "../../db/schema";
+import { playbackJoin, playbackOrigin } from "./playback-origin";
+import { episodes, kv, shows, watchStates } from "../../db/schema";
 import { deriveShowStatus } from "../../domain/status";
 import type { LibraryEpisode, LibraryShow } from "./types";
 
@@ -11,17 +12,21 @@ function readEpisodesByShow(db: Pick<ReturnType<typeof getDatabase>, "select">, 
       ...metadata,
       watched: watchStates.watched,
       source: watchStates.source,
+      playback: kv.value,
       changedAt: watchStates.changedAt,
     })
     .from(episodes)
     .leftJoin(watchStates, eq(episodes.tmdbId, watchStates.episodeId))
+    .leftJoin(kv, playbackJoin)
     .where(and(eq(active, true), tmdbId === undefined ? undefined : eq(episodes.showId, tmdbId)))
     .orderBy(episodes.showId, episodes.seasonNumber, episodes.episodeNumber)
     .all();
   const byShow = new Map<number, LibraryEpisode[]>();
-  for (const row of rows) {
+  for (const { playback, ...row } of rows) {
     const bucket = byShow.get(row.showId) ?? [];
-    bucket.push({ ...row, watched: row.watched ?? false });
+    const source =
+      row.source === "manual" && playback !== null ? playbackOrigin.parse(playback) : row.source;
+    bucket.push({ ...row, source, watched: row.watched ?? false });
     byShow.set(row.showId, bucket);
   }
   return byShow;

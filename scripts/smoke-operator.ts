@@ -96,10 +96,30 @@ function smokeResearch(root: string) {
   });
   assert.deepEqual(readdirSync(root), ["tracktv.sqlite"]);
 
-  // Only the standalone bundle ships. An empty opted-in period loads the projection code.
+  // Only the standalone bundle ships. Projection must exclude the playback event.
   const since = Date.now();
+  const interval = randomUUID();
+  const id = randomUUID();
+  const event = JSON.stringify({
+    version: 1,
+    id,
+    interval,
+    at: since,
+    scope: "cinema",
+    payload: {
+      kind: "cinema",
+      tmdbId: 11,
+      episodeId: 12,
+      event: "resume",
+      position: 18,
+      duration: 1440,
+      mode: "ranges",
+      completion: null,
+      rewatch: false,
+    },
+  });
   const period = {
-    id: randomUUID(),
+    id: interval,
     since,
     until: null,
     expiresAt: since + 90 * 86400000,
@@ -108,14 +128,17 @@ function smokeResearch(root: string) {
     archive: false,
     interactions: false,
     providers: true,
-    count: 0,
+    count: 1,
     gaps: 0,
-    bytes: 0,
+    bytes: Buffer.byteLength(event),
   };
   const binding = randomUUID();
   db.prepare("INSERT INTO kv VALUES('research/control', ?)").run(
     JSON.stringify({ revision: 1, binding, intervals: [period] }),
   );
+  const write = db.prepare("INSERT INTO kv VALUES (?,?)");
+  write.run("research/cinema/" + interval, "1");
+  write.run("research/event/" + id, event);
   db.close();
   const marker = join(root, ".research-binding");
   writeFileSync(marker, "", { flag: "wx", mode: 0o600 });
@@ -129,6 +152,12 @@ function smokeResearch(root: string) {
     remaining: 20,
     sha256: null,
   });
+  const destination = join(mkdtempSync(join(tmpdir(), "private-export-")), "out");
+  assert.partialDeepStrictEqual(JSON.parse(research("export", root, destination)), { exported: 1 });
+  assert.deepEqual(
+    JSON.parse(readFileSync(join(destination, "events.jsonl"), "utf8")),
+    JSON.parse(event),
+  );
 }
 
 function smoke() {

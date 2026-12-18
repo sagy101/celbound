@@ -1,3 +1,7 @@
+import Cinema from "../features/cinema/Cinema";
+import { createServerOnlyFn } from "@tanstack/react-start";
+import { getRequest } from "@tanstack/react-start/server";
+import { cinemaEnabled, cinemaRequestURL } from "../lib/cinema-enabled";
 import { useRouter } from "@tanstack/react-router";
 import {
   resolveSeries,
@@ -57,10 +61,28 @@ export const Route = createRootRoute({
   component: RootComponent,
 });
 
+const cinemaForRequest = createServerOnlyFn(() =>
+  cinemaEnabled() ? cinemaRequestURL(getRequest())?.origin : undefined,
+);
+
+const usesRemoteAccount = createServerOnlyFn(() =>
+  Boolean(process.env.CELBOUND_CINEMA_ORIGIN && process.env.REAL_DEBRID_API_TOKEN),
+);
+
 function RootComponent() {
   // Keep the document's release label even if the server upgrades between visits.
   const [appVersion] = useState(() =>
     import.meta.env.SSR ? getAppVersion() : document.documentElement.dataset.appVersion,
+  );
+  const [cinemaOrigin] = useState(() =>
+    import.meta.env.SSR ? cinemaForRequest() : document.documentElement.dataset.cinema,
+  );
+  // A proxy can rewrite Host to loopback and strip every forwarding header.
+  const cinema = !import.meta.env.SSR && cinemaOrigin === window.location.origin;
+  const [remote] = useState(() =>
+    import.meta.env.SSR
+      ? Boolean(cinemaOrigin && usesRemoteAccount())
+      : document.documentElement.dataset.cinemaRemote === "1",
   );
   const path = useRouterState({
     select: (state) => state.resolvedLocation?.pathname ?? state.location.pathname,
@@ -119,25 +141,27 @@ function RootComponent() {
     },
   });
   return (
-    <RootDocument appVersion={appVersion}>
+    <RootDocument remote={remote} appVersion={appVersion} cinemaOrigin={cinemaOrigin}>
       <ViewingContext value={viewing}>
-        <Shell
-          {...(standalone ? {} : { openSettings })}
-          path={path}
-          date={date}
-          shortcuts={<Navigation notice={notice} />}
-        >
-          <WatchFeedback chapter={path}>
-            <EntryMemory entry={visit ?? entry}>
-              <AddFeedback entry={entry}>
-                <Outlet />
-              </AddFeedback>
-            </EntryMemory>
-          </WatchFeedback>
-          {path !== "/login" && (standalone || opened) && (
-            <SettingsSheet account={account} standalone={standalone} appVersion={appVersion} />
-          )}
-        </Shell>
+        <Cinema remote={remote} enabled={cinema && path !== "/login"}>
+          <Shell
+            {...(standalone ? {} : { openSettings })}
+            path={path}
+            date={date}
+            shortcuts={<Navigation notice={notice} />}
+          >
+            <WatchFeedback chapter={path}>
+              <EntryMemory entry={visit ?? entry}>
+                <AddFeedback entry={entry}>
+                  <Outlet />
+                </AddFeedback>
+              </EntryMemory>
+            </WatchFeedback>
+            {path !== "/login" && (standalone || opened) && (
+              <SettingsSheet account={account} standalone={standalone} appVersion={appVersion} />
+            )}
+          </Shell>
+        </Cinema>
       </ViewingContext>
     </RootDocument>
   );
@@ -146,10 +170,25 @@ function RootComponent() {
 function RootDocument({
   children,
   appVersion,
-}: Readonly<{ children: ReactNode; appVersion: string | undefined }>) {
+  cinemaOrigin,
+  remote,
+}: Readonly<{
+  remote: boolean;
+  cinemaOrigin: string | undefined;
+  children: ReactNode;
+  appVersion: string | undefined;
+}>) {
   return (
-    <html lang="en" data-app-version={appVersion}>
+    <html
+      lang="en"
+      data-cinema={cinemaOrigin}
+      data-cinema-remote={remote ? "1" : undefined}
+      data-app-version={appVersion}
+    >
       <head>
+        {cinemaOrigin && (
+          <meta httpEquiv="Content-Security-Policy" content="media-src 'self' data:" />
+        )}
         <HeadContent />
       </head>
       <body>

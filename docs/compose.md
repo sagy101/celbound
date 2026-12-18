@@ -44,7 +44,9 @@ Open [localhost on port 3000](http://localhost:3000) in a browser on this comput
 
 Setup creates both files with owner-only permissions outside Git and the release directory. It refuses to replace an existing instance file. Keep both files private and back them up separately from your library. For another installation, choose a different directory and generate a fresh pair. Anyone with Docker administrator privileges can read the service environment.
 
-The published port is bound to IPv4 loopback. Use `localhost` for local sign-in so the browser accepts the Secure session cookie. Keep this port private. Remote access requires HTTPS, a trusted proxy preserving the public host and request origin, and separate access controls. Keep origin checks and secure cookies enabled.
+The published port is bound to IPv4 loopback. Use `localhost` for local sign-in so the browser accepts the Secure session cookie. Keep this port private. Remote access requires HTTPS, a trusted proxy preserving the public host and request origin, and separate access controls. Keep origin checks and secure cookies enabled. Only the server needs Docker.
+
+For [hosted browser playback](playback.md#enable-setup-on-the-server), follow the [HTTPS proxy requirements](playback.md#https-proxy-requirements). Strip untrusted forwarding headers. Forward the public `Host` without a port. Preserve the browser’s `Origin` and `Sec-Fetch-Site` when present. Omit `Forwarded`, set a single `X-Forwarded-Proto: https` on the HTTP connection and omit `X-Forwarded-Host` or match the public hostname exactly. Keep the security headers intact on both HEAD and GET for `/cinema-screen`. Check [browser compatibility](playback.md#browser-compatibility) before connecting.
 
 ## Resume an interrupted first install
 
@@ -102,6 +104,8 @@ TMDB_API_TOKEN=replace-with-your-read-access-token
 | Optional settings | Effect |
 | --- | --- |
 | `TMDB_API_TOKEN` | Search the remote catalog, add shows and refresh metadata. Search terms and metadata requests go to TMDB. |
+| `CELBOUND_CINEMA=1` | Enable experimental [browser playback setup](playback.md). Off by default. Without an origin, only `localhost` and `127.0.0.1` qualify. For browser mode leave `REAL_DEBRID_API_TOKEN` unset. |
+| `CELBOUND_CINEMA_ORIGIN=https://celbound.example` | For hosted playback, replace the example with your exact public HTTPS origin, without a port or trailing slash. Both playback settings are nonsecret. Remove both and recreate the service to disable setup. |
 | `ANILIST_ENABLED=1` | Enable AniList recommendations and airing times only if you have permission. |
 | `MAL_CLIENT_ID` | Request MyAnimeList scores for matching releases in Discover. |
 | `WIKIDATA_CONTACT_URL` | Use a public HTTPS project support URL for [Wikidata series links](wikidata.md). |
@@ -110,9 +114,13 @@ TMDB_API_TOKEN=replace-with-your-read-access-token
 
 **Before enabling R2**, use the S3 endpoint without a bucket suffix, a new empty private bucket and a bucket-scoped Object Read & Write key. A partial configuration prevents startup. Keep the default start command. If the local database is missing, Litestream attempts to restore from this bucket before launching Celbound. Keep all four settings out of isolated restore tests and verify replication independently of the health check. Keep a tested local checkpoint. Read [R2 recovery limits](recovery.md#r2-recovery-limits) before relying on the replica.
 
+**Keep the Real-Debrid token out of this Compose setup.** The [private Railway mode](railway.md#private-railway-mode) gives the server account access. Copying `REAL_DEBRID_API_TOKEN` into a self-hosted environment can expose it to host administrators, container inspection and configuration backups. Anyone with a signed-in session could add transfers to your account and spend your allowance. The hosted [**Prepare & play**](playback.md#prepare-an-episode-on-private-railway) option is separate from this browser-mode setup. Never use a shared installation for this. [Real-Debrid’s terms](https://real-debrid.com/terms) require additional Remote Traffic on a dedicated server, VPS or cloud service. If you copied a Railway configuration, remove the secret before starting Compose. Revoke an exposed token at Real-Debrid.
+
 Leave private measurement and evaluation options unset on a normal installation. See [variables and secrets](../README.md#variables-and-secrets).
 
 After the [image check](#check-the-installed-image) and your edits, run `docker compose up --detach --force-recreate --wait --no-build --pull never celbound`. Check health, sign in and verify your library.
+
+If you enabled playback, open the configured site in the viewing browser. Select **Settings → Playback → Test player**, then **Play**. Check the colors, tones and captions. This [bundled test](playback.md#connect-and-test-the-player) needs no provider token and saves no watch marks, positions or research events. A healthy service or successful sample cannot confirm that the browser can connect to the provider or decode an episode. Playback works with recommendation research off.
 
 After confirming permission to use TMDB and the anime ID map, use **Search** to find a show whose first two regular episodes have already aired. Choose **Add**, select **Nothing watched** and confirm **Add to library**.
 

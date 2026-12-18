@@ -6,6 +6,7 @@ if (
   !env.E2E_OWNER_PASSPHRASE ||
   !env.E2E_FIXTURE_DIR ||
   env.DATA_DIR !== env.E2E_FIXTURE_DIR ||
+  "REAL_DEBRID_API_TOKEN" in env ||
   "DISCOVER_MEASUREMENT" in env ||
   "DISCOVER_ARCHIVE_MEASUREMENT" in env ||
   "DISCOVER_PILOT_DIR" in env ||

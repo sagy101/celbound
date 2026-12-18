@@ -70,7 +70,7 @@ it("scopes both the gap and earliest future date to the selected season", () => 
 
 it.each(["paused", "dropped"] as const)("keeps a %s show at its gap", (status) => {
   const show = { ...collection(), status, manualStatus: status };
-  expect(viewingTarget(show, today)?.episode?.id).toBe(22);
+  expect(viewingTarget(show, today)).toMatchObject({ episode: { id: 22 }, inactive: true });
   expect(show.manualStatus).toBe(status);
 });
 
@@ -79,6 +79,7 @@ it("respects deliberate choices and rewatches without changing the future date",
   expect(viewingTarget(show, today, undefined, 4)?.episode?.name).toBe("Crossing");
   expect(viewingTarget(show, today, 1, 3)).toMatchObject({
     episode: { id: 3, season: 1, episode: 3, name: "Chapter 3" },
+    watched: true,
     upcoming: "2026-12-28",
   });
 });

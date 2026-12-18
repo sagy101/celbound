@@ -86,7 +86,10 @@ export function observations(
     const manualFinish =
       show.status === "completed" &&
       !watched.some(
-        (e) => e.source === "manual" && e.changedAt && Date.parse(e.changedAt) > lastSingle,
+        (e) =>
+          (e.source === "manual" || e.source === "measured" || e.source === "estimated") &&
+          e.changedAt &&
+          Date.parse(e.changedAt) > lastSingle,
       );
     const positive = (manualFinish ? 4 : 1) + Number(binged(times));
     events.push({

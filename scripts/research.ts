@@ -5,6 +5,11 @@ import { dirname, join, resolve, sep } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { z } from "zod";
 import { inWorktree } from "../src/lib/in-worktree.ts";
+import {
+  cinemaGrant,
+  cinemaPrefix,
+  cinemaSearchKey,
+} from "../src/features/research/cinema-consent.ts";
 import { matchesBinding } from "../src/features/research/binding.ts";
 import { researchControl, scope, type ResearchControl } from "../src/features/research/model.ts";
 import {
@@ -14,7 +19,7 @@ import {
 } from "../src/features/research/events.ts";
 import { analyzeResearch } from "../src/features/research/analysis.ts";
 
-type Interval = ResearchControl["intervals"][number];
+type Interval = ResearchControl["intervals"][number] & { cinema?: boolean; cinemaSearch?: boolean };
 const day = 86_400_000;
 const rows = " FROM kv WHERE key GLOB 'research/event/*' ORDER BY rowid";
 
@@ -29,6 +34,9 @@ const metadata = z.strictObject({
   bytes: z.int().positive(),
   section: z.string().nullable(),
   kind: z.enum([
+    "cinema",
+    "cinema-search",
+    "cinema-selection",
     "actions",
     "tracking",
     "exposure",
@@ -66,6 +74,9 @@ function summarize(interval: Interval, events: z.infer<typeof metadata>[], now: 
       event.at >= expiresAt ||
       ((event.scope === "archive" || event.section === "archive") && !archive) ||
       !acceptsScope(event) ||
+      (event.scope === "cinema" && !interval.cinema) ||
+      ((event.kind === "cinema-search" || event.kind === "cinema-selection") &&
+        !interval.cinemaSearch) ||
       (event.scope === "providers" && !interval.providers) ||
       (event.scope === "interactions" && !interactions)
     )
@@ -93,6 +104,8 @@ function summarize(interval: Interval, events: z.infer<typeof metadata>[], now: 
     archive,
     interactions,
     providers: interval.providers ?? false,
+    ...(interval.cinema && { cinema: true }),
+    ...(interval.cinemaSearch && { cinemaSearch: true }),
     gaps,
     count,
     firstAt: count ? firstAt : null,
@@ -182,12 +195,25 @@ async function report(db: DatabaseSync, data: string, output?: string, since?: n
   const raw = query.get()?.value;
   const control =
     raw === undefined ? null : researchControl.parse(JSON.parse(z.string().parse(raw)));
-  const intervals = control?.intervals ?? [];
+  const grants = db.prepare(cinemaGrant);
+  const granted = (id: string) => !!grants.get(cinemaPrefix + id);
+  const searchGranted = (id: string) => !!grants.get(cinemaSearchKey(id));
+  const intervals = (control?.intervals ?? []).map((period) => ({
+    ...period,
+    ...(granted(period.id) && { cinema: true }),
+    ...(searchGranted(period.id) && { cinemaSearch: true }),
+  }));
   function recheck() {
     if (
       raw !== query.get()?.value ||
       (control && !matchesBinding(data, control.binding)) ||
-      intervals.some((i) => i.expiresAt <= Date.now())
+      intervals.some(
+        (i) =>
+          i.expiresAt <= Date.now() ||
+          (i.cinemaSearch === true && !i.cinema) ||
+          !!i.cinema !== granted(i.id) ||
+          !!i.cinemaSearch !== searchGranted(i.id),
+      )
     )
       throw Error("Consent changed");
   }

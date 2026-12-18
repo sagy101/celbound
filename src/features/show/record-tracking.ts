@@ -4,7 +4,8 @@ import { getDatabase } from "../../db/client";
 import { episodes, shows, watchStates } from "../../db/schema";
 import { isAiredRegular } from "../../domain/episode-order";
 import type { ManualStatus } from "../../domain/status";
-import { record } from "../research/store.server";
+import { hasPlayback } from "./playback-origin";
+import { record, researchGap } from "../research/store.server";
 import type { LibraryEpisode } from "./types";
 import type { TrackingEvent } from "../research/tracking-event";
 
@@ -99,6 +100,19 @@ function changes(rows: Episode[], edit: Edit) {
   });
 }
 
+function includeInLibraryResearch(edit: Edit) {
+  if (edit.gesture === "catalog" || edit.gesture === "status") return true;
+  if (edit.gesture === "undo" && hasPlayback([edit.state.changedAt])) return false;
+  // Legacy tracking has no automatic origin. A manual correction or
+  // restoration touching playback cannot be represented truthfully.
+  const revisions = edit.rows.flatMap(({ previous }) =>
+    previous?.source === "manual" && previous.watched ? [previous.changedAt] : [],
+  );
+  if (!hasPlayback(revisions)) return true;
+  researchGap();
+  return false;
+}
+
 // The writer still owns the transaction. Reverse just its successful changes
 // to recover the active regular count immediately before this gesture.
 export function recordTracking(
@@ -109,7 +123,8 @@ export function recordTracking(
 ) {
   record(
     "library",
-    (): TrackingEvent => {
+    (): TrackingEvent | null => {
+      if (!includeInLibraryResearch(edit)) return null;
       const show = getDatabase()
         .select({
           addedAt: shows.addedAt,

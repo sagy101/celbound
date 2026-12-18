@@ -79,6 +79,25 @@ void test("the smoke helper creates a new private env file without reading it as
   assert.deepEqual(fields, ["APP_PASSPHRASE_HASH", "SESSION_SECRET"]);
 });
 
+void test("first-install help explains local opt-in without a private file or Docker", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "celbound-help-"));
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const result = spawnSync("bash", [resolve("scripts/first-install.sh"), "--help"], {
+    cwd: dir,
+    env: {},
+    encoding: "utf8",
+    timeout: 10000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /CELBOUND_ENV/);
+  assert.match(result.stdout, /CELBOUND_CINEMA=1/);
+  assert.match(result.stdout, /docs\/playback\.md/);
+  assert.deepEqual(readdirSync(dir), []);
+});
+
 void test("instance setup keeps a fresh usable pair outside source and never replaces it", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "celbound-setup-"));
   t.after(() => {
@@ -87,7 +106,7 @@ void test("instance setup keeps a fresh usable pair outside source and never rep
   const run = (path: string) =>
     spawnSync(process.execPath, [resolve("scripts/auth-setup.ts"), "--instance", path], {
       cwd: dir,
-      env: { HOME: dir },
+      env: { HOME: dir, CELBOUND_CINEMA: "1", REAL_DEBRID_API_TOKEN: "fixture" },
       encoding: "utf8",
       timeout: 10000,
     });

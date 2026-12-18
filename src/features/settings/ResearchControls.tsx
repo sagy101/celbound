@@ -1,10 +1,17 @@
 import { useCallback, useId, useRef, useState } from "react";
 import { Button } from "../../ui/primitives/button";
+import { useCinema } from "../cinema/context";
 import { invalidateDiscoverEditions } from "../discover/edition-cache";
 import type { ResearchChange, ResearchStatus } from "../research/model";
 import { usePrivacyRefresh, useSettingsRead } from "./catalog";
 import { readResearchStatus, saveResearchChange } from "./commands";
-import { ResearchConfirmation, tasteNotice, utc } from "./ResearchConfirmation";
+import {
+  ResearchConfirmation,
+  cinemaNotice,
+  cinemaSearchNotice,
+  tasteNotice,
+  utc,
+} from "./ResearchConfirmation";
 
 // A confirmed write can outlive Settings. A lost reply can still mean the server committed it.
 // Both privacy panels wait for settlement and then read the current server state.
@@ -84,7 +91,7 @@ function ResearchSummary({ data }: { data: ResearchStatus }) {
   );
 }
 
-function Choices({ saving }: { saving: boolean }) {
+function Choices({ saving, cinema }: { saving: boolean; cinema: boolean }) {
   const id = useId();
   return (
     <fieldset disabled={saving} className="research-choices">
@@ -101,6 +108,20 @@ function Choices({ saving }: { saving: boolean }) {
         Saves search selections and their rank, previews, trailers, streaming service matches and
         link types. Archive interactions also need archive picks.
       </p>
+      {cinema && (
+        <>
+          <label>
+            <input
+              type="checkbox"
+              name="cinema"
+              aria-describedby={id + "-cinema " + id + "-search"}
+            />
+            Include Cinema playback and search diagnostics
+          </label>
+          <p id={id + "-cinema"}>{cinemaNotice}</p>
+          <p id={id + "-search"}>{cinemaSearchNotice}</p>
+        </>
+      )}
       <label>
         <input
           type="checkbox"
@@ -130,6 +151,7 @@ function Choices({ saving }: { saving: boolean }) {
 }
 
 export function ResearchControls() {
+  const cinema = useCinema() !== null;
   const { data: status, retry, refresh: recheck, replace } = usePrivacyRead(readResearchStatus);
   const [change, setChange] = useState<ResearchChange | null>(null);
   const [saveFailed, setSaveFailed] = useState(false);
@@ -207,6 +229,7 @@ export function ResearchControls() {
                       archive: fields.has("archive"),
                       interactions: fields.has("interactions"),
                       providers: fields.has("providers"),
+                      ...(fields.has("cinema") && { cinema: true, cinemaSearch: true }),
                       days: fields.get("days") === "180" ? 180 : 90,
                     },
               );
@@ -217,9 +240,16 @@ export function ResearchControls() {
                 Collecting for {status.days} days. Archive picks {status.archive ? "on" : "off"}.
                 Navigation and media {status.interactions ? "on" : "off"}. Provider details{" "}
                 {status.providers ? "on" : "off"}.
+                {cinema && (
+                  <>
+                    {" "}
+                    Cinema playback {status.cinema ? "on" : "off"}. Cinema search diagnostics{" "}
+                    {status.cinemaSearch ? "on" : "off"}.
+                  </>
+                )}
               </p>
             ) : (
-              <Choices saving={saving} />
+              <Choices saving={saving} cinema={cinema} />
             )}
             <Button
               ref={control}

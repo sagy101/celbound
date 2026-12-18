@@ -1,3 +1,4 @@
+import { disputedNumbers } from "../streaming/viewing-target";
 import { tmdbImageUrl } from "../../integrations/tmdb/image";
 import { inStoryOrder, isReadyEpisode } from "../../domain/episode-order";
 import type { EpisodePrint, ReadyEpisode, Stock } from "../../ui/episodes";
@@ -24,6 +25,7 @@ interface Airing {
   date: string;
 }
 export interface QueueEntry {
+  ambiguous?: true;
   expected: EpisodeRevision & { showId: number };
   current: ReadyEpisode;
   next: ReadyEpisode | null;
@@ -92,6 +94,9 @@ export function makeFeed(
     if (first) {
       const undoRevision = revisions?.get(show.tmdbId);
       queue.push({
+        ...(disputedNumbers(show, first.episode.seasonNumber).has(first.episode.episodeNumber)
+          ? { ambiguous: true as const }
+          : {}),
         expected: {
           showId: show.tmdbId,
           addedAt: show.addedAt,

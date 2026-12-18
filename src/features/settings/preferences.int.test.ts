@@ -1,3 +1,5 @@
+import { playbackPreferencesSchema } from "./playback-preferences";
+import { getPlaybackPreferences, setPlaybackPreferences } from "./playback-preferences.server";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -76,4 +78,55 @@ it("refuses to overwrite an unreadable revision as if it were a first visit", ()
     .run();
   expect(() => getPreferences(desktop)).toThrow();
   expect(() => setPreferences(manual, phone)).toThrow();
+});
+
+it("persists playback independently across devices and rejects stale language edits", () => {
+  const { phone, desktop } = devices();
+  const initial = { audio: "ja", subtitles: "en", revision: 0 };
+  expect(getPlaybackPreferences(phone)).toEqual(initial);
+  expect(phone.select().from(kv).all()).toEqual([]);
+  const viewing = setPreferences(manual, desktop).preferences;
+  const choices = { audio: "original", subtitles: "off", revision: 0 };
+  const preferences = { ...choices, revision: 1 };
+  expect(setPlaybackPreferences(choices, phone)).toEqual({ saved: true, preferences });
+  expect(getPlaybackPreferences(desktop)).toEqual(preferences);
+  expect(setPlaybackPreferences({ ...initial, audio: "he" }, desktop)).toEqual({
+    saved: false,
+    preferences,
+  });
+  expect(getPreferences(phone)).toEqual(viewing);
+  expect(setPreferences({ ...viewing, country: "CA" }, desktop).saved).toBe(true);
+  expect(getPlaybackPreferences(phone)).toEqual(preferences);
+  expect(
+    phone
+      .select()
+      .from(kv)
+      .all()
+      .map((row) => row.key)
+      .sort(),
+  ).toEqual(["settings.playback", "settings.viewing"]);
+});
+
+it("keeps invalid data and credentials out of playback settings", () => {
+  const { phone } = devices();
+  const defaults = getPlaybackPreferences(phone);
+  for (const invalid of [
+    { audio: "off" },
+    { subtitles: "original" },
+    { revision: -1 },
+    { revision: 1.2 },
+    { token: "example" },
+  ]) {
+    expect(playbackPreferencesSchema.safeParse({ ...defaults, ...invalid }).success).toBe(false);
+  }
+  const untrusted = { ...defaults, token: "example" };
+  expect(() => setPlaybackPreferences(untrusted, phone)).toThrow();
+  expect(phone.select().from(kv).all()).toEqual([]);
+  phone
+    .insert(kv)
+    .values({ key: "settings.playback", value: JSON.stringify(defaults) })
+    .run();
+  expect(() => getPlaybackPreferences(phone)).toThrow();
+  expect(() => setPlaybackPreferences(defaults, phone)).toThrow();
+  expect(getPreferences(phone)).toEqual(emptyPreferences);
 });

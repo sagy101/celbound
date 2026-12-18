@@ -18,6 +18,7 @@ export function ShowHero({
   onWatch,
   finish,
   streaming,
+  playback,
   readTrailer,
 }: {
   show: LibraryShow;
@@ -28,6 +29,7 @@ export function ShowHero({
   onWatch: () => void;
   finish?: Ballot | undefined;
   streaming?: ReactNode;
+  playback?: ReactNode;
   readTrailer?: ReadTrailer | undefined;
 }) {
   const bind = useEpisodePress(pending, next && [next], show);
@@ -38,6 +40,28 @@ export function ShowHero({
     ? `Next episode · ${episodeCode(next.seasonNumber, next.episodeNumber)}`
     : "";
   const metadata = [show.firstAirDate?.slice(0, 4), ...show.genres].filter(Boolean).join(" · ");
+  const ticket = next && (
+    <span className="show-next-window">
+      <span className="show-next-copy">
+        <small>{caption}</small> <strong>{next.name}</strong>
+      </span>
+    </span>
+  );
+  const watch = next && (
+    <button
+      className="show-next"
+      aria-label={`${caption} ${next.name} ${saving ? "Saving…" : "Mark watched"}`}
+      data-saving={saving || undefined}
+      {...bind(next, onWatch)}
+      disabled={pending}
+    >
+      {!playback && ticket}
+      <span className="show-next-tick">
+        <Icon name="check" />
+      </span>
+      <span className="show-next-saving">Saving…</span>
+    </button>
+  );
   return (
     <header className="show-hero">
       {show.backdropPath && (
@@ -109,24 +133,14 @@ export function ShowHero({
           All aired episodes watched
         </div>
       )}
-      {next && (
-        <button
-          className="show-next"
-          aria-label={`${caption} ${next.name} ${saving ? "Saving…" : "Mark watched"}`}
-          data-saving={saving || undefined}
-          {...bind(next, onWatch)}
-          disabled={pending}
-        >
-          <span className="show-next-window">
-            <span className="show-next-copy">
-              <small>{caption}</small> <strong>{next.name}</strong>
-            </span>
-          </span>
-          <span className="show-next-tick">
-            <Icon name="check" />
-          </span>
-          <span className="show-next-saving">Saving…</span>
-        </button>
+      {playback ? (
+        <div className="show-next-panel">
+          {ticket}
+          {playback}
+          {watch}
+        </div>
+      ) : (
+        watch
       )}
     </header>
   );

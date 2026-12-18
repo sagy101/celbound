@@ -6,6 +6,8 @@ export interface ViewingTarget {
   addedAt: string;
   episode: { id: number; season: number; episode: number; name: string } | null;
   ambiguous?: true;
+  watched?: true;
+  inactive?: true;
   upcoming: string | null;
   completed: boolean;
 }
@@ -36,6 +38,8 @@ export function viewingTarget(
     title: show.name,
     addedAt: show.addedAt,
     completed: show.status === "completed",
+    ...(show.manualStatus ? { inactive: true } : {}),
+    ...(selected?.watched ? { watched: true } : {}),
     ...(selected && disputedNumbers(show, selected.seasonNumber).has(selected.episodeNumber)
       ? { ambiguous: true }
       : {}),
@@ -52,7 +56,10 @@ export function viewingTarget(
 }
 
 // A search cannot distinguish two active episodes at the same position.
-function disputedNumbers(show: LibraryShow, season: number) {
+export function disputedNumbers(
+  show: { episodes: readonly Pick<LibraryEpisode, "seasonNumber" | "episodeNumber">[] },
+  season: number,
+) {
   const numbers = new Set<number>();
   const ambiguous = new Set<number>();
   for (const { seasonNumber, episodeNumber } of show.episodes) {

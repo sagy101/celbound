@@ -1,0 +1,49 @@
+.watch-listings:has(.cinema-listing, .cinema-lookup) {
+  border-top-color: var(--stock, var(--cyan));
+}
+.watch-listings:has(.cinema-listing, .cinema-lookup) :is(.viewing-bookmark, .matched-services) {
+  padding: 0;
+  background: transparent;
+  border: 0;
+}
+.watch-listings:has(.cinema-listing, .cinema-lookup) .matched-services dt {
+  font: 900 var(--body)/1.3 var(--ui);
+  margin-bottom: var(--space-2);
+}
+.watch-listings .cinema-lookup,
+.cinema-listing {
+  width: 100%;
+  margin-bottom: var(--space-4);
+  border: 1px solid;
+  border-radius: 0;
+  background: var(--stock, var(--cyan));
+  box-shadow: 2px 2px var(--ink);
+  font: 900 var(--body)/1.25 var(--ui);
+}
+.watch-listings .cinema-lookup:hover {
+  background: var(--canary);
+}
+.cinema-listing {
+  padding: var(--space-3);
+}
+.cinema-listing h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--ink) 40%, transparent);
+  font: 900 var(--subhead)/1.2 var(--ui);
+}
+.cinema-listing h3::after {
+  content: "";
+  flex: 1;
+  align-self: stretch;
+  background: var(--dots);
+  mask-image: linear-gradient(90deg, transparent, var(--ink));
+}
+.cinema-listing .playback-strip {
+  margin-top: var(--space-2);
+}
+.cinema-listing .playback-strip:focus-visible {
+  outline-color: var(--ink);
+}

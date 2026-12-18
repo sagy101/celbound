@@ -1,3 +1,6 @@
+import { cinemaEvent } from "./cinema-event.ts";
+import { cinemaSearchEvent } from "./cinema-search-event.ts";
+import { cinemaSelectionEvent } from "./cinema-selection-event.ts";
 import { replayEvent } from "./replay-event.ts";
 import { providerEvent } from "./provider-event.ts";
 import { searchEvent } from "./search-event.ts";
@@ -18,6 +21,9 @@ const payload = z.union([
   streamingEvent,
   providerEvent,
   replayEvent,
+  cinemaEvent,
+  cinemaSearchEvent,
+  cinemaSelectionEvent,
 ]);
 export type Payload = z.infer<typeof payload>;
 // Aggregate checks never inspect action details. A sealed input review also omits
@@ -34,6 +40,10 @@ export function acceptsScope({
   observation: string | null;
 }) {
   switch (kind) {
+    case "cinema":
+    case "cinema-search":
+    case "cinema-selection":
+      return scope === "cinema";
     case "replay":
     case "provider":
       return scope === "providers";

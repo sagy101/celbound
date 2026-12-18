@@ -18,7 +18,7 @@
 .viewing-settings :focus-visible {
   outline-color: var(--ink);
 }
-.viewing-settings :is(select, input[type="search"]) {
+.viewing-settings :is(.country-choice select, input[type="search"], input[type="password"]) {
   min-height: 44px;
   min-width: 0;
   width: 100%;
@@ -32,14 +32,15 @@
 .viewing-settings input::placeholder {
   color: var(--line);
 }
-.viewing-settings .country-choice,
+.viewing-settings :is(.country-choice, .playback-token),
 .viewing-settings legend {
   width: 100%;
   padding: 0;
   font: 900 var(--subhead)/1.3 var(--ui);
   letter-spacing: -0.02em;
 }
-.country-choice select {
+.country-choice select,
+.playback-token input {
   display: block;
   margin-top: var(--space-2);
 }
@@ -194,7 +195,8 @@
 .research-options [aria-checked="true"] {
   background: var(--canary);
 }
-.research-choices label {
+.research-choices label,
+.playback-settings .remember-device {
   display: flex;
   gap: var(--space-2);
   align-items: center;
@@ -202,7 +204,8 @@
   cursor: pointer;
   font-weight: 700;
 }
-.research-choices input {
+.research-choices input,
+.playback-settings .remember-device input {
   width: 20px;
   height: 20px;
   flex: none;
@@ -212,4 +215,29 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3);
+}
+.playback-settings {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+.playback-settings > h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  font: 900 var(--subhead)/1.3 var(--ui);
+}
+.playback-settings > h3::after {
+  content: "";
+  flex: 1;
+  border-top: 1px solid var(--muted);
+}
+.playback-settings .settings-save {
+  margin-top: 0;
+  border-top: 0;
+  padding: 0 0 var(--space-3);
+  border-bottom: 1px solid var(--muted);
 }

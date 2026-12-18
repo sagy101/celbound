@@ -2,6 +2,8 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Button } from "../../ui/primitives/button";
 import { Icon } from "../../ui/primitives/icon";
+import { useCinema } from "../cinema/context";
+import { PlaybackSettings } from "./PlaybackSettings";
 import { RecommendationPrivacy } from "./RecommendationPrivacy";
 import { Settings } from "./Settings";
 import type { useViewingPreferences } from "./use-viewing-preferences";
@@ -20,11 +22,16 @@ export function SettingsSheet({
   const router = useRouter();
   const sheet = useRef<HTMLDialogElement>(null);
   const confirm = useRef<HTMLDialogElement>(null);
-  const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const cinema = useCinema();
+  const [playbackDirty, setPlaybackDirty] = useState(false);
+  const [playbackSaving, setPlaybackSaving] = useState(false);
+  const [viewingDirty, setDirty] = useState(false);
+  const [viewingSaving, setSaving] = useState(false);
+  const dirty = viewingDirty || playbackDirty;
+  const saving = viewingSaving || playbackSaving;
   const { preferences, deviceCountry, save, locate, status, cancelLocation, retry } = account;
   const ready = status === "ready" || status === "stale";
-  const canEdit = account.catalogConfigured || dirty;
+  const canEdit = account.catalogConfigured || viewingDirty;
   const retryFocus = useRetryFocus(status === "pending" || status === "stale");
   useLayoutEffect(() => {
     const el = sheet.current;
@@ -79,6 +86,13 @@ export function SettingsSheet({
         <Icon name="settings" />
       </header>
       <div className="settings-page">
+        {cinema && (
+          <PlaybackSettings
+            cinema={cinema}
+            onDirty={setPlaybackDirty}
+            onSaving={setPlaybackSaving}
+          />
+        )}
         {status === "pending" && <p role="status">Opening settings…</p>}
         {status === "error" && (
           <>

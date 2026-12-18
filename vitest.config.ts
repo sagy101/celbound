@@ -1,7 +1,8 @@
 import { playwright } from "@vitest/browser-playwright";
 import { defineConfig } from "vitest/config";
 
-// Keep operator capture settings out of Vitest workers. Tests opt in with disposable fixtures.
+// Keep operator settings out of Vitest workers. Tests opt in with disposable fixtures.
+delete process.env.REAL_DEBRID_API_TOKEN;
 delete process.env.DISCOVER_MEASUREMENT;
 delete process.env.DISCOVER_ARCHIVE_MEASUREMENT;
 delete process.env.DISCOVER_PILOT_DIR;
@@ -54,8 +55,13 @@ export default defineConfig({
             },
           },
         ],
+        // The router test replaces the generated tree. Eager transforms follow the
+        // original tree to Start's virtual SSR imports before the mock is applied.
+        server: { preTransformRequests: false },
         resolve: { dedupe: ["react", "react-dom", "three"] },
         optimizeDeps: {
+          // The cold dependency scan runs separately from request transforms.
+          exclude: ["@tanstack/react-start/server"],
           include: [
             "react",
             "react-dom/client",

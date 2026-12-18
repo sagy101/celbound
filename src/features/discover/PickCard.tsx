@@ -1,3 +1,4 @@
+import { useCinema } from "../cinema/context";
 import { isNavigationClick } from "../../ui/navigation-click";
 import { ShelfMark } from "../../ui/primitives/shelf-mark";
 import { Icon } from "../../ui/primitives/icon";
@@ -128,6 +129,7 @@ export function PickCard({
   lookup: Lookup | undefined;
   preview: (id: number, play?: { trusted: boolean }) => void;
 }) {
+  const externalOnly = useCinema()?.status === "connected";
   const measure = useCallback(
     (el: HTMLElement | null) => {
       if (el && onView)
@@ -247,7 +249,13 @@ export function PickCard({
                   event.isTrusted &&
                   !event.defaultPrevented &&
                   document.visibilityState === "visible";
-                if (trusted) void onView?.({ id: card.id, position, lead, kind: "play" });
+                if (trusted)
+                  void onView?.({
+                    id: card.id,
+                    position,
+                    lead,
+                    kind: externalOnly ? "preview" : "play",
+                  });
                 preview(card.id, { trusted });
               }}
             >

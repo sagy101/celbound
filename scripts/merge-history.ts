@@ -7,9 +7,13 @@ import { join } from "node:path";
 import { parseArgs } from "node:util";
 import Database from "better-sqlite3";
 
+// Pin both the pre-Cinema layout and the complete 0003 migration.
 const schemaHash = "a2bd332bad2aa5ebe971a167ff42a822e53e93f60878f390aa399d1e823ccabe";
+const cinemaSchemaHash = "522f42e1084d4feb263a79ba1fc416c10bc17f78e68b279a9a0f5b6082d8e612";
 // Same migrations plus the exact _litestream_seq and _litestream_lock tables in the pinned runtime.
 const replicatedSchemaHash = "cd430e1b75309d4cf823ba0168bf4a382f47943c85cf18af92686f5d67e13d97";
+const replicatedCinemaSchemaHash =
+  "6aa09cd93952423104f18f7d3858b4d3b66d76b3fc922df3ad4c87b9e4062c3c";
 const receipt = "history.celbound.v1";
 type DB = Database.Database;
 class Refusal extends Error {}
@@ -19,13 +23,16 @@ function check(ok: boolean, message: string) {
 function valid(db: DB, schema: "main" | "incoming") {
   const rows = db
     .prepare(
-      `SELECT type,name,sql FROM ${schema}.sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name`,
+      `SELECT type,name,sql FROM ${schema}.sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY type,name`,
     )
     .raw()
     .all();
   const actual = createHash("sha256").update(JSON.stringify(rows)).digest("hex");
   check(
-    actual === schemaHash || (schema === "main" && actual === replicatedSchemaHash),
+    actual === schemaHash ||
+      actual === cinemaSchemaHash ||
+      (schema === "main" &&
+        (actual === replicatedSchemaHash || actual === replicatedCinemaSchemaHash)),
     "unsupported schema",
   );
   check(
@@ -42,12 +49,18 @@ function valid(db: DB, schema: "main" | "incoming") {
     OR episode_number NOT BETWEEN -9007199254740991 AND 9007199254740991`,
     "unsafe integer",
   );
+  return actual;
 }
 function rejectRows(db: DB, sql: string, message: string) {
   check(!db.prepare(sql).get(), message);
 }
 function validateInput(db: DB) {
-  valid(db, "incoming");
+  if (valid(db, "incoming") === cinemaSchemaHash)
+    rejectRows(
+      db,
+      "SELECT 1 FROM incoming.playback_progress UNION ALL SELECT 1 FROM incoming.playback_session",
+      "unexpected source playback",
+    );
   check(Boolean(db.prepare("SELECT 1 FROM incoming.show").get()), "empty source");
   rejectRows(
     db,

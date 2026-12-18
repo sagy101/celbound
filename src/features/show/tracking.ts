@@ -3,6 +3,9 @@ import { recordReaction } from "../discover/measurement/record-reaction";
 import { and, eq } from "drizzle-orm";
 import { getDatabase } from "../../db/client";
 import { episodes, shows, watchStates } from "../../db/schema";
+import type { Completion } from "../../lib/cinema";
+import { rememberPlayback } from "./playback-origin";
+import { advanceUndoRevision } from "./undo-revision";
 import type { ManualStatus } from "../../domain/status";
 import { inWatchRange, type WatchRange } from "../../domain/watch-range";
 import { nextWatchRevision, rememberWatchChange } from "./watch-undo";
@@ -26,10 +29,11 @@ function writeMarks(
   showId: number,
   episodeIds: number[],
   watched: boolean,
-  gesture: "single" | "season" | "through" | "initialize" = "initialize",
+  gesture: "single" | Completion | "season" | "through" | "initialize" = "initialize",
   at = Date.now(),
   expected?: string | null,
 ) {
+  const automatic = gesture === "measured" || gesture === "estimated";
   const undoable = gesture !== "initialize";
   const db = getDatabase();
   const changed: Parameters<typeof rememberWatchChange>[0]["rows"] = [];
@@ -46,7 +50,10 @@ function writeMarks(
   const changedAt = nextWatchRevision(at);
   if (watched) {
     if (gesture === "single") rememberSingle(changedAt, at);
-    else rememberBulkAdvance(changedAt, at);
+    else {
+      if (automatic) rememberPlayback(changedAt, gesture);
+      rememberBulkAdvance(changedAt, at);
+    }
   }
   const show = db
     .select({ activity: shows.lastActivityAt })
@@ -65,7 +72,7 @@ function writeMarks(
       .run();
   }
   db.update(shows).set({ lastActivityAt: changedAt }).where(eq(shows.tmdbId, showId)).run();
-  recordTracking(showId, at, { gesture, rows: changed, state }, expected);
+  if (!automatic) recordTracking(showId, at, { gesture, rows: changed, state }, expected);
   return undoable
     ? rememberWatchChange({ showId, activity: show.activity, watched, changedAt, rows: changed })
     : null;
@@ -84,6 +91,7 @@ export function changeEpisode(
   episodeId: number,
   watched: boolean,
   expectedShowId?: number,
+  completion?: Completion,
 ): EpisodeReceipt {
   const db = getDatabase();
   return db.transaction(
@@ -100,7 +108,7 @@ export function changeEpisode(
       if (!row || (expectedShowId !== undefined && row.showId !== expectedShowId))
         throw new Error("Episode is not in the library.");
       const at = Date.now();
-      const undoToken = writeMarks(row.showId, [episodeId], watched, "single", at);
+      const undoToken = writeMarks(row.showId, [episodeId], watched, completion ?? "single", at);
       // Only a newly watched, aired episode can close the last gap. Read its
       // show's resulting status while this transaction still owns the write.
       if (
@@ -112,7 +120,7 @@ export function changeEpisode(
       )
         return { undoToken, milestone: null };
       const { status, lastActivityAt, episodes: entries } = requireShow(row.showId);
-      if (status === "completed") {
+      if (!completion && status === "completed") {
         const today = new Date().toISOString().slice(0, 10);
         recordReaction(row.showId, {
           kind: "completed",
@@ -209,8 +217,10 @@ export function setManualStatus(tmdbId: number, status: ManualStatus) {
         .where(eq(shows.tmdbId, tmdbId))
         .run();
       if (!result.changes) throw new Error("Show is not in the library.");
-      if (prior && prior.status !== status)
+      if (prior && prior.status !== status) {
+        advanceUndoRevision(tmdbId);
         recordTracking(tmdbId, at, { gesture: "status", priorStatus: prior.status });
+      }
       rememberDrop(tmdbId, status === "dropped" ? revision : null);
       if (status === "dropped")
         recordReaction(tmdbId, {

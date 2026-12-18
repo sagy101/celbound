@@ -15,6 +15,7 @@ vi.mock("./features/up-next/commands", () => ({
 }));
 describe("router", () => {
   it("renders the empty library inside the root document at /", async () => {
+    vi.stubEnv("CELBOUND_CINEMA", undefined);
     vi.stubEnv("APP_VERSION", 'preview & "trial"');
     onTestFinished(() => {
       vi.unstubAllEnvs();
@@ -30,6 +31,7 @@ describe("router", () => {
     expect(html).toContain("TMDB");
     expect(html.match(/<main\b/g)).toHaveLength(1);
     const root = /<html\b[^>]*>/.exec(html)?.[0];
+    expect(root).not.toContain("data-cinema");
     expect(root).toContain(' lang="en"');
     expect(root).toContain(' data-app-version="preview &amp; &quot;trial&quot;"');
   });

@@ -18,7 +18,7 @@ An off-site copy in a private Cloudflare R2 bucket is optional for both Compose 
 
 ## Your week in anime
 
-**What can I watch tonight?** In this fictional library, you’ve seen six episodes of _Rooftop Post_. **Up Next** has episode 7, _The Wind Letter_, waiting for you. Watch it on your usual service, then check it off here. Celbound doesn’t play episodes or read your streaming accounts.
+**What can I watch tonight?** In this fictional library, you’ve seen six episodes of _Rooftop Post_. **Up Next** has episode 7, _The Wind Letter_, waiting for you. Watch it on your usual service, then check it off here. The default tracker needs no streaming account.
 
 [![Up Next offers checkmarks for Rooftop Post episode 7, The Wind Letter, and Beacon Blue episode 3, A Second Light. Three episodes air in the next seven days.](./docs/media/queue.png)](./docs/media/queue.png)
 
@@ -130,6 +130,21 @@ To use your phone, set up [private HTTPS access](./docs/compose.md) and open the
 
 In Discover, look below **Browse Library** for **Credits**. You can read the provider credits without enabling AniList or connecting TMDB.
 
+### Optional browser playback
+
+**Playback is experimental and off by default.** After [playback setup](./docs/playback.md) on localhost or one hosted HTTPS address, open **Settings → Playback → Test player** in a compatible Chromium browser. The sample needs no provider account. The viewing device needs no Docker installation. Full episode playback on a live hosted installation remains unverified.
+
+Episode playback requires TMDB, your own Real-Debrid subscription and permission to play the episode. Choose **Connect Real-Debrid** in each tab. The connection lasts up to two hours. Each file choice is valid for up to ten minutes. Lookups require an aired regular episode with unambiguous numbering in your library. Paused and dropped shows have no playback controls.
+
+- **Browser mode.** Your browser contacts Real-Debrid directly. You can [remember the token](./docs/playback.md#remember-this-device) on your private device. Both tested Railway origins lacked the permission required for browser account checks.
+- **[Private Railway mode](./docs/railway.md#private-railway-mode).** Only for the account owner’s single-user service. The server uses a sealed token. The player has no token field or **Remember this device** option. Celbound looks for an exact, ready file first. If none qualifies, choose from up to three matches with at least five reported seeders each. Confirm [**Prepare & play**](./docs/playback.md#prepare-an-episode-on-private-railway) only with permission to copy and play the selected release. A transfer can continue after you close the dialog. The server requests a Remote Traffic link only once the exact file is ready. The server [checks the delivery headers](./docs/playback.md#private-railway-link-check) before returning the final URL. [Remote Traffic costs extra](https://real-debrid.com/terms).
+
+In either mode your device downloads video directly from the provider. Celbound checks ready MP4 and WebM files before MKV files and offers up to three matches for the exact episode. [Native playback](./docs/playback.md#browser-compatibility) depends on your browser and device. Celbound never transcodes video or automatically retries a link request. If a file is unavailable or won’t play, choose **Where to watch**. A failed attempt can still affect account history and allowance.
+
+Railway previews verified account connection and two different search outcomes. One lookup found no qualifying release. Another found matches but no verified ready file. Neither started a transfer or requested a link. A separate trial played an open film after the server resolved a redirect.
+
+Resume works with research off. The optional **Include Cinema playback and search diagnostics** checkbox in [recommendation research](./docs/recommendation-research.md#cinema-playback) covers future episode lookups and playback. Private Railway mode can also record the offered options and your confirmed choice. Earlier playback-only consent leaves search and selection diagnostics off.
+
 ## Variables and secrets
 
 **To sign in, generate the two private values below. To add your first show, bring a TMDB read token.** The anime ID map also needs network access and uses no key. Leave optional services unset until you need them.
@@ -143,6 +158,8 @@ For [Compose](./docs/compose.md), keep app settings in the private `instance.env
 | Release label                   | `APP_VERSION`                                           | On Railway, use the recorded version or installation label. Local builds default to `dev`.                                                                            |
 | Compose shell only              | `CELBOUND_ENV`, `COMPOSE_PROJECT_NAME`, `CELBOUND_PORT` | Use an absolute path to your private file, a unique project name and an unused host port. Quick start uses `celbound` and `3000`.                                     |
 | Catalog · required to add shows | `TMDB_API_TOKEN`                                        | **Private.** Use the TMDB API Read Access Token from your account. See [catalog setup](#connect-the-catalog).                                                         |
+| Browser playback                | `CELBOUND_CINEMA`, `CELBOUND_CINEMA_ORIGIN`             | Set `CELBOUND_CINEMA=1` to enable setup. For hosted playback also set the exact HTTPS origin without a port or trailing slash.                                        |
+| Private Railway playback        | `REAL_DEBRID_API_TOKEN`                                 | **Secret.** Leave unset except on your own single-user service with both settings above. [Seal the variable](./docs/railway.md#private-railway-mode).                 |
 | Discover and airing times       | `ANILIST_ENABLED`                                       | Optional. Set to `1` only after confirming permission to use AniList. Discover also needs access to the anime ID map on `raw.githubusercontent.com`.                  |
 | Community scores                | `MAL_CLIENT_ID`                                         | Optional. With Discover enabled, set your MyAnimeList app’s client ID on the server for scores on matching releases. No client secret is needed.                      |
 | Paid Discover ranking           | `Claude_API_KEY`                                        | **Private.** Optional Anthropic key for paid ranking when Discover is enabled. Match the capitalization exactly. Omit it for local ranking.                           |
@@ -168,7 +185,7 @@ In the same shell, run `docker compose up --detach --force-recreate --wait --no-
 
 If **Search** says **No shows found**, try another spelling or title. If the catalog is unavailable, check your connection and the settings for [Compose](./docs/compose.md) or [Railway](./docs/railway.md#save-a-first-episode). Then choose **Retry search**.
 
-Use the **Settings** gear beside **Search** for viewing preferences and Discover privacy. Keys stay in the server configuration.
+Use the **Settings** gear beside **Search** for viewing preferences and Discover privacy. The TMDB token stays in the server configuration.
 
 To see which release this tab loaded, open **Settings** and look for **Loaded version** at the bottom. After an upgrade, finish any edits and reload the tab to refresh the label.
 
@@ -191,19 +208,19 @@ With [Discover enabled](#privacy), you can browse seasonal picks. Once TMDB is c
 
 ## Privacy
 
-Your library and watch history live in SQLite on your server. Keep backups private and use a trusted browser. Sessions can last 90 days. To sign out on a shared device, clear this site’s data.
+Your library and watch history live in SQLite on your server. Keep backups private and use a trusted browser. Celbound sign-in can last 90 days. On a shared device, disconnect playback in each tab and clear this site’s data before leaving.
 
 - **Catalogs.** With TMDB connected, Search can send text to TMDB as you type, even when you’re looking for a saved show. TMDB also receives show IDs during metadata updates. The server downloads the anime ID map from GitHub.
 - **Artwork.** Even without a TMDB token, your browser can request posters, backdrops and episode stills for saved shows from `image.tmdb.org`. When Discover is enabled, your browser can also load covers and banners directly from image hosts specified by AniList. External image requests can reveal the show or episode.
 - **Discover.** Discover is off by default. Check that AniList permits your use of a tracker before setting `ANILIST_ENABLED=1` for seasonal picks, archive suggestions and new airtime lookups. AniList can receive IDs of shows you’ve watched and their sequels. Calendar still shows regular air dates with Discover off. Optional `MAL_CLIENT_ID` enables MyAnimeList score lookups for matching releases.
-- **[Recommendation research](./docs/recommendation-research.md)** starts off on new installations and upgrades. You can choose to save recommendation history and viewing changes for 90 or 180 days. Archive views, navigation and media actions, and provider details each require a separate choice. Stop collection or erase its records in Settings. Normal watch history and votes remain available. Detached exports and backups have their own lifetimes.
+- **[Recommendation research](./docs/recommendation-research.md)** starts off on new installations. An upgrade never expands existing consent. You can choose to save recommendation history and viewing changes for 90 or 180 days. Archive views, navigation and media actions, provider details, and Cinema playback with search diagnostics each require a separate choice. Stop collection or erase its records in Settings. Normal watch history and votes remain available. Detached exports and backups have their own lifetimes.
 - **Location.** With TMDB connected, choose **Settings → Viewing country** and **Save changes** to skip location access. If you choose **Use my location**, Celbound estimates your country on this device and discards the coordinates. It reuses the country code for up to 24 hours. After that, the code and timestamp can remain in browser storage until the next check. TMDB receives the country code for service lists.
-- **Viewing.** JustWatch listings via TMDB can point to a series without confirming a particular episode. Choosing to play a trailer connects to YouTube. Watch progress is independent of streaming accounts.
+- **Viewing.** JustWatch listings via TMDB can point to a series without confirming a particular episode. Choosing to play a trailer connects to YouTube. The [optional browser player](./docs/playback.md) checks TMDB and Torrentio for an episode match. Torrentio receives public episode identifiers without your Real-Debrid token. In browser mode your browser holds the account token. In private Railway mode the server holds the token, can start a transfer after your confirmation and briefly handles the generated and final delivery URLs. It sends only header requests to the delivery hosts, without the API token or cookies. Your browser loads video from the delivery host in both modes. The Celbound server receives progress and can mark a completed episode watched. Keep the token and generated links private. **Disconnect** ends only the current tab’s connection. **Forget this device** removes a saved browser token. Remove the Railway variable separately. If the device is lost, revoke the token at Real-Debrid.
 - **Links.** For [direct series links](./docs/wikidata.md), configure TMDB and set `WIKIDATA_CONTACT_URL` to a public HTTPS contact page for your project. The server sends Wikidata that address and a series identifier. Leave it unset to skip Wikidata requests. Guides and supported searches remain available. Following a **Search Google** link shares the title and service domain with Google. Episode searches also include the season and episode numbers.
 
 ## Provider costs
 
-Budget for hosting, storage and backups. When Discover is enabled, your server ranks picks locally by default. Setting `Claude_API_KEY` allows paid ranking requests to Anthropic. For seasonal picks, each library gets at most one Claude ranking attempt per hour across all devices. Failed attempts count. The requests include weighted preferences and traits of suggested shows, which can reveal your tastes. Leave it unset unless you have permission to send that data and have reviewed spending limits.
+Budget for hosting, storage and backups. Optional episode playback requires a personal Real-Debrid subscription. Private Railway playback also requires [Remote Traffic](./docs/railway.md#private-railway-mode). Check your account limits and history after an interrupted transfer or link request. When Discover is enabled, your server ranks picks locally by default. Setting `Claude_API_KEY` allows paid ranking requests to Anthropic. For seasonal picks, each library gets at most one Claude ranking attempt per hour across all devices. Failed attempts count. The requests include weighted preferences and traits of suggested shows, which can reveal your tastes. Leave it unset unless you have permission to send that data and have reviewed spending limits.
 
 ### Try Discover with fictional data
 

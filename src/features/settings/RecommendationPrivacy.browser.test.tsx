@@ -9,11 +9,13 @@ import "./settings.css";
 import "./sheet.css";
 import "../../ui/tokens.css";
 
-const { read, save, diagnostics } = vi.hoisted(() => ({
+const { read, save, diagnostics, cinema } = vi.hoisted(() => ({
+  cinema: vi.fn<() => { status: "connected" } | null>(() => null),
   diagnostics: vi.fn<typeof import("./commands").readMeasurementStatus>(),
   read: vi.fn<typeof import("./commands").readResearchStatus>(),
   save: vi.fn<typeof import("./commands").saveResearchChange>(),
 }));
+vi.mock("../cinema/context", () => ({ useCinema: cinema }));
 vi.mock("./commands", () => ({
   readResearchStatus: read,
   saveResearchChange: save,
@@ -53,6 +55,7 @@ const control = page.getByRole("switch", { name: "Collect signals" });
 const archive = page.getByRole("checkbox", { name: "Include archive picks" });
 const interactions = page.getByRole("checkbox", { name: "Include navigation and media" });
 const providers = page.getByRole("checkbox", { name: "Include provider details" });
+const playback = page.getByRole("checkbox", { name: /Include Cinema playback/ });
 const status = region.getByRole("status");
 let cleanup: () => void;
 beforeEach(() => {
@@ -83,6 +86,7 @@ it("requires an explicit start for this library even when diagnostics are enable
   await open.click();
   await expect.element(status).toHaveTextContent("Off");
   expect(control.element()).toHaveAttribute("aria-checked", "false");
+  expect(playback.elements()).toHaveLength(0);
   expect(archive.element()).not.toBeChecked();
   expect(interactions.element()).not.toBeChecked();
   expect(page.getByRole("radio", { name: "90 days" }).element()).toBeChecked();
@@ -553,4 +557,60 @@ it("separates active follow-up from retained editions and reviews before expiry"
   await expect.element(status).toHaveTextContent("Paused");
   expect(region.element().textContent).toContain("Follow-up ended");
   expect(region.element().textContent).not.toContain("Views with under");
+});
+
+it("keeps earlier Cinema consent limited to playback", async () => {
+  cinema.mockReturnValue({ status: "connected" });
+  read.mockResolvedValue({ ...active, cinema: true });
+  await open.click();
+  await expect
+    .poll(() => region.element().textContent)
+    .toContain("Cinema playback on. Cinema search diagnostics off.");
+  expect(playback.elements()).toHaveLength(0);
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("leaves both Cinema signals off when only navigation is selected", async () => {
+  cinema.mockReturnValue({ status: "connected" });
+  save.mockResolvedValue({ ...active, interactions: true });
+  await open.click();
+  await interactions.click();
+  expect(playback.element()).not.toBeChecked();
+  await control.click();
+  expect(page.getByRole("dialog").element().textContent).not.toContain("Cinema");
+  await button("Start collecting").click();
+  await expect
+    .poll(() => region.element().textContent)
+    .toContain("Cinema playback off. Cinema search diagnostics off.");
+  expect(save.mock.calls[0]?.[0]).not.toHaveProperty("cinema");
+  expect(save.mock.calls[0]?.[0]).not.toHaveProperty("cinemaSearch");
+});
+
+it("discloses Cinema search and playback before confirming both together", async () => {
+  cinema.mockReturnValue({ status: "connected" });
+  save.mockResolvedValue({ ...active, cinema: true, cinemaSearch: true });
+  await open.click();
+  await expect.element(status).toHaveTextContent("Off");
+  expect(playback.element()).not.toBeChecked();
+  expect(playback.element()).toHaveAccessibleName(/Include Cinema playback and search diagnostics/);
+  const disclosure =
+    /episode IDs.+positions.+language choices.+search.+episode number.+outcome.+counts.+up to five.+provider order.+accepted or rejected/i;
+  expect(playback.element()).toHaveAccessibleDescription(disclosure);
+  await playback.click();
+  await control.click();
+  const dialog = page.getByRole("dialog").element();
+  expect(dialog).toHaveAccessibleDescription(disclosure);
+  expect(dialog).toHaveAccessibleDescription(
+    /container.+reported seeder counts.+picked.+search text.+filenames.+links.+hashes.+credentials/i,
+  );
+  expect(save).not.toHaveBeenCalled();
+  await button("Start collecting").click();
+  await expect
+    .poll(() => region.element().textContent)
+    .toContain("Cinema playback on. Cinema search diagnostics on.");
+  expect(save.mock.calls[0]?.[0]).toMatchObject({
+    cinema: true,
+    cinemaSearch: true,
+    interactions: false,
+  });
 });

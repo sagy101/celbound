@@ -78,6 +78,7 @@ run "pnpm build" x pnpm build
 
 run "pnpm test:startup" x pnpm test:startup
 run "Login browser tests" x pnpm test:e2e
+run "Offline Cinema browser tests" x pnpm test:cinema
 run "Ephemeral smoke credentials" x node scripts/test-auth-config.ts --write-env "$work/.env.auth-smoke"
 
 # Let the OS reserve a loopback port. Only this child's listening line can identify it.

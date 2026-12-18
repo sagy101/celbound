@@ -9,11 +9,26 @@ const choices = {
   days: z.union([z.literal(90), z.literal(180)]),
 };
 export const researchChange = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("start"), revision, ...choices }),
+  z
+    .strictObject({
+      action: z.literal("start"),
+      revision,
+      ...choices,
+      cinema: z.boolean().optional(),
+      cinemaSearch: z.boolean().optional(),
+    })
+    .refine((data) => !data.cinemaSearch || data.cinema === true),
   z.strictObject({ action: z.enum(["stop", "delete"]), revision }),
 ]);
 export type ResearchChange = z.infer<typeof researchChange>;
-export const scope = z.enum(["library", "archive", "interactions", "seasonal", "providers"]);
+export const scope = z.enum([
+  "library",
+  "archive",
+  "interactions",
+  "seasonal",
+  "providers",
+  "cinema",
+]);
 export type Scope = z.infer<typeof scope>;
 const period = z
   .strictObject({
@@ -50,6 +65,8 @@ export type ResearchStatus = Pick<ResearchControl, "revision"> &
     z.infer<typeof period>,
     "days" | "providers" | "archive" | "interactions" | "gaps" | "count"
   > & {
+    cinema?: boolean;
+    cinemaSearch?: boolean;
     active: boolean;
     since: number | null;
     expiresAt: number | null;

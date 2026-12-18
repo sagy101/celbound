@@ -84,3 +84,34 @@ export const providersSchema = z.object({
     }),
   ),
 });
+export const playbackSeriesSchema = seasonIndexSchema.extend({
+  name: z.string().trim().min(1),
+  original_name: z.string().trim().min(1),
+  first_air_date: airDate,
+  external_ids: z.object({
+    id: id.optional(),
+    imdb_id: z
+      .string()
+      .regex(/^tt\d{7,10}$/)
+      .nullable(),
+  }),
+});
+export const imdbResultsSchema = z.object({
+  tv_results: z.array(z.object({ id })),
+  movie_results: z.array(z.object({ id })),
+  tv_episode_results: z.array(z.object({ id })),
+  tv_season_results: z.array(z.object({ id })).optional(),
+});
+export const playbackSeasonSchema = z.object({
+  id,
+  season_number: seasonNumber,
+  episodes: z.array(
+    seasonSchema.shape.episodes.element
+      .pick({
+        id: true,
+        episode_number: true,
+        season_number: true,
+      })
+      .extend({ name: z.string().trim().min(1).max(255).nullish().catch(null) }),
+  ),
+});
