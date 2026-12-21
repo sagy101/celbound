@@ -211,6 +211,14 @@ void test("genres and networks must both be arrays of strings", (t) => {
   assert.equal(invoke().status, 0);
 });
 
+void test("an ordinary sqlite-prefixed table invalidates the source schema", (t) => {
+  const { invoke, edit } = fixture(t);
+  edit("CREATE TABLE sqliteXextra(id INTEGER)");
+  const result = invoke();
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /unsupported schema/);
+});
+
 void test("the exact Litestream replica schema is valid only on the live side", (t) => {
   const { db, preview, apply, invoke, edit } = fixture(t);
   const schema =

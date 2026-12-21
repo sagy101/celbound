@@ -54,6 +54,7 @@ export interface ProgressKeys {
 }
 
 interface ProgressProps {
+  active: boolean;
   id: number;
   title: string;
   season?: number | undefined;
@@ -133,6 +134,7 @@ function progressView(
 }
 
 function ProgressCheck({
+  active,
   id,
   title,
   season,
@@ -148,7 +150,7 @@ function ProgressCheck({
   const [shown, setShown] = useState<Target>();
   const [latest, setLatest] = useState<Target | "failed">();
   useEffect(() => {
-    if (!readTarget) return;
+    if (!active || !readTarget) return;
     let generation = 0;
     function check() {
       if (!readTarget || document.visibilityState === "hidden") return;
@@ -175,7 +177,7 @@ function ProgressCheck({
       generation++;
       document.removeEventListener("visibilitychange", check);
     };
-  }, [id, season, choice, choiceName, readTarget, attempt, issueDate, scopeKey, observer]);
+  }, [active, id, season, choice, choiceName, readTarget, attempt, issueDate, scopeKey, observer]);
   const view = progressView(shown, latest, !!choice);
   if (view.status === "unavailable") return <Unavailable />;
   const { status, target, next } = view;

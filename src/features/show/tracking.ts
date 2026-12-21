@@ -5,6 +5,7 @@ import { getDatabase } from "../../db/client";
 import { episodes, shows, watchStates } from "../../db/schema";
 import type { ManualStatus } from "../../domain/status";
 import { inWatchRange, type WatchRange } from "../../domain/watch-range";
+import { advanceUndoRevision } from "./undo-revision";
 import { nextWatchRevision, rememberWatchChange } from "./watch-undo";
 import { rememberBulkAdvance, rememberSingle, rememberDrop } from "./watch-provenance";
 import { requireShow } from "./library";
@@ -209,8 +210,11 @@ export function setManualStatus(tmdbId: number, status: ManualStatus) {
         .where(eq(shows.tmdbId, tmdbId))
         .run();
       if (!result.changes) throw new Error("Show is not in the library.");
-      if (prior && prior.status !== status)
+      if (prior && prior.status !== status) {
+        // Returning to active can expose the same episode to an older tab.
+        advanceUndoRevision(tmdbId);
         recordTracking(tmdbId, at, { gesture: "status", priorStatus: prior.status });
+      }
       rememberDrop(tmdbId, status === "dropped" ? revision : null);
       if (status === "dropped")
         recordReaction(tmdbId, {

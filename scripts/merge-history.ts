@@ -19,7 +19,7 @@ function check(ok: boolean, message: string) {
 function valid(db: DB, schema: "main" | "incoming") {
   const rows = db
     .prepare(
-      `SELECT type,name,sql FROM ${schema}.sqlite_schema WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name`,
+      `SELECT type,name,sql FROM ${schema}.sqlite_schema WHERE name NOT GLOB 'sqlite_*' ORDER BY type,name`,
     )
     .raw()
     .all();

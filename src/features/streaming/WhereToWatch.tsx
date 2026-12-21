@@ -4,10 +4,11 @@ import {
   directoryObserver,
   type DirectoryObserver,
 } from "./directory-observation";
+import { canAnimate, observeMotion } from "../../ui/effects/motion-policy";
 import { ViewingAction } from "./ViewingAction";
 import { useDialogPress } from "../../ui/use-dialog-press";
 import { CloseButton } from "../../ui/primitives/button";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { countryName } from "../settings/catalog";
 import { useViewing } from "../settings/viewing";
 import type { Listings } from "./listings";
@@ -23,16 +24,18 @@ interface Lookup {
   load: (id: number) => Promise<Listings>;
 }
 
+type Phase = "open" | "closing" | "closed";
+
 function Availability({
   id,
   load,
-  open,
+  phase,
   season,
   target,
   fallback,
   observer,
 }: Lookup & {
-  open: boolean;
+  phase: Phase;
   observer?: DirectoryObserver | undefined;
   target: ViewingTarget | null;
   fallback?: Lookup["load"] | undefined;
@@ -43,15 +46,22 @@ function Availability({
   const [general, setGeneral] = useState(false);
   const region = loading || error ? null : country;
 
+  // Keep the last visible content while the dialog folds back to its trigger.
+  const open = phase === "open";
+  const receive = useEffectEvent((result: Listings | "failed") => {
+    if (phase === "closing") started.current = false;
+    else setData(result);
+  });
+
   // One request returns every region. Always choose from the latest preferences.
   useEffect(() => {
     if (!open || !region || data || started.current) return;
     started.current = true;
     async function lookup() {
       try {
-        setData(await load(id));
+        receive(await load(id));
       } catch {
-        setData("failed");
+        receive("failed");
       }
     }
     void lookup();
@@ -64,7 +74,7 @@ function Availability({
     observer.observe(availability(data === "failed" ? "failed" : data[region], services, season));
   }, [open, observer, region, data, services, season]);
 
-  if (!open) return null;
+  if (phase === "closed") return null;
   const name = region && countryName(region);
   return (
     <>
@@ -116,7 +126,7 @@ function Availability({
         (general ? (
           <section aria-label="Series listings">
             <h3>Series listings</h3>
-            <Availability id={id} open={open} observer={observer} target={null} load={fallback} />
+            <Availability id={id} phase={phase} observer={observer} target={null} load={fallback} />
           </section>
         ) : (
           <ViewingAction
@@ -128,6 +138,20 @@ function Availability({
           </ViewingAction>
         ))}
     </>
+  );
+}
+
+// The dialog stays centered as listings arrive. Fold it from the button that opened it.
+function unfold(sheet: HTMLDialogElement, trigger: HTMLButtonElement) {
+  const box = trigger.getBoundingClientRect();
+  const x = String(box.left + box.width / 2 - window.innerWidth / 2);
+  const y = String(box.top + box.height / 2 - window.innerHeight / 2);
+  return sheet.animate(
+    [
+      { transform: `translate(${x}px, ${y}px)`, clipPath: "inset(45% 30%)" },
+      { transform: "none", clipPath: "inset(0)" },
+    ],
+    { duration: 190, easing: "cubic-bezier(.16, 1, .3, 1)" },
   );
 }
 
@@ -148,10 +172,12 @@ export function WhereToWatch({
   providers?: string | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const fold = useRef<Animation | null>(null);
   const label = useId();
   const press = useDialogPress();
   const scope = season ? title + " · Season " + String(season) : title;
-  const [open, setOpen] = useState(false);
+  const [phase, setPhase] = useState<Phase>("closed");
+  const open = phase !== "closed";
   const { setDirectoryOpen, readTarget, loadSeason, reportDirectory } = useViewing();
   const [origin, setOrigin] = useState<DirectoryObserver>();
   const observer = origin?.tmdbId === id ? origin : undefined;
@@ -163,6 +189,32 @@ export function WhereToWatch({
     };
   }, [open, setDirectoryOpen]);
 
+  useEffect(() => {
+    if (!open || !fold.current) return;
+    return observeMotion(() => {
+      if (!canAnimate()) fold.current?.cancel();
+    });
+  }, [open]);
+
+  function close() {
+    const sheet = dialog.current;
+    if (!sheet?.open || sheet.inert) return;
+    setPhase("closing");
+    const motion = fold.current;
+    if (!motion?.currentTime || !canAnimate()) {
+      sheet.close();
+      return;
+    }
+    sheet.inert = true;
+    motion.onfinish = motion.oncancel = () => {
+      if (motion !== fold.current) return;
+      sheet.inert = false;
+      sheet.close();
+    };
+    motion.playbackRate = -1.4;
+    motion.play();
+  }
+
   const key = String(id) + "/" + String(season);
   function listings(target: ViewingTarget | null) {
     const goal = target?.episode?.season ?? season;
@@ -171,7 +223,7 @@ export function WhereToWatch({
         <Availability
           key={key}
           id={id}
-          open={open}
+          phase={phase}
           observer={observer}
           target={target}
           load={load}
@@ -186,7 +238,7 @@ export function WhereToWatch({
         observer={observer}
         target={target}
         fallback={load}
-        open={open}
+        phase={phase}
         load={(id) => loadSeason({ id, season: goal })}
       />
     );
@@ -206,8 +258,14 @@ export function WhereToWatch({
               : undefined,
           );
           onOpen?.();
-          dialog.current?.showModal();
-          setOpen(true);
+          const sheet = dialog.current;
+          if (!sheet) return;
+          // A second Escape can force a native close before the reverse fold ends.
+          fold.current?.cancel();
+          sheet.inert = false;
+          sheet.showModal();
+          fold.current = canAnimate() ? unfold(sheet, event.currentTarget) : null;
+          setPhase("open");
         }}
       >
         <Icon name="screen" />
@@ -218,17 +276,28 @@ export function WhereToWatch({
         className="watch-listings"
         ref={dialog}
         aria-labelledby={label}
+        onFocus={() => {
+          // Reveal keyboard destinations immediately, even during the opening fold.
+          const motion = fold.current;
+          if (motion?.playState === "running" && motion.playbackRate > 0) motion.finish();
+        }}
+        onCancel={(event) => {
+          if (event.currentTarget !== event.target) return;
+          event.preventDefault();
+          close();
+        }}
         onClose={(event) => {
-          setOpen(event.currentTarget.open);
+          if (!event.currentTarget.open) setPhase("closed");
         }}
       >
         <header>
-          <CloseButton onClick={() => dialog.current?.close()} />
+          <CloseButton onClick={close} />
           <h2 id={label}>{scope}</h2>
         </header>
         {readTarget
           ? open && (
               <ViewingProgress
+                active={phase === "open"}
                 key={key}
                 id={id}
                 title={title}
