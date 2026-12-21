@@ -245,17 +245,27 @@ it.each([
     // A refreshed list can reuse the now-complete ranking. When it arrives
     // first, it must stay local instead of waiting on a different shortlist.
     expect(current.ranking).toBe(localFirst ? "local" : "claude");
-    expect(current.picks).toHaveLength(newTitles ? 6 : 5);
+    const opening = current.picks.slice(0, 6);
+    expect(opening).toHaveLength(newTitles ? 6 : 5);
+    if (newTitles) expect(current.picks.length).toBeGreaterThan(6);
     expect(delayed.picks).toHaveLength(4);
     const back = await visit();
     expect(back).toBe(current);
     expect(attempts()).toBe(1);
     const active = new Set([...back.picks, ...delayed.picks].map((c) => c.id));
+    const onOpeningPages = new Set([...opening, ...delayed.picks].map((c) => c.id));
     if (!localFirst) {
-      // All four surviving cards remain actionable alongside a new release.
-      expect(active.size).toBe(6);
-      expect(back.picks.some(({ id }) => id >= 70000 && id < 70008)).toBe(true);
-    } else expect(active.size).toBe(newTitles ? 10 : 5);
+      expect(
+        current.picks
+          .filter((pick) => pick.localFill)
+          .map((pick) => pick.id)
+          .sort(),
+      ).toEqual(Array.from({ length: 8 }, (_, i) => 70000 + i));
+      // All four surviving cards remain on the opening spread alongside a new release.
+      expect(onOpeningPages.size).toBe(6);
+      expect(opening.some(({ id }) => id >= 70000 && id < 70008)).toBe(true);
+    } else expect(onOpeningPages.size).toBe(newTitles ? 10 : 5);
+    if (newTitles) expect(active.size).toBe(12);
     expect(active.has(a.id) || active.has(b.id)).toBe(false);
     if (!newTitles) {
       await expect(dismissPick(70000, 70000)).rejects.toThrow(/reload/i);

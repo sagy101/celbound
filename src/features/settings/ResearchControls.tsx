@@ -110,8 +110,9 @@ function Choices({ saving }: { saving: boolean }) {
         Include provider details
       </label>
       <p id={id + "-providers"}>
-        Saves original titles, synopses, popularity, scores and vote counts when available. No extra
-        requests. Archive details require both provider details and archive picks.
+        Saves original titles, synopses, popularity, scores and vote counts when available. It can
+        also save premiere dates, art styles, studio and writing credits. No extra requests. Archive
+        details require both provider details and archive picks.
       </p>
       <p id={id + "-taste"}>{tasteNotice}</p>
       <fieldset>
@@ -182,8 +183,8 @@ export function ResearchControls() {
           <p>
             If you opt in, this server saves the IDs of all shows already in this library. To
             compare picks, it records everyone’s changes, watch marks, votes, seasonal rankings,
-            views and actions. Rankings include numeric taste weights and trait scores. No automatic
-            exports or paid experiments.
+            views and actions, including the category and page shown. Rankings include numeric taste
+            weights and trait scores. No automatic exports or paid experiments.
           </p>
           {!status.active && status.expiresAt !== null && (
             <p>

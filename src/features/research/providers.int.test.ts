@@ -1,11 +1,13 @@
+import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { getDatabase } from "../../db/client";
 import { kv, shows } from "../../db/schema";
+import { parseLineup } from "../../integrations/anilist/client";
 import { setupSuiteDatabase } from "../../tests/suite-database";
 import { getDiscover } from "../discover/server";
 import { addShow, refreshShow } from "../show/server";
-import { recordMal } from "./providers.server";
+import { recordArchiveDetails, recordMal } from "./providers.server";
 import { providerEvent } from "./provider-event";
 import { changeResearch, interval, researchStatus } from "./store.server";
 import { researchEvent } from "./events";
@@ -17,6 +19,36 @@ import show from "../../../tests/fixtures/tmdb/show.json";
 setupSuiteDatabase("celbound-providers-");
 let now = Date.UTC(2026, 10, 1);
 let details = { ...show, vote_count: 45, vote_average: 8.4 };
+const lanternRelease = {
+  animeId: 910001,
+  releaseDate: "2026-10-05",
+  traits: {
+    styleTags: ["CGI"],
+    studioIds: [91],
+    authorIds: [75],
+    compositionIds: [76],
+    screenplayIds: [77],
+  },
+};
+const media = fall.data.Page.media.map((row, index) => {
+  if (index === 1) return { ...row, startDate: { year: 2026, month: 10, day: null } };
+  if (index === 2) return { ...row, startDate: { year: 2026, month: null, day: null } };
+  if (index === 3) return { ...row, startDate: { year: null, month: null, day: null } };
+  if (index !== 0) return row;
+  return {
+    ...row,
+    tags: [...row.tags, { name: "CGI", rank: 90, isMediaSpoiler: false, isGeneralSpoiler: false }],
+    studios: { nodes: [{ id: 91, name: "Tin Kettle Pictures" }] },
+    staff: {
+      edges: [
+        { role: "Original Creator", node: { id: 75 } },
+        { role: "Series Composition", node: { id: 76 } },
+        { role: "Script", node: { id: 77 } },
+      ],
+    },
+  };
+});
+const seasonal = { data: { Page: { ...fall.data.Page, media } } };
 const send = vi.fn<typeof fetch>(async (input, init) => {
   const request = new Request(input, init);
   const url = new URL(request.url);
@@ -27,7 +59,7 @@ const send = vi.fn<typeof fetch>(async (input, init) => {
   const { variables } = z
     .object({ variables: z.object({ season: z.string() }) })
     .parse(await request.json());
-  return Response.json(variables.season === "FALL" ? fall : winter);
+  return Response.json(variables.season === "FALL" ? seasonal : winter);
 });
 beforeEach(() => {
   now += 2 * 86400000;
@@ -45,12 +77,12 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function start(providers = true) {
+function start(providers = true, archive = false) {
   return changeResearch({
     action: "start",
     revision: researchStatus().revision,
     days: 90,
-    archive: false,
+    archive,
     interactions: false,
     providers,
   });
@@ -67,7 +99,7 @@ function observations() {
     });
 }
 
-it("ties AniList scores to the actual saved publication without extra requests", async () => {
+it("ties AniList scores and release details to the saved publication without extra requests", async () => {
   start();
   const result = await getDiscover();
   expect(send).toHaveBeenCalledTimes(3);
@@ -80,7 +112,7 @@ it("ties AniList scores to the actual saved publication without extra requests",
   });
   if (catalog?.provider !== "anilist") throw Error("Missing catalog");
   expect(catalog.candidates[0]).toEqual({
-    animeId: 910001,
+    ...lanternRelease,
     title: "Night Freight: Lantern Express",
     originalTitle: "Akari Densha",
     synopsis: null,
@@ -89,6 +121,15 @@ it("ties AniList scores to the actual saved publication without extra requests",
     popularity: 89000,
     votes: null,
   });
+  expect(catalog.candidates).toHaveLength(fall.data.Page.media.length);
+  expect(catalog.candidates.slice(1, 4)).toMatchObject([
+    { releaseDate: "2026-10" },
+    { releaseDate: "2026" },
+    { releaseDate: null },
+  ]);
+  expect(JSON.stringify(result)).not.toMatch(
+    /studioIds|styleTags|compositionIds|authorIds|screenplayIds/,
+  );
   expect(JSON.stringify(catalog)).not.toMatch(/https:|fictional|\.jpg/);
   vi.setSystemTime(now + 1000);
   const next = await getDiscover();
@@ -98,6 +139,82 @@ it("ties AniList scores to the actual saved publication without extra requests",
   expect(cached.candidates[0]?.scoreObservedAt).toBe(now);
   expect(send).toHaveBeenCalledTimes(3);
 });
+
+it("accepts earlier catalog records and rejects malformed or unbounded release metadata", async () => {
+  start();
+  await getDiscover();
+  const [catalog] = observations();
+  if (catalog?.provider !== "anilist") throw Error("Missing catalog");
+  const legacy = {
+    animeId: 123,
+    title: null,
+    originalTitle: null,
+    synopsis: null,
+    score: null,
+    scoreObservedAt: null,
+    popularity: null,
+    votes: null,
+  };
+  const accepts = (fields: object) =>
+    providerEvent.safeParse({ ...catalog, candidates: [{ ...legacy, ...fields }] }).success;
+  expect(accepts({})).toBe(true);
+  const { traits } = lanternRelease;
+  expect(accepts({ traits, releaseDate: "2024-02-29" })).toBe(true);
+  for (const releaseDate of ["2023-02-29", "2024-13", "2024-1", "0000", "2025-12-31T00:00"]) {
+    expect(accepts({ releaseDate })).toBe(false);
+  }
+  for (const fields of [
+    { styleTags: ["https://fictional.example"] },
+    { authorIds: [-1] },
+    { screenplayIds: Array.from({ length: 13 }, (_, i) => i + 1) },
+    { names: ["Unrequested credit"] },
+  ]) {
+    expect(accepts({ traits: { ...traits, ...fields } })).toBe(false);
+  }
+});
+
+it.each([
+  [false, false],
+  [false, true],
+  [true, false],
+  [true, true],
+])(
+  "requires both consents for archive metadata (providers %s, archive %s)",
+  (providers, archive) => {
+    const consent = start(providers, archive);
+    const expected = interval("library");
+    if (!expected) throw Error("Missing collection period");
+    const issue = randomUUID();
+    const catalog = parseLineup(seasonal).media.slice(0, 1);
+    recordArchiveDetails(issue, catalog, expected);
+    changeResearch({ action: "stop", revision: consent.revision });
+    const next = start(true, true);
+    recordArchiveDetails(randomUUID(), catalog, expected);
+    if (providers && archive) {
+      const [event] = observations();
+      expect(observations()).toHaveLength(1);
+      expect(event).toEqual({
+        kind: "provider",
+        provider: "anilist-archive",
+        section: "archive",
+        issue,
+        observedAt: now,
+        candidates: [lanternRelease],
+      });
+      if (event?.provider !== "anilist-archive") throw Error("Missing archive evidence");
+      expect(
+        providerEvent.safeParse({
+          ...event,
+          candidates: Array.from({ length: 51 }, (_, i) => ({ animeId: i + 1, releaseDate: null })),
+        }).success,
+      ).toBe(false);
+    } else expect(observations()).toEqual([]);
+    expect(researchStatus().gaps).toBe(0);
+    changeResearch({ action: "delete", revision: next.revision });
+    expect(observations()).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+  },
+);
 
 it("observes only accepted TMDB downloads, coalescing identical refreshes", async () => {
   start();

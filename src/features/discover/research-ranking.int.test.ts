@@ -316,7 +316,10 @@ it("records locally served picks without inventing a request or counting an empt
   const eligible = records.find((e) => e.edition !== null);
   expect(eligible?.attempt).toBeNull();
   expect(eligible?.pool).not.toContain(first.id);
-  expect(eligible?.local).toEqual(after.picks.map((c) => c.id));
+  expect(eligible?.policy).toBe(2);
+  expect(eligible?.local).toEqual(after.picks.slice(0, 6).map((c) => c.id));
+  expect(eligible?.generated).toEqual(after.picks.map((c) => c.id));
+  expect(eligible?.picks.map((c) => c.animeId)).toEqual(eligible?.generated);
   expect(researchStatus().editions).toBe(1);
   expect(storedEvents().some((p) => p.kind === "replay" || p.kind === "provider")).toBe(false);
 });

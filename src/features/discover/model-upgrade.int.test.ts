@@ -106,7 +106,7 @@ it("allows the first eligible visit after upgrading an unused Discover", async (
   expect(send).toHaveBeenCalledTimes(1);
 });
 
-it("retains a known ranking and its original deadline across the upgrade", async () => {
+it("retains a known ranking beyond its original deadline across the upgrade", async () => {
   const old = previousVersion();
   try {
     old.insert(kv).values(profile).run();
@@ -119,8 +119,8 @@ it("retains a known ranking and its original deadline across the upgrade", async
     expect(await visit()).toEqual(prior);
     expect(send).toHaveBeenCalledTimes(1);
     vi.setSystemTime(Date.now() + 1);
-    expect((await visit()).ranking).toBe("claude");
-    expect(send).toHaveBeenCalledTimes(2);
+    expect(await visit()).toEqual(prior);
+    expect(send).toHaveBeenCalledTimes(1);
   } finally {
     if (old.$client.open) old.$client.close();
   }

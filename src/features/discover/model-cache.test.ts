@@ -3,10 +3,12 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDatabase } from "../../db/client";
+import { deferred } from "../../tests/deferred";
 import { kv } from "../../db/schema";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { rankingApiVersion, rankingBody } from "../../integrations/anthropic/client";
-import { publishedRanking, selectSeason } from "./season-selection";
+import { publishedRanking, selectSeason, type RankingTrace } from "./season-selection";
+import { coordinates } from "./release";
 import { createSeasonRanker } from "./model-ranking";
 
 const weights = { "Genre: Adventure": 3 };
@@ -171,6 +173,10 @@ it("fails closed on an unreadable identity map and never upgrades unknown local 
   const changed = small([1, 3, 4]);
   expect(await rank(changed, weights)).toEqual(await selectSeason(changed, weights));
   expect(send).toHaveBeenCalledTimes(1);
+  vi.setSystemTime(Date.now() + hour);
+  send.mockResolvedValueOnce(response([3, 1, 2]));
+  expect((await rank(same, weights)).ranking).toBe("claude");
+  expect(send).toHaveBeenCalledTimes(2);
 });
 
 it("rejects a missing mapping instead of guessing a paid release identity", async () => {
@@ -260,4 +266,171 @@ it("falls back when genre limits leave one previously ranked title and five loca
   expect((await rank(pool.slice(0, 2), taste)).ranking).toBe("claude");
   expect(await rank(pool, taste)).toEqual(await selectSeason(pool, taste));
   expect(send).toHaveBeenCalledTimes(1);
+});
+
+// Keep a separate wildcard so it does not obscure the model order under test.
+function rankedPool(ids: number[]) {
+  return small([...ids, 99]).map((c) => (c.id === 99 ? { ...c, quality: 96 } : c));
+}
+
+it("reuses an unchanged ballot after 61 minutes and a restart until its effective input changes", async () => {
+  const start = Date.now();
+  const choices = rankedPool([1, 2, 3]);
+  send.mockResolvedValueOnce(response([2, 3, 1, 4])).mockResolvedValueOnce(response([3, 2, 1, 4]));
+  const first = await createSeasonRanker(() => db)(choices, weights);
+  expect(first.ranking).toBe("claude");
+  db.$client.close();
+  db = openDatabase(dir);
+  const rank = createSeasonRanker(() => db);
+  vi.setSystemTime(start + hour + 60_000);
+  const trace: RankingTrace = {};
+  expect(await rank(choices, weights, undefined, undefined, trace)).toEqual(first);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect(trace.attempt).toMatchObject({ source: "cached", started: start });
+  expect(trace.attempt).not.toHaveProperty("run");
+  const changed = { "Genre: Adventure": -2 };
+  expect((await rank(choices, changed)).picks.map((p) => p.id)).toEqual([3, 2, 1, 99]);
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("keeps the last validated order through a failed refresh, restart and retry", async () => {
+  const start = Date.now();
+  const choices = rankedPool([1, 2, 3]);
+  const revised = rankedPool([1, 2, 4]);
+  send
+    .mockResolvedValueOnce(response([2, 3, 1, 4]))
+    .mockResolvedValueOnce(new Response(null, { status: 503 }))
+    .mockResolvedValueOnce(response([1, 2, 3, 4]));
+  const rank = createSeasonRanker(() => db);
+  const first = await rank(choices, weights);
+  vi.setSystemTime(start + hour);
+  const trace: RankingTrace = {};
+  const fallback = await rank(revised, weights, undefined, undefined, trace);
+  expect(trace.attempt?.source).toBe("request");
+  expect(trace.attempt?.run).toBeDefined();
+  expect(trace.response).toEqual({ retained: [2, 1, 4] });
+  expect(fallback.ranking).toBe("claude");
+  expect(fallback.picks.map((p) => p.id)).toEqual([2, 1, 4, 99]);
+  db.$client.close();
+  db = openDatabase(dir);
+  const restarted = createSeasonRanker(() => db);
+  vi.setSystemTime(start + 2 * hour - 1);
+  expect(await restarted(revised, weights)).toEqual(fallback);
+  expect((await restarted(small([2, 4, 5]), weights)).ranking).toBe("local");
+  vi.setSystemTime(start + 2 * hour);
+  expect(await restarted(choices, weights)).toEqual(first);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect((await restarted(revised, weights)).picks.map((p) => p.id)).toEqual([1, 2, 4, 99]);
+  expect(send).toHaveBeenCalledTimes(3);
+});
+
+it("serves eligible prior picks during a refresh while identical callers share the new result", async () => {
+  const original = rankedPool([1, 2]);
+  const revised = rankedPool([1, 2, 3]);
+  const rank = createSeasonRanker(() => db);
+  const hold = deferred<Response>();
+  send.mockResolvedValueOnce(response([2, 1, 3])).mockReturnValueOnce(hold.promise);
+  const first = await rank(original, weights);
+  vi.setSystemTime(Date.now() + hour);
+  const a = rank(revised, weights);
+  const b = rank(revised, weights);
+  expect(await rank(original, weights)).toEqual(first);
+  expect((await createSeasonRanker(() => db)(revised, weights)).picks.map((p) => p.id)).toEqual([
+    2, 1, 3, 99,
+  ]);
+  hold.resolve(response([3, 1, 2, 4]));
+  expect(await a).toEqual(await b);
+  expect((await a).picks.map((p) => p.id)).toEqual([3, 1, 2, 99]);
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("refreshes a changed quality score and labels surviving picks as retained on timeout", async () => {
+  const rank = createSeasonRanker(() => db);
+  const choices = rankedPool([1, 2, 3]);
+  send
+    .mockResolvedValueOnce(response([2, 3, 1, 4]))
+    .mockRejectedValueOnce(new DOMException("Timeout", "TimeoutError"));
+  const first = await rank(choices, weights);
+  vi.setSystemTime(Date.now() + hour);
+  const updated = choices.map((c) => ({ ...c, quality: c.quality + 1 }));
+  const trace: RankingTrace = {};
+  const result = await rank(updated, weights, undefined, undefined, trace);
+  expect(send).toHaveBeenCalledTimes(2);
+  expect(trace.response).toEqual({ retained: [2, 3, 1, 4] });
+  expect(result.picks.map((p) => p.id)).toEqual(first.picks.map((p) => p.id));
+  expect(result.picks[0]?.why).toContain("81%");
+  const revisit: RankingTrace = {};
+  expect(
+    await createSeasonRanker(() => db)(updated, weights, undefined, undefined, revisit),
+  ).toEqual(result);
+  expect(revisit.response).toEqual(trace.response);
+  expect(revisit.attempt?.source).toBe("cached");
+  expect(revisit.attempt).not.toHaveProperty("run");
+  const exact: RankingTrace = {};
+  expect(await rank(choices, weights, undefined, undefined, exact)).toEqual(first);
+  expect(exact.response).toEqual([2, 3, 1, 4]);
+  expect(send).toHaveBeenCalledTimes(2);
+  const saved = db.select().from(kv).all();
+  expect(JSON.stringify(saved)).not.toMatch(
+    /fictional|Genre:|Tag:|Adventure|Seed|preferences|candidates/,
+  );
+});
+
+it("keeps the same ballot across reordered disputed starts but refreshes changed evidence", async () => {
+  const rank = createSeasonRanker(() => db);
+  const choices = small([1, 2]);
+  const later = { season: 2, offset: 12 };
+  const earlier = { season: null, offset: 0 };
+  const mapping = (disputedStarts: (typeof later | typeof earlier)[]) =>
+    new Map([
+      [1, { tmdbId: 101, season: null, disputedStarts }],
+      [2, { tmdbId: 102, season: null, disputedStarts: [later, earlier] }],
+    ]);
+  send.mockResolvedValueOnce(response([2, 1])).mockResolvedValueOnce(response([1, 2]));
+  const first = await rank(choices, weights, mapping([later, earlier]));
+  vi.setSystemTime(Date.now() + hour);
+  expect(await rank(choices, weights, mapping([earlier, later]))).toEqual(first);
+  expect(send).toHaveBeenCalledTimes(1);
+  expect((await rank(choices, weights, mapping([earlier, later, later]))).ranking).toBe("claude");
+  expect(send).toHaveBeenCalledTimes(2);
+});
+
+it("recognizes a pre-upgrade ranking with unsorted disputed rows", async () => {
+  const choices = small([1, 2]);
+  const mapping = new Map(
+    choices.map(({ id }) => [
+      id,
+      {
+        tmdbId: id + 100,
+        season: null,
+        disputedStarts: [
+          { season: 2, offset: 12 },
+          { season: 2, offset: 0 },
+        ],
+      },
+    ]),
+  );
+  const digest = (parts: object) =>
+    createHash("sha256").update(JSON.stringify(parts)).digest("hex");
+  const season = { year: 2026, name: "FALL" } as const;
+  const first = await selectSeason(choices, weights, (input, ids) => {
+    const slots = ids.map((id) =>
+      digest([season.year, season.name, id, coordinates(mapping.get(id))]),
+    );
+    const fingerprint = digest([rankingApiVersion, rankingBody(input), slots]);
+    const order = [2, 1];
+    const value = JSON.stringify({ started: Date.now() - hour, fingerprint, order });
+    db.insert(kv)
+      .values([
+        { key: "discover/ranking", value },
+        {
+          key: "discover/ranking/slots",
+          value: JSON.stringify({ proof: digest([value, slots]), slots }),
+        },
+      ])
+      .run();
+    return Promise.resolve(order);
+  });
+  expect(await createSeasonRanker(() => db)(choices, weights, mapping, season)).toEqual(first);
+  expect(send).not.toHaveBeenCalled();
 });

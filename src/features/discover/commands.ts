@@ -6,7 +6,7 @@ import { tmdbConfigured } from "../../integrations/tmdb/client";
 import { getDatabase } from "../../db/client";
 import { registerIssue, recordView, viewInput } from "./measurement/exposure";
 import { z } from "zod";
-import { getArchive } from "./archive-server";
+import { publishArchive } from "./archive-server";
 import { getDiscover, dismissPick, addDiscoverPick } from "./server";
 import { nextAiring } from "./spotlight";
 import { editionSnapshot } from "./revision";
@@ -43,21 +43,7 @@ export const discover = createServerFn({ method: "GET" }).handler(async () => {
   };
 });
 export const archive = createServerFn({ method: "GET" }).handler(async () => {
-  const expected = interval("archive");
-  const cards = await getArchive();
-  if (expected) {
-    try {
-      const archiveIssue = registerIssue(getDatabase(), cards, "archive", Date.now(), { expected });
-      if (archiveIssue) {
-        const archiveInteractions = interval("interactions") === expected;
-        return cards.map((card) => ({ ...card, archiveIssue, archiveInteractions }));
-      }
-    } catch {
-      if (interval("archive") === expected) researchGap();
-      console.warn("Discover measurement unavailable for this archive");
-    }
-  }
-  return cards;
+  return publishArchive();
 });
 export const reportView = createServerFn({ method: "POST" })
   .validator(viewInput)

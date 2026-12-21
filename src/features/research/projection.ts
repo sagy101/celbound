@@ -83,6 +83,7 @@ export async function project(db: DatabaseSync, period: Interval, now: number) {
     if (
       ranking.kind !== "ranking" ||
       provider.kind !== "provider" ||
+      provider.provider !== "anilist" ||
       ranking.cutoff < period.since ||
       ranking.cutoff > publishedAt
     )

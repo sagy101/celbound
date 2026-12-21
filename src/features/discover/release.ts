@@ -8,8 +8,8 @@ export function coordinates(link: TvMapping | undefined) {
   return JSON.stringify({ tmdbId, season, offset, malId, disputedStarts });
 }
 
-// Only comparisons ignore the order of disputed rows. Keep persisted pointers and
-// ranking fingerprints byte-for-byte compatible with earlier releases.
+// Dismissal pointers still use the original order. Comparisons and new
+// ranking fingerprints ignore the order of disputed rows.
 const dispute = z.object({
   disputedStarts: z.array(z.object({ season: z.int().nullable(), offset: z.int() })),
 });
@@ -30,7 +30,7 @@ export function matchesCoordinates(expected: string | undefined, current: TvMapp
   return coordinates(previous) === expected && sameRelease(previous, current);
 }
 
-function comparable(link: TvMapping | undefined) {
+export function comparable(link: TvMapping | undefined) {
   if (!link?.disputedStarts) return coordinates(link);
   const disputedStarts = link.disputedStarts.toSorted((a, b) =>
     a.season === b.season ? a.offset - b.offset : (a.season ?? -Infinity) - (b.season ?? -Infinity),

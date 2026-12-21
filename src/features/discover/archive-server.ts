@@ -1,3 +1,8 @@
+import { randomUUID } from "node:crypto";
+import { getDatabase } from "../../db/client";
+import { interval, researchGap } from "../research/store.server";
+import { recordArchiveDetails } from "../research/providers.server";
+import { registerIssue } from "./measurement/exposure";
 import { watchCutoff } from "./watch-cutoff";
 import { withContext } from "../../domain/taste/profile";
 import { animeByIds, calendarSeasons } from "../../integrations/anilist/client";
@@ -51,7 +56,7 @@ function relationships(
 
 // This second read shares the seasonal and watched pages. Only the archive
 // shortlist needs another catalog page. No model calls or seasonal publication.
-export async function getArchive(): Promise<DiscoverCard[]> {
+export async function getArchive(observe?: (rows: Anime[]) => void): Promise<DiscoverCard[]> {
   const previous = archivePublicationId();
   const now = new Date();
   const [, current, next] = await publicCatalog(calendarSeasons(now));
@@ -92,6 +97,42 @@ export async function getArchive(): Promise<DiscoverCard[]> {
       if (!targets.some((item) => item.id === id)) targets.push(target);
     }
     rememberArchive(targets);
+    if (observe) {
+      const rowsById = new Map(eligible.map((row) => [row.id, row]));
+      observe(cards.flatMap((card) => rowsById.get(card.id) ?? []));
+    }
     return cards;
   });
+}
+
+// Bind evidence to this exact draw. Never serialize provider details on a card.
+export async function publishArchive(): Promise<DiscoverCard[]> {
+  const expected = interval("archive");
+  const details = expected && interval("providers") === expected;
+  let catalog: Anime[] = [];
+  const cards = await getArchive(
+    details
+      ? (rows) => {
+          catalog = rows;
+        }
+      : undefined,
+  );
+  if (expected) {
+    try {
+      const publication = randomUUID();
+      const archiveIssue = registerIssue(getDatabase(), cards, "archive", Date.now(), {
+        expected,
+        publication,
+      });
+      if (archiveIssue) {
+        if (details) recordArchiveDetails(publication, catalog, expected);
+        const archiveInteractions = interval("interactions") === expected;
+        return cards.map((card) => ({ ...card, archiveIssue, archiveInteractions }));
+      }
+    } catch {
+      if (interval("archive") === expected) researchGap();
+      console.warn("Discover measurement unavailable for this archive");
+    }
+  }
+  return cards;
 }

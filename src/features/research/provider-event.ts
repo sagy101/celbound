@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { animeTraits } from "../../integrations/anilist/traits.ts";
 
 const id = z.int().positive();
 const count = z.int().nonnegative();
@@ -25,6 +26,14 @@ const details = {
   score: z.number().min(0).max(10).nullable(),
   votes: count.nullable(),
 };
+// Keep the date as precise as the catalog allows.
+const releaseDate = z
+  .union([z.iso.date(), z.string().regex(/^\d{4}(?:-(?:0[1-9]|1[0-2]))?$/u)])
+  .refine((date) => !date.startsWith("0000"));
+const releaseMetadata = z.strictObject({
+  releaseDate: releaseDate.nullable(),
+  traits: animeTraits.optional(),
+});
 const candidate = z.strictObject({
   animeId: id,
   title,
@@ -34,6 +43,8 @@ const candidate = z.strictObject({
   scoreObservedAt: count.nullable(),
   votes: z.null(),
   popularity: count.nullable(),
+  // Older seasonal observations omit the release evidence.
+  ...releaseMetadata.partial().shape,
 });
 
 export const providerEvent = z.discriminatedUnion("provider", [
@@ -52,6 +63,17 @@ export const providerEvent = z.discriminatedUnion("provider", [
           row.scoreObservedAt === null || (row.score !== null && row.scoreObservedAt <= observedAt),
       ),
     ),
+  z.strictObject({
+    kind: z.literal("provider"),
+    provider: z.literal("anilist-archive"),
+    section: z.literal("archive"),
+    issue: z.uuid(),
+    observedAt: count,
+    candidates: z
+      .array(releaseMetadata.extend({ animeId: id }))
+      .min(1)
+      .max(50),
+  }),
   z
     .strictObject({
       kind: z.literal("provider"),

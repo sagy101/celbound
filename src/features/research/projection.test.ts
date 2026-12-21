@@ -21,20 +21,20 @@ import { digest, freeze, prepare, readFrozen } from "../discover/evaluation/snap
 import { project } from "./projection";
 import { rotateBinding } from "./binding";
 import type { ResearchControl } from "./model";
-import type { RankingEvent } from "./ranking-event";
+import { rankingEvent, type RankingEvent } from "./ranking-event";
 import type { ReplayEvent } from "./replay-event";
 import type { ProviderEvent } from "./provider-event";
 
 const day = 86400000;
 const start = Date.now() - 35 * day;
-async function edition(title: number, index = title, since = start) {
+async function edition(title: number, index = title, since = start, size = 2) {
   const cutoff = since + 10 * index,
     publishedAt = cutoff + 1,
     issue = randomUUID();
-  const candidates = [1, 2].map((i) => ({
+  const candidates = Array.from({ length: size }, (_, n) => n + 1).map((i) => ({
     id: 10 * title + i,
     tmdbId: 100 * title + i,
-    genres: ["Quiet"],
+    genres: size > 2 ? ["Genre " + String(i)] : ["Quiet"],
     features: { "Tag: Quiet": 1 },
     quality: 60 + i,
     popularity: 100 + i,
@@ -190,6 +190,67 @@ function fixture() {
   }
   return { period, run, out, db };
 }
+
+it("keeps the six-pick baseline while projecting older and multi-spread publications", async () => {
+  const { period, db } = fixture();
+  const { add, p, write } = period();
+  p.archive = true;
+  add(await edition(1));
+  const row = await edition(2, 2, start, 18);
+  const evidence = {
+    releaseDate: "2026-10",
+    traits: {
+      styleTags: ["CGI"],
+      studioIds: [91],
+      authorIds: [75],
+      compositionIds: [76],
+      screenplayIds: [77],
+    },
+  } satisfies Pick<(typeof row.provider.candidates)[number], "releaseDate" | "traits">;
+  row.provider.candidates = row.provider.candidates.map((c) => ({ ...c, ...evidence }));
+  write(
+    {
+      kind: "provider",
+      provider: "anilist-archive",
+      section: "archive",
+      issue: randomUUID(),
+      observedAt: row.at,
+      candidates: [{ animeId: 82, ...evidence }],
+    } satisfies ProviderEvent,
+    row.at,
+    "providers",
+  );
+  const { ranking, replay } = row;
+  ranking.policy = 2;
+  const byId = new Map(ranking.catalog.map((c) => [c.animeId, c.tmdbId]));
+  ranking.generated = [
+    ...ranking.local,
+    ...ranking.pool.filter((id) => !ranking.local.includes(id)),
+  ];
+  ranking.picks = ranking.generated.map((animeId) => {
+    const tmdbId = byId.get(animeId);
+    if (!tmdbId) throw Error("Expected release");
+    return { animeId, tmdbId, wildcard: false };
+  });
+  add(row);
+  const { summary, files } = await project(db, p, Date.now());
+  expect(summary.included).toBe(2);
+  expect(files?.["manifest.json"]).not.toMatch(/styleTags|releaseDate|CGI|studioIds|authorIds/);
+  expect(replay.local).toEqual(ranking.generated.slice(0, 6));
+  const removed = ranking.generated.slice(0, 1);
+  expect(
+    rankingEvent.safeParse({ ...ranking, stale: removed, picks: ranking.picks.slice(1) }).success,
+  ).toBe(true);
+  for (const invalid of [
+    { policy: 1 },
+    { generated: [...ranking.generated, 999], stale: [999] },
+    { local: ranking.generated },
+    { picks: ranking.picks.toReversed() },
+    { stale: removed },
+    { generated: [11, 11], stale: [11], picks: [] },
+  ])
+    expect(rankingEvent.safeParse({ ...ranking, ...invalid }).success).toBe(false);
+});
 
 it("freezes the first twenty distinct ordered inputs without opening outcomes or later companions", async () => {
   const { period, run, out } = fixture();

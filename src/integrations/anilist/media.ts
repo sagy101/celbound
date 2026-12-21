@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { releaseTraits, staffConnection } from "./traits";
+
 const date = z
   .object({
     year: z.int().nullable(),
@@ -20,9 +22,17 @@ const media = z.object({
   title: z.object({ english: z.string().nullable(), romaji: z.string() }),
   genres: z.array(z.string()),
   tags: z.array(
-    z.object({ name: z.string(), rank: z.number(), isMediaSpoiler: z.boolean().nullable() }),
+    z.object({
+      name: z.string(),
+      rank: z.number().nullable(),
+      isMediaSpoiler: z.boolean().nullable(),
+      isGeneralSpoiler: z.boolean().nullish(),
+    }),
   ),
-  studios: z.object({ nodes: z.array(z.object({ name: z.string() })) }),
+  studios: z.object({
+    nodes: z.array(z.object({ name: z.string(), id: z.int().positive().nullish().catch(null) })),
+  }),
+  staff: staffConnection.nullish(),
   source: z.string().nullable(),
   format: z.string().nullable(),
   episodes: z.int().nullable(),
@@ -58,14 +68,22 @@ const media = z.object({
 export const mediaSchema = media.transform((m) => {
   const features: Record<string, number> = {};
   for (const g of m.genres) features["Genre: " + g] = 1;
-  for (const t of m.tags)
-    if (!t.isMediaSpoiler && t.rank >= 50) features["Tag: " + t.name] = t.rank / 100;
+  const labels = new Set<string>();
+  for (const t of m.tags) {
+    if (t.rank === null || t.rank < 50 || t.isMediaSpoiler) continue;
+    features["Tag: " + t.name] = t.rank / 100;
+    // Visible labels require explicit spoiler information, even on older catalog rows.
+    if (t.rank <= 100 && t.isMediaSpoiler === false && t.isGeneralSpoiler === false)
+      labels.add(t.name);
+  }
   for (const studio of m.studios.nodes) features["Studio: " + studio.name] = 0.6;
   if (m.source) features["Source: " + m.source] = 0.4;
   if (m.format) features["Format: " + m.format] = 0.25;
   if (m.episodes)
     features["Length: " + (m.episodes <= 13 ? "short" : m.episodes <= 26 ? "medium" : "long")] =
       0.35;
+  const safeTags = [...labels];
+  const traits = releaseTraits(safeTags, m.studios.nodes, m.staff);
   const id = m.trailer?.id;
   const trailer =
     id && m.trailer?.site === "youtube" && /^[\w-]{11}$/.test(id)
@@ -78,6 +96,8 @@ export const mediaSchema = media.transform((m) => {
     title: m.title.english ?? m.title.romaji,
     originalTitle: m.title.romaji,
     genres: m.genres,
+    ...(safeTags.length ? { safeTags } : {}),
+    ...(traits ? { traits } : {}),
     features,
     quality: m.averageScore ?? 0,
     popularity: m.popularity,

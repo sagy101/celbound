@@ -17,6 +17,19 @@ function title(value?: string | null) {
   return providerTitle.safeParse(value).data ?? null;
 }
 
+// A single release can have a different age at each exposure.
+function premiere({ year, month, day }: Anime["date"]) {
+  if (year === null) return null;
+  let date = String(year).padStart(4, "0");
+  if (month === null) return date;
+  date += "-" + String(month).padStart(2, "0");
+  return day === null ? date : date + "-" + String(day).padStart(2, "0");
+}
+
+function releaseEvidence(row: Anime) {
+  return { releaseDate: premiere(row.date), ...(row.traits ? { traits: row.traits } : {}) };
+}
+
 export function recordSeasonal(
   issue: string,
   catalog: Anime[],
@@ -31,6 +44,7 @@ export function recordSeasonal(
         const score = row.quality > 0 && row.quality <= 100 ? row.quality : null;
         return {
           animeId: row.id,
+          ...releaseEvidence(row),
           title: title(row.title),
           originalTitle: title(row.originalTitle),
           synopsis: null,
@@ -54,7 +68,22 @@ export function recordSeasonal(
   );
 }
 
-type Details = Exclude<ProviderEvent, { provider: "anilist" }>;
+export function recordArchiveDetails(issue: string, catalog: Anime[], expected: string) {
+  return record(
+    "providers",
+    () => ({
+      kind: "provider",
+      provider: "anilist-archive",
+      section: "archive",
+      issue,
+      observedAt: Date.now(),
+      candidates: catalog.map((row) => ({ animeId: row.id, ...releaseEvidence(row) })),
+    }),
+    expected,
+  );
+}
+
+type Details = Extract<ProviderEvent, { provider: "tmdb" | "mal" }>;
 const observation = z.object({ payload: providerEvent });
 // Coalesce repeated reads only within a short window. No persistent side index or full history scan.
 function changed(row: Details, expected: string | null) {

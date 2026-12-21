@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { seasonLimit, spreadSize } from "../discover/themes.ts";
 import { rankingRun } from "../../integrations/anthropic/usage.ts";
 
 const id = z.int().positive();
@@ -22,7 +23,7 @@ const candidate = z.strictObject({
 });
 
 // Trait indices have meaning only within one publication. No dictionary, prose or source scores.
-export const rankingEvent = z.strictObject({
+const publication = z.strictObject({
   kind: z.literal("ranking"),
   issue: z.uuid(),
   edition: digest.nullable(),
@@ -34,19 +35,20 @@ export const rankingEvent = z.strictObject({
     .string()
     .regex(/^[a-zA-Z0-9._+-]{1,80}$/)
     .nullable(),
-  policy: z.literal(1),
+  policy: z.literal([1, 2]),
   catalog: z.array(candidate),
   weights: z.array(token),
   context: z.array(token),
   preferences: z.array(token).max(16),
   pool: z.array(id),
   stale: z.array(id),
-  local: z.array(id),
+  // Both policies preserve the original single-spread comparison in replay.
+  local: z.array(id).max(spreadSize),
   slots: z.array(id).max(30),
-  generated: z.array(id),
+  generated: z.array(id).max(seasonLimit),
   ranking: rank,
   served: rank,
-  picks: z.array(pick),
+  picks: z.array(pick).max(seasonLimit),
   sequels: z.array(pick),
   upcoming: z.array(pick),
   attempt: z
@@ -63,5 +65,17 @@ export const rankingEvent = z.strictObject({
     })
     .refine((attempt) => !attempt.run || attempt.source === "request")
     .nullable(),
+});
+
+// A later spread is a publication, never proof the reader saw a card.
+// Preserve older evidence and validate the expanded order after late exclusions.
+export const rankingEvent = publication.refine(({ policy, generated, picks, stale }) => {
+  if (policy === 1) return generated.length <= spreadSize && picks.length <= spreadSize;
+  const published = generated.filter((id) => !stale.includes(id));
+  return (
+    new Set(generated).size === generated.length &&
+    published.length === picks.length &&
+    picks.every((pick, i) => pick.animeId === published[i])
+  );
 });
 export type RankingEvent = z.infer<typeof rankingEvent>;

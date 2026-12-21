@@ -1,0 +1,170 @@
+.season-bookmarks {
+  display: flex;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+  gap: 3px;
+}
+.season-bookmarks button {
+  background: var(--line);
+  border: 0;
+  min-height: 44px;
+  padding: 6px var(--space-4);
+  color: var(--paper);
+  font: 700 var(--body)/1.2 var(--ui);
+  white-space: nowrap;
+  clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+}
+.season-bookmarks button[aria-selected="true"] {
+  color: var(--ink);
+  background: var(--theme-tint);
+  font-weight: 900;
+  box-shadow: inset 0 3px var(--paper);
+}
+.season-bookmarks button[aria-selected="true"]::before {
+  content: "";
+  display: inline-block;
+  vertical-align: baseline;
+  width: 10px;
+  height: 0.9em;
+  margin-right: 7px;
+  background: var(--ink);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 75%, 0 100%);
+}
+.season-bookmarks button:focus-visible {
+  outline-offset: -5px;
+}
+.season-bookmarks button[aria-selected="true"]:focus-visible {
+  outline-color: var(--ink);
+}
+.season-mast {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto clamp(120px, 34%, 180px);
+  align-items: center;
+  min-height: clamp(72px, 13vw, 84px);
+  container-type: inline-size;
+  color: var(--ink);
+  background: var(--theme-tint);
+  margin-bottom: var(--space-4);
+  box-shadow:
+    0 3px var(--ink),
+    0 4px var(--theme-tint);
+}
+.season-mast:has(button) {
+  user-select: none;
+}
+[data-unzoomed] .season-mast:has(button) {
+  touch-action: pan-y pinch-zoom;
+}
+.season-label {
+  min-width: 0;
+  padding: var(--space-2) var(--space-3);
+  overflow-wrap: anywhere;
+  font: 500 var(--caption)/1.4 var(--mono);
+}
+.season-label b {
+  display: block;
+  font: 400 clamp(1rem, 3vw, 1.75rem)/1.1 var(--display);
+  letter-spacing: -0.02em;
+}
+.season-label span {
+  display: inline-block;
+  padding: 1px 7px;
+  margin-top: var(--space-1);
+  color: var(--theme-tint);
+  background: var(--ink);
+}
+.season-mast button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  border: 2px solid;
+}
+.season-mast button + button {
+  border-left-width: 0;
+}
+.season-mast button:focus-visible {
+  outline-color: var(--ink);
+  outline-offset: -6px;
+}
+.season-mast button:is(:active, :hover) {
+  color: var(--paper);
+  background: var(--ink);
+}
+.season-mast button:hover:focus-visible {
+  outline-color: var(--paper);
+}
+.season-print {
+  grid-column: 4;
+  position: relative;
+  align-self: stretch;
+  overflow: hidden;
+  clip-path: polygon(18px 0, 100% 0, 100% 100%, 4px 100%);
+  background: var(--ink);
+}
+.season-print svg {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(21px 0, 100% 0, 100% 100%, 7px 100%);
+}
+.season-label strong {
+  font: 400 1.3em/1 var(--display);
+}
+@container (max-width: 31rem) {
+  .season-label b {
+    display: none;
+  }
+  .season-label span {
+    font-size: 1rem;
+    margin: 0;
+    padding: 5px 8px;
+  }
+}
+@container (max-width: 17rem) {
+  .season-label span {
+    font-size: 0.75rem;
+    padding: 4px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .season-mast {
+    transition: background-color 180ms ease-out;
+  }
+  .season-label span {
+    animation: ink-number 190ms ease-out;
+  }
+  @keyframes ink-number {
+    from {
+      transform: rotate(-6deg) scale(1.15);
+    }
+  }
+  .season-bookmarks button {
+    transition: background-color 160ms ease-out;
+  }
+  .season-bookmarks button[aria-selected="true"]::before {
+    transform-origin: top;
+    animation: mark-theme 200ms ease-out;
+  }
+  .season-print svg {
+    transform: translateX(calc(var(--pull, 0px) * 0.6));
+    transition: transform 170ms ease-out;
+  }
+  .season-mast[style*="--pull"] svg {
+    transition: none;
+  }
+  @keyframes mark-theme {
+    from {
+      transform: scaleY(0.2);
+    }
+  }
+}
+@media (forced-colors: active) {
+  .season-bookmarks button[aria-selected="true"] {
+    border-bottom: 4px solid Highlight;
+  }
+}

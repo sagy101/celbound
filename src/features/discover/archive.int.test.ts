@@ -11,7 +11,9 @@ import { hashPassphrase } from "../../lib/passphrase";
 import { setFinishVote } from "../show/finish-votes";
 import { setEpisodeWatched } from "../show/server";
 import { loadIdMap } from "../../integrations/idmap/client";
-import { getArchive } from "./archive-server";
+import { researchEvent } from "../research/events";
+import { changeResearch, researchStatus } from "../research/store.server";
+import { getArchive, publishArchive } from "./archive-server";
 import { currentProfile, rememberArchive, rememberCard } from "./state";
 import { addDiscoverPick, dismissPick, getDiscover } from "./server";
 import fall from "../../../tests/fixtures/discover/fall.json";
@@ -150,6 +152,40 @@ function catalog(
   vi.stubGlobal("fetch", transport);
   return { batches, model, mapping };
 }
+
+it("ties release evidence only to the published archive after both choices", async () => {
+  catalog([[100, 101, 102]], [series(100), series(101), series(102)]);
+  track(101);
+  changeResearch({
+    action: "start",
+    revision: researchStatus().revision,
+    days: 90,
+    archive: true,
+    interactions: false,
+    providers: true,
+  });
+  const cards = await publishArchive();
+  expect(cards[0]?.archiveIssue).toBeTruthy();
+  const saved = getDatabase()
+    .$client.prepare<[], { value: string }>(
+      "SELECT value FROM kv WHERE key GLOB 'research/event/*' ORDER BY rowid",
+    )
+    .all()
+    .map(({ value }) => researchEvent.parse(JSON.parse(value)).payload);
+  const printed = saved.find((row) => row.kind === "exposure");
+  expect(printed).toMatchObject({ section: "archive", observation: { type: "published" } });
+  if (printed?.kind !== "exposure") throw Error("Missing publication");
+  expect(saved.filter((row) => row.kind === "provider")).toMatchObject([
+    {
+      issue: printed.issue,
+      section: "archive",
+      provider: "anilist-archive",
+      candidates: cards.map((card) => ({ animeId: card.id, releaseDate: "1984-04-05" })),
+    },
+  ]);
+  expect(cards.map((c) => c.id).sort()).toEqual([100, 102]);
+  expect(JSON.stringify(cards)).not.toContain("releaseDate");
+});
 
 it("ranks old fan links by taste, keeps seasonal slots actionable and leaves the paid window free", async () => {
   const longRunning = {

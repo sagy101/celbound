@@ -2,6 +2,7 @@ import { hiddenPicks, release } from "./release";
 import { discoverCard } from "./discover-card";
 import type { Candidate } from "../../domain/recommend/rank";
 import type { RankingTrace } from "./season-selection";
+import { seasonLimit } from "./themes";
 import { rankSeason } from "./model-ranking";
 import type { Features } from "../../domain/taste/profile";
 import type { calendarSeasons } from "../../integrations/anilist/client";
@@ -102,11 +103,18 @@ export async function makeEdition(
       dismissed: hidden,
     });
   }
-  const selection = await rankSeason(candidates, weights, mapping, season, trace);
+  const selection = await rankSeason(candidates, weights, mapping, season, trace, seasonLimit);
   const picks = selection.picks.flatMap((p) => {
     const c = cards.get(p.id);
     if (!c) return [];
-    return [creditFan({ ...c, ...p }, recommended.get(p.id), votes)];
+    const localFill = selection.retained && !selection.retained.has(p.id);
+    return [
+      creditFan(
+        { ...c, ...p, ...(localFill && { localFill: true as const }) },
+        recommended.get(p.id),
+        votes,
+      ),
+    ];
   });
   const upcoming = next
     .filter(fresh)

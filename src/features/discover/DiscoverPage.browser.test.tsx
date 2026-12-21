@@ -788,3 +788,21 @@ it("keeps keyboard turns usable when a background save retires the focused story
   await userEvent.keyboard("{Escape}");
   await expect.element(page.getByRole("link", { name: next.title, exact: true })).toHaveFocus();
 });
+
+it("does not credit a spread of local additions to Claude", async () => {
+  const picks = Array.from({ length: 12 }, (_, i) => ({
+    ...pick,
+    title: "Winter " + String(i + 1),
+    id: i + 10,
+    tmdbId: i + 100,
+    ...(i >= 6 && { localFill: true as const }),
+  }));
+  show({ ...data, ranking: "claude", picks }, vi.fn<AddPick>(), () => Promise.resolve());
+  const badge = page.getByText("Ranked with Claude", { exact: true });
+  await expect.element(badge).toBeVisible();
+  await page.getByRole("button", { name: "Next spread" }).click();
+  await expect
+    .element(page.getByRole("heading", { name: "Winter 7", exact: true }))
+    .toBeInTheDocument();
+  await expect.element(badge).not.toBeInTheDocument();
+});

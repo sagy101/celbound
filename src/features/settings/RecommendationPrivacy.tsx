@@ -95,6 +95,7 @@ function Disclosure({
             <p>Your votes and “Not interested” shape future picks even when measurement is off.</p>
             <p>
               When enabled, Claude can rank seasonal picks at most once an hour across your devices.
+              Celbound reuses a successful ranking while its inputs stay the same.
             </p>
           </>
         )}
