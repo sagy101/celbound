@@ -9,7 +9,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 it("only sends closed labels for an ambiguous choice, never the source page", async () => {
-  const request = vi.fn(() =>
+  const request = vi.fn<typeof fetch>(() =>
     Promise.resolve(
       Response.json({ stop_reason: "end_turn", content: [{ type: "text", text: '{"slot":1}' }] }),
     ),
@@ -24,6 +24,12 @@ it("only sends closed labels for an ambiguous choice, never the source page", as
   expect(request).not.toHaveBeenCalled();
   expect(await chooseForm(forms, signal)).toBe(0);
   expect(request).toHaveBeenCalledOnce();
+  const body = request.mock.calls[0]?.[1]?.body;
+  if (typeof body !== "string") throw Error("Missing setup request");
+  expect(JSON.parse(body)).toMatchObject({
+    model: "claude-haiku-5-5",
+    output_config: { effort: "high" },
+  });
   request.mockResolvedValueOnce(
     Response.json({ stop_reason: "end_turn", content: [{ type: "text", text: '{"slot":3}' }] }),
   );

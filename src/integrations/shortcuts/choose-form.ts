@@ -33,7 +33,7 @@ export async function chooseForm(options: string[], signal: AbortSignal): Promis
         model: "claude-haiku-5-5",
         max_tokens: 64,
         thinking: { type: "disabled" },
-        output_config: { format, effort: "low" },
+        output_config: { format, effort: "high" },
         system:
           "Choose the search form for TV series and episodes. Prefer a dedicated series search over generic search. Return its one-based slot. Use 0 when unsure.",
         messages: [

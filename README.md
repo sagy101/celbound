@@ -232,7 +232,7 @@ Your library and watch history live in SQLite on your server. Keep backups priva
 
 Budget for hosting, storage and backups. When Discover is enabled, your server ranks picks locally by default. Setting `Claude_API_KEY` allows paid ranking requests to Anthropic. For seasonal picks, each library gets at most one Claude ranking attempt per hour across all devices. Failed attempts count. Another visit can reuse the last successful order even after a restart or an hour away. New releases, changes in taste, updated catalog data or a new ranking configuration can justify a fresh request. Titles you add or dismiss leave the eligible pool immediately. The requests include weighted preferences, candidate traits and a numeric quality signal. These inputs can reveal your tastes. Leave it unset unless you have permission to send that data and have reviewed spending limits.
 
-The same key can enable **Try paid AI** when a site has several possible search forms, even with Discover off. Each tap can incur a separate charge outside the ranking cooldown. Celbound sends Anthropic only predefined form hints and numbered choices. Site names, URLs, page text and viewing history stay out of this request. Ordinary shortcut setup and episode matching run without AI.
+The same key can enable **Try paid AI** when a site has several possible search forms, even with Discover off. Each tap can make one Claude Haiku 5.5 request at high effort, charged separately from the ranking cooldown. Celbound sends Anthropic only predefined form hints and numbered choices. Site names, URLs, page text and viewing history stay out of this request. Ordinary shortcut setup and episode matching run without AI.
 
 ### Try Discover with fictional data
 
