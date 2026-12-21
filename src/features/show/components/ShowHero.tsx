@@ -19,6 +19,7 @@ export function ShowHero({
   finish,
   streaming,
   readTrailer,
+  edition,
 }: {
   show: LibraryShow;
   next: LibraryEpisode | undefined;
@@ -29,6 +30,7 @@ export function ShowHero({
   finish?: Ballot | undefined;
   streaming?: ReactNode;
   readTrailer?: ReadTrailer | undefined;
+  edition?: ReactNode;
 }) {
   const bind = useEpisodePress(pending, next && [next], show);
   const hasMedia = Boolean(streaming) || Boolean(readTrailer);
@@ -62,6 +64,7 @@ export function ShowHero({
           <h2 tabIndex={-1}>{show.name}</h2>
           {metadata && <p className="show-metadata">{metadata}</p>}
         </div>
+        {edition}
         {(hasAbout || hasMedia) && (
           <div className="show-info">
             {hasAbout && (

@@ -1,3 +1,5 @@
+import { rankingQuality } from "../../domain/recommend/quality";
+import { recentRating, rememberRating, type ScoreCutoff } from "./ranking-scores";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { cachedAnime } from "../../integrations/anilist/client";
@@ -60,6 +62,27 @@ export function sectionRatingKey(key: string, section: "seasonal" | "archive") {
     .digest("hex");
 }
 
+// Ranking never requests a score. Recheck both the offered and current edition
+// before using a prior observation, including when an older tab refreshed it.
+export function rankingSignals(
+  anime: Anime,
+  mapping: TvMapping | undefined,
+  section: "seasonal" | "archive",
+  cutoff?: ScoreCutoff,
+) {
+  if (!cutoff || !process.env.MAL_CLIENT_ID?.trim()) return;
+  const entry = recentRating(anime.id, cutoff);
+  if (!entry) return;
+  const match = releaseMatch(anime, mapping);
+  if (match.kind !== "candidate" || sectionRatingKey(match.key, section) !== entry.key) return;
+  const latest = cachedAnime(anime.id);
+  if (!latest) return;
+  const current = releaseMatch(latest, latestVerifiedIdMap()?.get(anime.id));
+  if (current.kind !== "candidate" || current.key !== match.key) return;
+  const { mean, votes } = entry.score;
+  return { rankingQuality: rankingQuality(mean, votes), rankingMal: entry.score };
+}
+
 export async function releaseRating(animeId: number, tmdbId: number, ratingKey: string) {
   if (!process.env.MAL_CLIENT_ID?.trim() || !cachedAnime(animeId)) return null;
   const expected = interval("providers");
@@ -96,6 +119,10 @@ export async function releaseRating(animeId: number, tmdbId: number, ratingKey: 
   const rating = await ratingFor(release, includeSynopsis ? capture : undefined);
   // Either the crosswalk or the anime listing can change while MAL is responding.
   if (!current()) return null;
+  // A joined reader can display the result but cannot carry an earlier
+  // interval's score into a new research ballot. Only the initiator observes it.
+  if (section && interval("providers") === expected && (!rating || !includeSynopsis || observed))
+    rememberRating(animeId, ratingKey, rating, expected);
   if (observed && section) recordMal(release, animeId, tmdbId, section, observed, expected);
   return rating;
 }

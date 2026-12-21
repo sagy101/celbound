@@ -1,0 +1,68 @@
+import { eq } from "drizzle-orm";
+import { getDatabase } from "../../db/client";
+import { shows, episodes } from "../../db/schema";
+import { matchEpisode } from "../../integrations/shortcuts/match";
+import { normalizeEpisodeName } from "../../integrations/shortcuts/episode-name";
+import { getPreferences } from "../settings/preferences.server";
+import type { Shortcut, ShortcutTarget, Resolution } from "../../lib/shortcut";
+import { searchLink } from "../../lib/shortcut-url";
+
+export function enrichTarget(target: ShortcutTarget, db = getDatabase()): ShortcutTarget {
+  if (!target.showId) return target;
+  const show = db
+    .select({ name: shows.name, original: shows.originalName })
+    .from(shows)
+    .where(eq(shows.tmdbId, target.showId))
+    .get();
+  if (show?.name.trim() !== target.title.trim()) return target;
+  const original = show.original.trim();
+  const aliases = original && original !== target.title && original.length <= 500 ? [original] : [];
+  const name = target.name && normalizeEpisodeName(target.name);
+  const repeatedName =
+    !!name &&
+    db
+      .select({
+        name: episodes.name,
+        season: episodes.seasonNumber,
+        episode: episodes.episodeNumber,
+      })
+      .from(episodes)
+      .where(eq(episodes.showId, target.showId))
+      .all()
+      .some(
+        (r) =>
+          (r.season !== target.season || r.episode !== target.episode) &&
+          normalizeEpisodeName(r.name) === name,
+      );
+  return { ...target, aliases, repeatedName };
+}
+
+export async function resolveShortcut(
+  id: string,
+  target: ShortcutTarget,
+  expected: Pick<Shortcut, "origin" | "search" | "mode">,
+  signal: AbortSignal,
+  db = getDatabase(),
+): Promise<Resolution> {
+  function current() {
+    return getPreferences(db).shortcuts?.find(
+      (s) =>
+        s.id === id &&
+        s.origin === expected.origin &&
+        s.search === expected.search &&
+        s.mode === expected.mode,
+    );
+  }
+  const changed: Resolution = { kind: "changed", links: [] };
+  const service = current();
+  if (!service) return changed;
+  const result = await matchEpisode(
+    service,
+    enrichTarget(target, db),
+    AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+  );
+  if (!current()) return changed;
+  return (
+    result ?? { kind: "search", links: [{ href: searchLink(service, target), label: "Search" }] }
+  );
+}

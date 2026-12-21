@@ -103,10 +103,12 @@ TMDB_API_TOKEN=replace-with-your-read-access-token
 | --- | --- |
 | `TMDB_API_TOKEN` | Search the remote catalog, add shows and refresh metadata. Search terms and metadata requests go to TMDB. |
 | `ANILIST_ENABLED=1` | Enable AniList recommendations and airing times only if you have permission. |
-| `MAL_CLIENT_ID` | Request MyAnimeList scores for matching releases in Discover. |
+| `MAL_CLIENT_ID` | With AniList enabled, check [scores](../README.md#scores-and-content-labels) on visible Discover cards, stories and saved seasons. Use the app’s client ID alone. |
 | `WIKIDATA_CONTACT_URL` | Use a public HTTPS project support URL for [Wikidata series links](wikidata.md). |
-| `Claude_API_KEY` | Allow paid ranking in Discover. This sends preference weights and candidate features to Anthropic. |
+| `Claude_API_KEY` | Allow paid Discover ranking using preference weights and candidate features. Also allow [paid setup help](../README.md#provider-costs) on request, even with Discover off. |
 | `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Set all four together only for a dedicated private backup destination. Storage and requests may incur charges. Never share a replica between installs. |
+
+Configure [My shortcuts](../README.md#my-shortcuts) in Settings. No key or container restart is required for ordinary shortcuts.
 
 **Before enabling R2**, use the S3 endpoint without a bucket suffix, a new empty private bucket and a bucket-scoped Object Read & Write key. A partial configuration prevents startup. Keep the default start command. If the local database is missing, Litestream attempts to restore from this bucket before launching Celbound. Keep all four settings out of isolated restore tests and verify replication independently of the health check. Keep a tested local checkpoint. Read [R2 recovery limits](recovery.md#r2-recovery-limits) before relying on the replica.
 

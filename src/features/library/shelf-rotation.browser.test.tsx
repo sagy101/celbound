@@ -267,9 +267,10 @@ it("keeps the readable spine when a sliver of a previous book returns after resi
   await expect.poll(titles, { timeout: 700 }).toContain("Radio 081");
 });
 
-it.each(["visible", "offscreen"])(
-  "keeps a bookmarked spine %s when its parent renders during rotation",
+it.each(["visible", "nudge", "offscreen", "scroll into landscape", "scroll into portrait"])(
+  "respects the bookmarked spine position when its parent renders during rotation · %s",
   async (position) => {
+    const portrait = position === "scroll into portrait";
     await page.viewport(390, 844);
     const host = document.createElement("div");
     document.body.append(host);
@@ -303,6 +304,11 @@ it.each(["visible", "offscreen"])(
     await new Promise(requestAnimationFrame);
     const visible = () => readable().some((title) => link.contains(title));
     expect(visible()).toBe(true);
+    if (portrait) {
+      await page.viewport(568, 320);
+      await new Promise(requestAnimationFrame);
+      expect(visible()).toBe(true);
+    }
     if (position === "offscreen") {
       window.scrollBy(0, 1500);
       await new Promise(requestAnimationFrame);
@@ -314,14 +320,20 @@ it.each(["visible", "offscreen"])(
     const resized = new Promise<Event>((resolve) => {
       window.addEventListener("resize", resolve, { once: true });
     });
-    frame.style.width = "568px";
-    frame.style.height = "320px";
-    expect([innerWidth, innerHeight]).toEqual([568, 320]);
+    const [width, height] = portrait ? [390, 844] : [568, 320];
+    frame.style.width = String(width) + "px";
+    frame.style.height = String(height) + "px";
+    expect([innerWidth, innerHeight]).toEqual([width, height]);
     render();
+    if (position === "nudge") window.scrollBy(0, 1);
+    if (position.startsWith("scroll")) {
+      window.scrollBy(0, 1500);
+      expect(link.getBoundingClientRect().bottom).toBeLessThan(0);
+    }
     await resized;
     await new Promise(requestAnimationFrame);
     expect(link).toHaveFocus();
-    if (position === "visible") expect(visible()).toBe(true);
+    if (position === "visible" || position === "nudge") expect(visible()).toBe(true);
     else expect(link.getBoundingClientRect().bottom).toBeLessThan(0);
   },
 );

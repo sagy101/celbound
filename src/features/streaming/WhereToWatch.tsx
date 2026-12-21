@@ -1,3 +1,4 @@
+import { ShortcutTickets } from "../shortcuts/ShortcutTickets";
 import {
   availability,
   deliberate,
@@ -164,11 +165,13 @@ export function WhereToWatch({
   providers,
   progressKeys,
   onOpen,
+  shortcutsOnly = false,
 }: Lookup & {
   title: string;
   episodes?: ReturnType<typeof episodeOptions>;
   progressKeys?: ProgressKeys;
   onOpen?: () => void;
+  shortcutsOnly?: boolean;
   providers?: string | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -216,7 +219,24 @@ export function WhereToWatch({
   }
 
   const key = String(id) + "/" + String(season);
-  function listings(target: ViewingTarget | null) {
+  function listings(target: ViewingTarget | null, hidden = false) {
+    return (
+      <>
+        {open && !hidden && (
+          <ShortcutTickets
+            showId={id}
+            title={title}
+            target={target}
+            active={phase === "open"}
+            shortcutsOnly={shortcutsOnly}
+          />
+        )}
+        {!shortcutsOnly && regionalListings(target)}
+      </>
+    );
+  }
+
+  function regionalListings(target: ViewingTarget | null) {
     const goal = target?.episode?.season ?? season;
     if (!goal || !loadSeason) {
       return (
@@ -253,7 +273,7 @@ export function WhereToWatch({
         aria-haspopup="dialog"
         onClick={(event) => {
           setOrigin(
-            reportDirectory && deliberate(event)
+            !shortcutsOnly && reportDirectory && deliberate(event)
               ? directoryObserver(id, reportDirectory)
               : undefined,
           );

@@ -1,0 +1,144 @@
+.shortcut-mark {
+  display: inline-grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  overflow: hidden;
+  font: min(1rem, 18px)/1 var(--display);
+  color: var(--ink);
+  background: var(--canary);
+  border: 1px solid var(--ink);
+  border-radius: var(--radius-sm);
+}
+.shortcut-mark[data-stock="1"] {
+  background: var(--pink);
+}
+.shortcut-mark[data-stock="2"] {
+  background: var(--cyan);
+}
+.shortcut-mark:has(img) {
+  background: var(--paper);
+}
+.shortcut-mark img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+}
+.shortcut-print {
+  --sheet: var(--canary);
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  color: var(--ink);
+  background: var(--sheet);
+  border: 2px solid var(--ink);
+  box-shadow: 3px 3px var(--ink);
+  margin-block: var(--space-2);
+}
+.shortcut-print::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--dots);
+  opacity: 0.24;
+  clip-path: polygon(0 0, 32% 0, 14% 100%, 0 100%);
+}
+.shortcut-print[data-task="series"],
+.shortcut-print[data-task="episode"] {
+  --sheet: var(--cyan);
+}
+.shortcut-print[data-task="assist"] {
+  --sheet: var(--pink);
+}
+.shortcut-print svg {
+  width: min(94px, 32%);
+  flex: none;
+}
+.shortcut-print [role="status"] {
+  flex: 1 1 6rem;
+  font: 900 1rem/1.15 var(--ui);
+  overflow-wrap: anywhere;
+}
+.shortcut-print button {
+  min-height: 44px;
+  padding: var(--space-2);
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 900;
+  margin-inline-start: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shortcut-print {
+    animation: print-strike 0.2s ease-out;
+  }
+  .print-streak {
+    animation: print-zip 0.56s linear infinite;
+  }
+  .print-tool,
+  .print-runner {
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: print-stride 0.48s ease-in-out infinite alternate;
+  }
+  .print-tool {
+    animation: print-check 1.45s ease-in-out infinite;
+  }
+  [data-task="assist"] .print-tool {
+    animation: print-glint 1.45s ease-in-out infinite;
+  }
+  [data-task="setup"] .print-tool {
+    animation: print-leaf 0.95s ease-in-out infinite alternate;
+  }
+}
+@keyframes print-strike {
+  from {
+    transform: translateY(3px) rotate(-1deg);
+    clip-path: inset(0 98% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+@keyframes print-zip {
+  from {
+    transform: translateX(10px);
+  }
+  to {
+    transform: translateX(-28px);
+  }
+}
+@keyframes print-stride {
+  from {
+    transform: translateY(2px) rotate(2deg);
+  }
+  to {
+    transform: translateY(-3px) rotate(-3deg);
+  }
+}
+@keyframes print-check {
+  35% {
+    transform: translate(-6px, -8px) rotate(-12deg);
+  }
+  70% {
+    transform: translate(-4px, 6px) rotate(5deg);
+  }
+}
+@keyframes print-glint {
+  50% {
+    transform: scale(0.6) rotate(32deg);
+  }
+}
+@keyframes print-leaf {
+  from {
+    transform: rotate(-14deg);
+  }
+  to {
+    transform: translateY(-6px) rotate(12deg);
+  }
+}

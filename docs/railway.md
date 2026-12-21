@@ -79,8 +79,9 @@ Leave private measurement and evaluation options unset on a normal installation.
 Review each provider’s terms and data use before enabling it. Existing watch tracking works without these integrations.
 
 - **AniList** is off by default. Only set `ANILIST_ENABLED=1` after confirming permission to use AniList for Discover recommendations and airing times.
-- **MyAnimeList** uses `MAL_CLIENT_ID` for eligible edition scores.
-- **Claude** uses `Claude_API_KEY` for optional paid ranking when Discover is enabled. Review usage limits and costs first.
+- **MyAnimeList** uses `MAL_CLIENT_ID` with AniList enabled. Set the app’s client ID alone, then check [scores](../README.md#scores-and-content-labels) on a visible Discover card and a saved season.
+- **Claude** uses `Claude_API_KEY` for Discover ranking and optional shortcut setup help. Setup requests can incur [separate charges](../README.md#provider-costs) even with Discover off.
+- **[My shortcuts](../README.md#my-shortcuts)** requires no new service variables. Add your links in Settings without redeploying.
 - **Direct series links** require a dedicated public HTTPS project contact in `WIKIDATA_CONTACT_URL`. See [Wikidata setup](wikidata.md). Without it, regional guides and supported episode searches remain available.
 
 ## Protect the library
@@ -88,7 +89,7 @@ Review each provider’s terms and data use before enabling it. Existing watch t
 **Check your plan.** On Hobby, confirm that you can create and restore a snapshot before relying on it. If snapshots are unavailable, test an independent backup before upgrading. For a new installation, [local Docker Compose](../README.md#quick-start) supports [SQLite checkpoints](recovery.md#save-a-checkpoint). The Compose helper cannot back up a Railway volume.
 
 - **Back up.** If available, enable a schedule in **Backups** and create a manual snapshot after the first mark. Confirm it completed and check its timestamp. [Railway backups](https://docs.railway.com/volumes/backups) restore within the same project and environment. Wiping the volume removes its backups.
-- **Upgrade.** Finish edits. Record the current release, volume, service, a recent mark and the time of a verified pre-upgrade backup. Keep the volume and sign-in values. Upload the clean new release to the same target with its version label. Reload open tabs, check the build and health, then verify the mark after a restart.
+- **Upgrade.** Finish edits. Record the current release, volume, service, a recent mark and the time of a verified pre-upgrade backup. Keep the volume and sign-in values. Upload the clean new release to the same target with its version label. Reload open tabs, check the build and health, then verify the mark and any saved shortcuts after a restart.
 
 If an upgrade fails, stop edits. [Deployment rollback](https://docs.railway.com/deployments/deployment-actions) can bring back an earlier image and variables. It cannot undo database migrations. Check for old secrets, replica settings and database compatibility before rolling back. If the previous image cannot read the upgraded database, use the matching release and verified pre-upgrade backup together. Stop if you cannot verify the combination before startup.
 

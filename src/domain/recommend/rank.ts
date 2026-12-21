@@ -1,9 +1,12 @@
+import { qualityFor } from "./quality";
 import { affinity, contribution, type Features } from "../taste/profile";
 export interface Candidate {
   id: number;
   genres: string[];
   features: Features;
   quality: number;
+  rankingQuality?: number;
+  rankingMal?: { mean: number; votes: number; at: number };
   popularity: number;
   recommendedBy: string | null;
 }
@@ -58,7 +61,7 @@ function localScore(c: Candidate, weights: Features) {
   return (
     affinity(weights, c.features) +
     (c.recommendedBy ? 1.5 : 0) +
-    c.quality / 100 +
+    qualityFor(c) / 100 +
     Math.log1p(c.popularity) / 100
   );
 }
@@ -72,13 +75,13 @@ function withinWildcardRange(best: number, quality: number) {
 // evidence. On equal distance from neutral, favour the positive signal.
 function reserves(candidates: readonly Candidate[], weights: Features, exclude?: Candidate) {
   const eligible = exclude ? candidates.filter((c) => c !== exclude) : candidates;
-  const best = Math.max(...eligible.map((c) => c.quality));
+  const best = Math.max(...eligible.map(qualityFor));
   const options = eligible
-    .filter((c) => withinWildcardRange(best, c.quality))
+    .filter((c) => withinWildcardRange(best, qualityFor(c)))
     .map((c) => ({ candidate: c, fit: affinity(weights, c.features) }))
     .sort(
       (a, b) =>
-        b.candidate.quality - a.candidate.quality ||
+        qualityFor(b.candidate) - qualityFor(a.candidate) ||
         b.candidate.popularity - a.candidate.popularity,
     );
   const byFit = options.toSorted((a, b) => a.fit - b.fit);
@@ -168,7 +171,7 @@ function protectMatch(
   // Moving it between pages can strand other titles behind a genre cap.
   if (
     only !== selected.wildcard &&
-    (!singlePage || candidates.some((c) => !withinWildcardRange(c.quality, only.quality)))
+    (!singlePage || candidates.some((c) => !withinWildcardRange(qualityFor(c), qualityFor(only))))
   )
     return selected;
   const pool =

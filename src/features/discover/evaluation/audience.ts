@@ -5,7 +5,7 @@ import { pairedReach } from "./rating-reach";
 import { support } from "./rating-coverage";
 import { pairedInterval } from "./paired-interval";
 import { localList, metrics, rankPoints, summarizePairs } from "./replay";
-import { freeze, pair, publishable, type Snapshot, type Frozen } from "./snapshot";
+import { freeze, pair, publishable, verify, type Snapshot, type Frozen } from "./snapshot";
 
 // Coverage and exposure always refer to the original evidence, before imputation.
 function cohort(s: Snapshot, target: number | undefined) {
@@ -22,6 +22,7 @@ function cohort(s: Snapshot, target: number | undefined) {
 }
 
 async function compareLists(frozen: Frozen) {
+  verify(frozen);
   checkIdentities(frozen.cases);
   const titles = frozen.cases.flatMap(publishable);
   const matched = titles.filter((c) => c.mal).length;
@@ -36,10 +37,16 @@ async function compareLists(frozen: Frozen) {
     belowPriorWeight: titles.filter(belowPriorWeight).length,
     bothRated: titles.filter((c) => c.mal && c.quality).length,
   };
+  // Counterfactuals always start from the recorded AniList field.
+  const control = frozen.cases.map((s) => {
+    const copy = { ...s };
+    delete copy.qualityPolicy;
+    return copy;
+  });
   const runs = await Promise.all(
     policies.map(async (policy) => {
       const data = freeze(
-        frozen.cases.map((s) => ({
+        control.map((s) => ({
           ...s,
           candidates: s.candidates.map((c) => ({ ...c, quality: adjusted(c, policy) })),
         })),
@@ -50,7 +57,7 @@ async function compareLists(frozen: Frozen) {
   );
   checkAudiencePublications(frozen.cases, runs);
   const baseline = runs.find((run) => run.policy === "anilist");
-  if (baseline?.sha256 !== frozen.sha256) throw Error("Changed audience baseline");
+  if (baseline?.sha256 !== freeze(control).sha256) throw Error("Changed audience baseline");
   const paired = frozen.cases.flatMap((s, index) =>
     levels[index] === "complete" ? [{ index, titles: publishable(s) }] : [],
   );

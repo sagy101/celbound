@@ -1,0 +1,84 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { openDatabase } from "../../db/client";
+import { shows, episodes } from "../../db/schema";
+import { setPreferences, getPreferences } from "../settings/preferences.server";
+import { matchEpisode } from "../../integrations/shortcuts/match";
+import { enrichTarget, resolveShortcut } from "./resolve.server";
+vi.mock("../../integrations/shortcuts/match", () => ({ matchEpisode: vi.fn() }));
+const service = {
+  id: "e74e7979-cae0-4750-a1cd-dc323130100d",
+  name: "Lily",
+  origin: "https://lily.example",
+  search: "https://lily.example/search?q={query}",
+  mode: "episode",
+} as const;
+const target = { title: "Glass Lake", showId: 42, season: 2, episode: 1, name: "An Old Mirror" };
+function library() {
+  const dir = mkdtempSync(join(tmpdir(), "celbound-test-"));
+  const db = openDatabase(dir);
+  onTestFinished(() => {
+    db.$client.close();
+    rmSync(dir, { recursive: true, force: true });
+    vi.clearAllMocks();
+  });
+  return db;
+}
+
+it("only adds aliases for the saved release and discounts repeated titles across seasons", () => {
+  const db = library();
+  const now = "2025-01-01";
+  db.insert(shows)
+    .values({
+      tmdbId: 42,
+      name: target.title,
+      originalName: "ガラスの湖",
+      overview: "",
+      tmdbStatus: "Ended",
+      genres: [],
+      networks: [],
+      addedAt: now,
+      lastActivityAt: now,
+      refreshedAt: now,
+    })
+    .run();
+  db.insert(episodes)
+    .values({ tmdbId: 123, showId: 42, seasonNumber: 2, episodeNumber: 1, name: target.name })
+    .run();
+  expect(enrichTarget({ ...target, showId: 43 }, db).aliases).toBeUndefined();
+  expect(enrichTarget({ ...target, title: "New Glass Lake" }, db).aliases).toBeUndefined();
+  expect(enrichTarget(target, db)).toMatchObject({ aliases: ["ガラスの湖"], repeatedName: false });
+  db.insert(episodes)
+    .values({
+      tmdbId: 111,
+      showId: 42,
+      seasonNumber: 1,
+      episodeNumber: 1,
+      name: "Episode 1: AN OLD MIRROR!",
+    })
+    .run();
+  expect(enrichTarget(target, db).repeatedName).toBe(true);
+});
+
+it("discards obsolete destinations before and after lookup if another device edits the service", async () => {
+  const db = library();
+  const find = () => resolveShortcut(service.id, target, service, new AbortController().signal, db);
+  const changed = { kind: "changed", links: [] };
+  expect(await find()).toEqual(changed);
+  setPreferences({ ...getPreferences(db), shortcuts: [{ ...service, mode: "title" }] }, db);
+  expect(await find()).toEqual(changed);
+  expect(matchEpisode).not.toHaveBeenCalled();
+  setPreferences({ ...getPreferences(db), shortcuts: [service] }, db);
+  vi.mocked(matchEpisode).mockResolvedValueOnce(null);
+  expect((await find()).kind).toBe("search");
+  vi.mocked(matchEpisode).mockImplementationOnce(() => {
+    setPreferences({ ...getPreferences(db), shortcuts: [] }, db);
+    return Promise.resolve({
+      kind: "series",
+      links: [{ href: service.origin + "/title", label: target.title }],
+    });
+  });
+  expect(await find()).toEqual(changed);
+});

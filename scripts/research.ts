@@ -9,6 +9,7 @@ import { matchesBinding } from "../src/features/research/binding.ts";
 import { researchControl, scope, type ResearchControl } from "../src/features/research/model.ts";
 import {
   acceptsScope,
+  checkRatingConsent,
   researchEvent,
   type ResearchEvent,
 } from "../src/features/research/events.ts";
@@ -215,12 +216,16 @@ async function report(db: DatabaseSync, data: string, output?: string, since?: n
   }
   if (!control || (!summary.events && !intervals.some((i) => i.members?.length)))
     throw Error("No evidence");
+  const starts = new Map(intervals.map((i) => [i.id, i.since]));
   const events: ResearchEvent[] = [];
   for (const row of db.prepare("SELECT value" + rows).iterate()) {
     const value = z.string().parse(row.value);
     const event = researchEvent.parse(JSON.parse(value));
     // Reject duplicate JSON keys that could disagree with SQLite's metadata projection.
     if (JSON.stringify(JSON.parse(value)) !== value) throw Error("Noncanonical event");
+    const start = starts.get(event.interval);
+    if (start === undefined) throw Error("Unbound event");
+    checkRatingConsent(event, start);
     events.push(event);
   }
   db.exec("COMMIT");

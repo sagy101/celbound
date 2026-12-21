@@ -59,6 +59,9 @@ function render() {
         </button>
         <button onClick={account.cancelLocation}>Cancel</button>
         <output>{account.preferences.country ?? account.deviceCountry ?? "none"}</output>
+        {!account.shortcutsLoading && account.status === "ready" && (
+          <span>{account.preferences.shortcuts?.[0]?.name}</span>
+        )}
       </>
     );
   }
@@ -199,4 +202,30 @@ it("does not restart a closed editor when delayed approval reports a changed acc
   expect(await result()).toBe("canceled");
   expect(readPreferences).toHaveBeenCalledTimes(2);
   expect(await cache.read()).toBeNull();
+});
+
+it("withholds shortcut destinations until a foreground refresh confirms the saved list", async () => {
+  const shortcut = {
+    id: crypto.randomUUID(),
+    name: "Paper Airship",
+    origin: "https://airship.example",
+    mode: "title",
+  } as const;
+  const pending = deferred<Account>();
+  vi.mocked(readPreferences)
+    .mockResolvedValueOnce({ ...automatic, revision: 1, shortcuts: [shortcut] })
+    .mockReturnValueOnce(pending.promise);
+  render();
+  const service = page.getByText(shortcut.name);
+  await expect.element(service).toBeVisible();
+  await expect.element(locate).toBeEnabled();
+  window.dispatchEvent(new Event("online"));
+  await expect.element(service, { timeout: 1200 }).not.toBeInTheDocument();
+  await expect.element(locate).toBeEnabled();
+  pending.resolve({
+    ...automatic,
+    revision: 2,
+    shortcuts: [{ ...shortcut, name: "Second edition" }],
+  });
+  await expect.element(page.getByText("Second edition")).toBeVisible();
 });

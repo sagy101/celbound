@@ -1,0 +1,155 @@
+import { hasEpisodePrefix, plainEpisodeName } from "./episode-name";
+import { parse } from "parse5";
+import type { ShortcutTarget } from "../../lib/shortcut";
+import { attr, elements, text } from "./html";
+import { jsonLd } from "./json-ld";
+import { structuredListings } from "./structured-listings";
+import {
+  trustedTitles,
+  normalized,
+  strongName,
+  identifyEpisode,
+  type Listing,
+  type ListingKind,
+} from "./episode-evidence";
+
+const pair =
+  /^(?:s(?:eason)?\s*(\d{1,4})[\s,.:·–—-]*e(?:p(?:isode)?)?\.?\s*(\d{1,5})|(\d{1,4})\s*[x×]\s*(\d{1,5}))(?:\s*[:·–—-]\s*(.+))?$/u;
+const season = /^(?:s|season)\s*(\d{1,4})$/;
+const number = /^(?:e|ep\.?|episode)\s*(\d{1,5})(?:\s*[:·–—-]\s*(.+))?$/u;
+const indexes = /^(?:(?:view|see|all|full) )*(?:episodes|episode (?:list|guide)|seasons)$/;
+const separator = /^[\s.:·–—-]+/u;
+
+function classify(
+  value: string,
+  target: ShortcutTarget,
+  context?: ListingKind,
+  prefix?: string,
+): Listing | null {
+  for (const title of trustedTitles(target)) {
+    const found = classifyLabel(value, { ...target, title }, context, prefix);
+    if (found) return found;
+  }
+  return null;
+}
+
+function classifyLabel(
+  value: string,
+  target: ShortcutTarget,
+  context?: ListingKind,
+  prefix?: string,
+): Listing | null {
+  const title = normalized(target.title);
+  const name = normalized(value);
+  if (!title || !name || name.length > 500) return null;
+  if (name === title && !prefix) return { kind: "series", label: value };
+  const after = name.slice(title.length);
+  const hasTitle = name.startsWith(title) && separator.test(after);
+  if (!hasTitle && !context) return null;
+  const suffix = hasTitle ? after.replace(separator, "") : name;
+  if (!prefix && indexes.test(suffix)) return { kind: "index", label: value };
+  if (!target.season || !target.episode) return null;
+  if (!prefix && Number(season.exec(suffix)?.[1]) === target.season)
+    return { kind: "season", label: value };
+  const coordinates = pair.exec(suffix);
+  const single = context === "season" ? number.exec(suffix) : null;
+  if (!coordinates && !single) return null;
+  const subtitle = coordinates?.[5] ?? single?.[2];
+  if ((prefix && subtitle) || (subtitle && /^\d/.test(subtitle))) return null;
+  const seasonId = coordinates ? Number(coordinates[1] ?? coordinates[3]) : target.season;
+  const episodeId = Number(coordinates?.[2] ?? coordinates?.[4] ?? single?.[1]);
+  const displayed = subtitle ? value.trim().slice(-subtitle.length) : prefix;
+  return identifyEpisode(target, seasonId, episodeId, displayed);
+}
+
+function heading(value: string, target: ShortcutTarget) {
+  // Some catalogues put the episode title before the series and coordinates.
+  const label = (value.split(/\s+[|｜](?:\s|$)/u)[0] ?? "").trim();
+  const direct = classify(label, target);
+  if (direct) return direct;
+  const [part, ...rest] = label.split(/ [–—-] /u);
+  if (part && rest.length) return classify(rest.join(" - "), target, undefined, part);
+  return null;
+}
+
+// Slugs are hints to check a detail page, never sufficient for a match.
+function episodePath(path: string, target: ShortcutTarget) {
+  const code = /(?:^|[-/])(?:s(\d+)e(\d+)|(\d+)x(\d+))(?=[-/]|$)/i.exec(path);
+  return (
+    code &&
+    Number(code[1] ?? code[3]) === target.season &&
+    Number(code[2] ?? code[4]) === target.episode
+  );
+}
+
+function readDocument(bytes: Uint8Array) {
+  const document = parse(new TextDecoder().decode(bytes));
+  const anchors: { label: string; url: string }[] = [];
+  const records: ReturnType<typeof jsonLd> = [];
+  const titles: string[] = [];
+  const headings: string[] = [];
+  for (const el of elements(document)) {
+    if (el.tagName === "script") for (const row of jsonLd(el)) records.push(row);
+    if (el.tagName === "title") titles.push(text(el));
+    if (el.tagName === "h1") headings.push(text(el));
+    if (el.tagName !== "a") continue;
+    const url = attr(el, "href");
+    const label = text(el) || attr(el, "aria-label") || attr(el, "title");
+    if (url && label && label.length <= 500 && url.length <= 1024) anchors.push({ label, url });
+  }
+  return { anchors, records, titles, headings };
+}
+
+function supportsEpisode(label: string, target: ShortcutTarget, primary: Listing) {
+  const visible = heading(label, target) ?? classify(label, target, "season");
+  if (visible?.kind === "series") return true;
+  if (visible) return visible.kind === primary.kind && visible.code === primary.code;
+
+  // A prefix is itself numbering evidence. Check it before comparing names.
+  const name = primary.name ?? target.name;
+  if (!name || plainEpisodeName(label) !== plainEpisodeName(name)) return false;
+  if (!hasEpisodePrefix(label)) return true;
+  const prefix = /^(?:第(\d+)[話话回]|#?(\d+)\s*[-.:])/u.exec(normalized(label));
+  return primary.kind === "episode" && Number(prefix?.[1] ?? prefix?.[2]) === target.episode;
+}
+
+function identity(doc: ReturnType<typeof readDocument>, self: Listing[], target: ShortcutTarget) {
+  for (const label of [...doc.titles, ...doc.headings]) {
+    const listing = heading(label, target);
+    if (listing) self.push(listing);
+    else if (
+      !pair.test(normalized(label)) &&
+      /(?:^|\s)(?:s(?:eason)?\s*\d+[\s,.:·–—-]*e(?:p(?:isode)?)?\.?\s*\d+|\d+\s*[x×]\s*\d+)/iu.test(
+        label,
+      )
+    )
+      return;
+  }
+  const primary = ["choice", "episode", "season", "index", "series"]
+    .map((kind) => self.find((row) => row.kind === kind))
+    .find((row) => row !== undefined);
+  if (primary?.kind === "episode" || primary?.kind === "choice") {
+    if (doc.headings.some((label) => !supportsEpisode(label, target, primary))) return;
+    if (doc.titles.some((label) => /[|｜]\s*(?:episode|ep|season)\s*\d+/iu.test(label))) return;
+  }
+  return primary;
+}
+
+export function episodePage(bytes: Uint8Array, target: ShortcutTarget, page: string) {
+  const doc = readDocument(bytes);
+  const { self, children, conflict } = structuredListings(doc.records, target, page);
+  const primary = conflict ? undefined : identity(doc, self, target);
+  const links: Listing[] = [...children];
+  for (const link of doc.anchors) {
+    const listing = classify(link.label, target, primary?.kind);
+    if (listing) links.push({ ...listing, url: link.url });
+    else if (primary && episodePath(link.url.split(/[?#]/)[0] ?? "", target))
+      links.push({ ...link, kind: "episode" });
+    else if (primary && strongName(link.label, target)) links.push({ ...link, kind: "choice" });
+  }
+  const alternatives = new Set(links.filter((row) => row.kind === "choice").map((row) => row.url));
+  return {
+    primary,
+    links: alternatives.size > 1 ? links.filter((row) => row.kind !== "choice") : links,
+  };
+}

@@ -7,6 +7,7 @@ export function useViewingPreferences(active: boolean) {
   const [preferences, setPreferences] = useState(emptyPreferences);
   const [status, setStatus] = useState<"pending" | "ready" | "error" | "stale">("pending");
   const [catalogConfigured, setCatalogConfigured] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const { device, refreshDevice, closeDevice, detect, cancelLocation } = useDeviceCountry();
   const version = useRef(0);
   const revision = useRef(0);
@@ -21,6 +22,7 @@ export function useViewingPreferences(active: boolean) {
   );
   const reload = useCallback(async () => {
     const current = ++version.current;
+    setRefreshing(true);
     try {
       const { catalog, ...next } = await readPreferences();
       if (version.current !== current) return;
@@ -30,6 +32,8 @@ export function useViewingPreferences(active: boolean) {
     } catch {
       if (version.current === current)
         setStatus((s) => (s === "ready" || s === "stale" ? "stale" : "error"));
+    } finally {
+      if (version.current === current) setRefreshing(false);
     }
   }, [apply]);
   useEffect(() => {
@@ -38,10 +42,14 @@ export function useViewingPreferences(active: boolean) {
       if (document.visibilityState !== "visible") return;
       refreshDevice();
       if (navigator.onLine) void reload();
-      else setStatus((s) => (s === "ready" || s === "stale" ? "stale" : "error"));
+      else {
+        setRefreshing(false);
+        setStatus((s) => (s === "ready" || s === "stale" ? "stale" : "error"));
+      }
     }
     function suspend() {
       version.current++;
+      setRefreshing(true);
       closeDevice();
     }
     function restore(event: PageTransitionEvent) {
@@ -66,6 +74,7 @@ export function useViewingPreferences(active: boolean) {
     cancelLocation();
     const result = await savePreferences(values);
     version.current++;
+    setRefreshing(false);
     apply(result.preferences);
     setStatus("ready");
     return result.saved ? result.preferences.revision : null;
@@ -84,6 +93,8 @@ export function useViewingPreferences(active: boolean) {
     preferences,
     deviceCountry: device.country,
     devicePending: device.status === "reading",
+    // Private destinations need a fresh account read, independent of device location.
+    shortcutsLoading: !active || status === "pending" || refreshing,
     catalogConfigured,
     save,
     locate,

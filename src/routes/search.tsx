@@ -1,3 +1,4 @@
+import { readSearchEdition } from "../features/search/search-edition-command";
 import { useLayoutEffect, useRef } from "react";
 import { refreshChapter } from "../ui/refresh-chapter";
 import { useAddFeedback } from "../features/search/add-feedback";
@@ -29,10 +30,11 @@ function SearchRoute() {
       mounted.current = false;
     };
   }, []);
-  const { shows, catalog } = Route.useLoaderData();
+  const { shows, catalog, editionEnabled } = Route.useLoaderData();
   return (
     <SearchPage
       read={readSearchDetails}
+      readEdition={editionEnabled ? readSearchEdition : undefined}
       lookup={whereToWatch}
       shows={shows}
       catalogConfigured={catalog === "tmdb-configured"}

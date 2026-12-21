@@ -1,3 +1,5 @@
+import { readShowEdition } from "../features/show/show-edition-command";
+import { useViewing } from "../features/settings/viewing";
 import { undoHeaders } from "../features/show/undo-tab";
 import { refreshChapter } from "../ui/refresh-chapter";
 import { WhereToWatch } from "../features/streaming/WhereToWatch";
@@ -15,11 +17,21 @@ function ShowRoute() {
   const {
     show,
     catalogConfigured,
+    editionEnabled,
+    hasShortcuts: savedShortcuts,
+    shortcutRevision: savedRevision,
     vote,
     guideRevision,
     editRevision: revision,
   } = Route.useLoaderData();
   const router = useRouter();
+  const { hasShortcuts, shortcutRevision } = useViewing();
+  // Settings can change after this route loads, or on a different device between visits.
+  const directory =
+    catalogConfigured ||
+    ((savedRevision ?? 0) > (shortcutRevision ?? 0)
+      ? savedShortcuts
+      : (hasShortcuts ?? savedShortcuts));
   if (!show)
     return (
       <section className="issue-empty">
@@ -53,19 +65,21 @@ function ShowRoute() {
           return result;
         },
       }}
+      readEdition={editionEnabled ? readShowEdition : undefined}
       readTrailer={catalogConfigured ? readShowTrailer : undefined}
       streaming={
-        catalogConfigured && (
+        directory && (
           <WhereToWatch
             id={show.tmdbId}
             title={show.name}
             progressKeys={progressKeys()}
+            shortcutsOnly={!catalogConfigured}
             load={whereToWatch}
           />
         )
       }
       seasonStreaming={
-        catalogConfigured
+        directory
           ? (season, pin) => (
               <WhereToWatch
                 id={show.tmdbId}
@@ -74,6 +88,7 @@ function ShowRoute() {
                 episodes={episodeOptions(show, today, season)}
                 onOpen={pin}
                 progressKeys={progressKeys(season)}
+                shortcutsOnly={!catalogConfigured}
                 load={whereToWatch}
               />
             )

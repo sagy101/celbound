@@ -78,3 +78,14 @@ export const researchEvent = z
     });
   });
 export type ResearchEvent = z.infer<typeof researchEvent>;
+
+// Both the original MAL detail and its replay must belong to this provider interval.
+export function checkRatingConsent({ payload, at }: ResearchEvent, since: number) {
+  const outside = (observed: number) => observed < since || observed > at;
+  if (
+    (payload.kind === "provider" && payload.provider === "mal" && outside(payload.observedAt)) ||
+    (payload.kind === "replay" &&
+      payload.snapshot.candidates.some((c) => c.mal && outside(c.mal.at)))
+  )
+    throw Error("Rating outside consent");
+}

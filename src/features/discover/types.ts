@@ -10,6 +10,7 @@ export interface DiscoverCard {
   themes?: Theme[];
   localFill?: true;
   services: string[];
+  nudity?: true;
   premiere: string | null;
   score: number | null;
   ratingKey?: string;

@@ -138,6 +138,7 @@ export async function getDiscover(): Promise<DiscoverData> {
     snapshot.votes,
     season,
     trace,
+    { at: snapshot.profile.at, providers: interval("providers") },
   );
   // The crosswalk can refresh during either catalog loading or ranking. Keep
   // the original map for replay, and only carry local matches for unlisted IDs.

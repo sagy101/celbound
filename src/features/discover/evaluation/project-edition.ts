@@ -49,6 +49,9 @@ export interface Publication extends EditionEvidence {
 // the release actually offered, even when an earlier alias was dismissed.
 export function projectEdition(p: Publication, families?: Families): Snapshot {
   const offered = new Map(p.pool.map((c) => [p.mapping.get(c.id)?.tmdbId, c.id]));
+  const ratings = new Map(
+    p.pool.flatMap((c) => (c.rankingMal ? [[c.id, c.rankingMal] as const] : [])),
+  );
   const seen = new Set<number>();
   const sequels: number[] = [];
   const candidates = p.catalog.flatMap<Snapshot["candidates"][number]>((anime) => {
@@ -59,6 +62,7 @@ export function projectEdition(p: Publication, families?: Families): Snapshot {
       seen.add(tmdbId);
       if (p.reserved.has(tmdbId)) sequels.push(id);
     }
+    const mal = ratings.get(id);
     const connection = p.connections.get(id) ?? "none";
     return [
       {
@@ -67,6 +71,7 @@ export function projectEdition(p: Publication, families?: Families): Snapshot {
         genres,
         features,
         quality,
+        ...(mal && { mal }),
         anilistAt: scoreObservedAt(anime),
         popularity,
         connection,
@@ -76,6 +81,7 @@ export function projectEdition(p: Publication, families?: Families): Snapshot {
   });
   return {
     caseId: p.profile.at,
+    ...(ratings.size > 0 && { qualityPolicy: "mal-first-v1" }),
     cutoff: p.profile.at,
     publishedAt: p.publishedAt,
     candidates,

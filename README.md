@@ -4,7 +4,7 @@
 
 **One watch list across streaming services.** Celbound is a self-hosted anime tracker for one viewer. Mark an episode on your phone after the credits roll. Open your laptop the next evening and see what’s ready to watch, even if the next season moved to another service.
 
-[Quick start](#quick-start) · [Variables and secrets](#variables-and-secrets) · [How it works](#how-it-works) · [Catalog setup](#connect-the-catalog) · [First episode](#from-your-first-pick-to-the-next-episode) · [Privacy](#privacy) · [Costs](#provider-costs) · [Recovery](#backups-and-recovery) · [License](#license-and-notices)
+[Quick start](#quick-start) · [Variables and secrets](#variables-and-secrets) · [How it works](#how-it-works) · [Catalog setup](#connect-the-catalog) · [First episode](#from-your-first-pick-to-the-next-episode) · [My shortcuts](#my-shortcuts) · [Privacy](#privacy) · [Costs](#provider-costs) · [Recovery](#backups-and-recovery) · [License](#license-and-notices)
 
 ## Choose where to run it
 
@@ -146,8 +146,8 @@ For [Compose](./docs/compose.md), keep app settings in the private `instance.env
 | Compose shell only              | `CELBOUND_ENV`, `COMPOSE_PROJECT_NAME`, `CELBOUND_PORT` | Use an absolute path to your private file, a unique project name and an unused host port. Quick start uses `celbound` and `3000`.                                     |
 | Catalog · required to add shows | `TMDB_API_TOKEN`                                        | **Private.** Use the TMDB API Read Access Token from your account. See [catalog setup](#connect-the-catalog).                                                         |
 | Discover and airing times       | `ANILIST_ENABLED`                                       | Optional. Set to `1` only after confirming permission to use AniList. Discover also needs access to the anime ID map on `raw.githubusercontent.com`.                  |
-| Community scores                | `MAL_CLIENT_ID`                                         | Optional. With Discover enabled, set your MyAnimeList app’s client ID on the server for scores on matching releases. No client secret is needed.                      |
-| Paid Discover ranking           | `Claude_API_KEY`                                        | **Private.** Optional Anthropic key for paid ranking when Discover is enabled. Match the capitalization exactly. Omit it for local ranking.                           |
+| Community scores                | `MAL_CLIENT_ID`                                         | Optional. With AniList enabled, add your MyAnimeList app’s client ID for [release scores](#scores-and-content-labels). No client secret is needed.                    |
+| Paid ranking and setup help     | `Claude_API_KEY`                                        | **Private.** Optional Anthropic key for Discover ranking and [paid setup help](#provider-costs). Match the capitalization exactly. Omit for local ranking.            |
 | Direct series links             | `WIKIDATA_CONTACT_URL`                                  | Optional. With TMDB connected, supply a public HTTPS contact page for your project. Celbound shares this URL with Wikidata.                                           |
 | R2 backup destination           | `R2_ENDPOINT`, `R2_BUCKET`                              | Optional. Use the Cloudflare R2 S3 endpoint without a bucket suffix and the name of a dedicated empty private bucket.                                                 |
 | R2 backup credentials           | `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`              | **Private.** Create a bucket-scoped R2 key with Object Read & Write access.                                                                                           |
@@ -193,21 +193,44 @@ If the watch button is missing or shows another episode, open the show’s **Epi
 
 With [Discover enabled](#privacy), you can browse seasonal picks. Once TMDB is connected, open a cover and choose **Plan series** to save it.
 
+## Scores and content labels
+
+With AniList enabled, check a Discover card, open a Discover or Search story or select a season on a saved show. With **MyAnimeList (MAL)** connected, Celbound prefers its verified release score out of 10 and shows the vote count. Select the score to open its source. If Celbound can’t verify a rating, it shows a labeled AniList percentage when available or **Rating unavailable**. A season split across multiple releases can lack a single reliable score.
+
+The **Ecchi** bookmark appears for eligible seasonal picks with that genre or tag. Discover still excludes adult listings. Separately, **18+ · Nudity** on a story or saved season is Celbound’s advisory based on an explicit, spoiler-free catalog tag. It carries no official age classification. A missing warning doesn’t rule out nudity.
+
+## My shortcuts
+
+Missing a service in **Where to watch**? Add up to 12 personal links. They stay available when you change countries or regional listings are empty. Using a shortcut neither confirms availability nor marks an episode watched.
+
+1. Open **Settings → My shortcuts → Add service**. Enter the public HTTPS homepage without a path or sign-in details. Choose **Check site** to look for a name, icon and search box, or **Set up manually** to skip that request.
+2. Check the name and icon. To add a search manually, look up `CelboundTest` on the site and paste the public results address into **Search URL**. Use a link on the same host with the search term in a query field such as `?q=CelboundTest`. Never paste a private link. Celbound keeps the search field and drops other query parameters. Leave it blank for a site-specific Google search.
+3. If the search accepts codes like `S01E07`, select **Include season and episode in search terms**. Check a detected or manual search with **Test search** in a new tab. Choose **Apply shortcut**, then **Save changes**. Return to this list to edit, reorder or remove a shortcut.
+4. Open a show’s **Where to watch** and choose a shortcut. With a saved search, Celbound looks for the next unwatched aired episode or the episode you selected. If the title search misses, it can try the original series name saved in your library. Without a clear episode target it looks for the series.
+
+**Check the numbers before opening a link.** A direct episode match needs the series, season and episode number. If the numbering differs, a distinctive episode title can suggest a link for you to review. Celbound ignores common numbering prefixes and punctuation when comparing names. It discounts short names, common labels like _Pilot_ and names repeated in the saved guide. It can show up to three choices, a series link or a search instead of guessing.
+
+No new environment variable is required. Automatic checks need public DNS and outbound HTTPS from your server. They stay on the same host and read public pages without signing in or running site scripts. If the site requires a login, redirects elsewhere or uses an unsupported search form, use the homepage arrow or a web search.
+
 ## Privacy
 
 Your library and watch history live in SQLite on your server. Keep backups private and use a trusted browser. Sessions can last 90 days. To sign out on a shared device, clear this site’s data.
 
 - **Catalogs.** With TMDB connected, Search can send text to TMDB as you type, even when you’re looking for a saved show. TMDB also receives show IDs during metadata updates. The server downloads the anime ID map from GitHub.
 - **Artwork.** Even without a TMDB token, your browser can request posters, backdrops and episode stills for saved shows from `image.tmdb.org`. When Discover is enabled, your browser can also load covers and banners directly from image hosts specified by AniList. External image requests can reveal the show or episode.
-- **Discover.** Discover is off by default. Check that AniList permits your use of a tracker before setting `ANILIST_ENABLED=1` for seasonal picks, archive suggestions and new airtime lookups. AniList can receive IDs of shows you’ve watched and their sequels. Calendar still shows regular air dates with Discover off. Optional `MAL_CLIENT_ID` enables MyAnimeList score lookups for matching releases.
+- **Discover.** Discover is off by default. Check that AniList permits your use of a tracker before setting `ANILIST_ENABLED=1` for seasonal picks, archive suggestions and new airtime lookups. AniList can receive release IDs for shows you’ve watched, their sequels and seasons you open in Library. Calendar still shows regular air dates with Discover off.
+- **Scores.** With `MAL_CLIENT_ID`, visible Discover cards, opened Discover and Search stories and saved seasons can send release IDs to MyAnimeList. Scrolling a card into view can trigger a lookup even with research off. A recent verified Discover score can influence [later recommendations](./docs/recommendation-research.md#how-scores-affect-picks).
 - **[Recommendation research](./docs/recommendation-research.md)** starts off on new installations and upgrades from versions without research. Existing research choices carry forward. You can choose to save recommendation history and viewing changes for 90 or 180 days. Archive views, navigation and media actions, and provider details each require a separate choice. Stop collection or erase its records in Settings. Normal watch history and votes remain available. Detached exports and backups have their own lifetimes.
 - **Location.** With TMDB connected, choose **Settings → Viewing country** and **Save changes** to skip location access. If you choose **Use my location**, Celbound estimates your country on this device and discards the coordinates. It reuses the country code for up to 24 hours. After that, the code and timestamp can remain in browser storage until the next check. TMDB receives the country code for service lists.
 - **Viewing.** JustWatch listings via TMDB can point to a series without confirming a particular episode. Choosing to play a trailer connects to YouTube. Watch progress is independent of streaming accounts.
 - **Links.** For [direct series links](./docs/wikidata.md), configure TMDB and set `WIKIDATA_CONTACT_URL` to a public HTTPS contact page for your project. The server sends Wikidata that address and a series identifier. Leave it unset to skip Wikidata requests. Guides and supported searches remain available. Following a **Search Google** link shares the title and service domain with Google. Episode searches also include the season and episode numbers.
+- **Personal shortcuts.** Your server stores names, addresses, search templates and icons in the library database. They travel with your backups and stay out of research exports. When you check a site or look up an episode, the site can see your server’s IP address. Even a title-only search can lead the server to request specific episode pages. Testing a search or opening a link connects your browser directly to the destination.
 
 ## Provider costs
 
-Budget for hosting, storage and backups. When Discover is enabled, your server ranks picks locally by default. Setting `Claude_API_KEY` allows paid ranking requests to Anthropic. For seasonal picks, each library gets at most one Claude ranking attempt per hour across all devices. Failed attempts count. Another visit can reuse the last successful order even after a restart or an hour away. New releases, changes in taste, updated catalog data or a new ranking configuration can justify a fresh request. Titles you add or dismiss leave the eligible pool immediately. The requests include weighted preferences and traits of suggested shows, which can reveal your tastes. Leave it unset unless you have permission to send that data and have reviewed spending limits.
+Budget for hosting, storage and backups. When Discover is enabled, your server ranks picks locally by default. Setting `Claude_API_KEY` allows paid ranking requests to Anthropic. For seasonal picks, each library gets at most one Claude ranking attempt per hour across all devices. Failed attempts count. Another visit can reuse the last successful order even after a restart or an hour away. New releases, changes in taste, updated catalog data or a new ranking configuration can justify a fresh request. Titles you add or dismiss leave the eligible pool immediately. The requests include weighted preferences, candidate traits and a numeric quality signal. These inputs can reveal your tastes. Leave it unset unless you have permission to send that data and have reviewed spending limits.
+
+The same key can enable **Try paid AI** when a site has several possible search forms, even with Discover off. Each tap can incur a separate charge outside the ranking cooldown. Celbound sends Anthropic only predefined form hints and numbered choices. Site names, URLs, page text and viewing history stay out of this request. Ordinary shortcut setup and episode matching run without AI.
 
 ### Try Discover with fictional data
 

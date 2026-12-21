@@ -4,7 +4,7 @@ import { randomInt, randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { getDatabase } from "../../db/client";
 import { bindingPath, matchesBinding, rotateBinding } from "./binding";
-import { researchEvent, type Payload } from "./events";
+import { checkRatingConsent, researchEvent, type Payload } from "./events";
 import {
   researchControl,
   researchChange,
@@ -290,6 +290,7 @@ export function record(
           payload,
         });
         if (event.at < period.since || event.at >= period.expiresAt) return;
+        checkRatingConsent(event, period.since);
         const value = JSON.stringify(event);
         const bytes = Buffer.byteLength(value);
         const retained = state.intervals.reduce((n, p) => n + (p.bytes ?? 0), 0);

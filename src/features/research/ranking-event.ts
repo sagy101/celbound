@@ -35,14 +35,14 @@ const publication = z.strictObject({
     .string()
     .regex(/^[a-zA-Z0-9._+-]{1,80}$/)
     .nullable(),
-  policy: z.literal([1, 2]),
+  policy: z.literal([1, 2, 3]),
   catalog: z.array(candidate),
   weights: z.array(token),
   context: z.array(token),
   preferences: z.array(token).max(16),
   pool: z.array(id),
   stale: z.array(id),
-  // Both policies preserve the original single-spread comparison in replay.
+  // All policies preserve the original single-spread comparison in replay.
   local: z.array(id).max(spreadSize),
   slots: z.array(id).max(30),
   generated: z.array(id).max(seasonLimit),

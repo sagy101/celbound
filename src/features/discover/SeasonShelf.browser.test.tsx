@@ -25,7 +25,7 @@ function item(id: number): DiscoverCard {
     wildcard: false,
     premiere: null,
     inLibrary: false,
-    themes: id % 2 ? ["Isekai", "Supernatural"] : ["Fantasy"],
+    themes: id % 2 ? ["Isekai", "Supernatural"] : id === 18 ? ["Fantasy", "Ecchi"] : ["Fantasy"],
   };
 }
 const tab = (name: string) => page.getByRole("tab", { name, exact: true });
@@ -254,4 +254,14 @@ it("opens a direct story link on its spread and leaves the matching cover on clo
   expect(report.mock.calls.map(([, r]) => r.ids)).toEqual([[13, 14, 15, 16, 17, 18]]);
   await expect.element(title(17)).toBeInTheDocument();
   await expect.element(title(1)).not.toBeInTheDocument();
+});
+
+it("finds an Ecchi pick on a later spread and retires its bookmark when no matches remain", async () => {
+  const render = mount();
+  await tab("Ecchi").click();
+  await expect.element(title(18)).toBeInTheDocument();
+  await expect.element(title(2)).not.toBeInTheDocument();
+  render(17);
+  await expect.element(tab("Ecchi")).not.toBeInTheDocument();
+  await expect.element(tab("For You")).toHaveAttribute("aria-selected", "true");
 });

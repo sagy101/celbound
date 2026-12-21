@@ -60,7 +60,7 @@ interface ProgressProps {
   season?: number | undefined;
   progressKeys?: ProgressKeys | undefined;
   observer?: DirectoryObserver | undefined;
-  children: (target: Target) => ReactNode;
+  children: (target: Target, hidden: boolean) => ReactNode;
 }
 export function ViewingProgress({
   episodes = [],
@@ -224,7 +224,7 @@ function ProgressCheck({
         </>
       )}
       <div ref={hidden ? undefined : restoreViewingFocus} hidden={hidden}>
-        {target !== undefined && children(target)}
+        {target !== undefined && children(target, hidden)}
       </div>
     </>
   );

@@ -92,6 +92,12 @@ function RootComponent() {
     resolveSeries,
     country: account.preferences.country ?? account.deviceCountry,
     services: account.preferences.services,
+    shortcuts: account.preferences.shortcuts,
+    shortcutRevision: account.preferences.revision,
+    shortcutsLoading: account.shortcutsLoading,
+    hasShortcuts: account.preferences.revision
+      ? !!account.preferences.shortcuts?.length
+      : undefined,
     setDirectoryOpen,
     loading:
       !viewingActive ||

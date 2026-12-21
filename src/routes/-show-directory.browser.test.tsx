@@ -1,3 +1,4 @@
+import { readShowEdition } from "../features/show/show-edition-command";
 import { deferred } from "../tests/deferred";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -20,6 +21,7 @@ vi.mock("../features/show/commands", () => ({
   updateShow: vi.fn(),
   saveFinishVote: vi.fn(),
 }));
+vi.mock("../features/show/show-edition-command", () => ({ readShowEdition: vi.fn() }));
 vi.mock("../features/show/undo-tab", () => ({ undoHeaders: vi.fn() }));
 vi.mock("../features/streaming/commands", () => ({ whereToWatch: vi.fn() }));
 
@@ -33,9 +35,10 @@ const showButton = page.getByRole("button", { name: "Where to watch " + title, e
 let cleanup: () => void;
 afterEach(() => {
   cleanup();
+  vi.mocked(readShowEdition).mockReset();
 });
 
-function visit() {
+function visit(catalogConfigured = true, shortcutRevision = 1, editionEnabled = false) {
   const Show = Route.options.component;
   if (!Show) throw Error("Missing Show route");
   const host = document.createElement("div");
@@ -69,14 +72,34 @@ function visit() {
     show = next;
     loader.mockReturnValue({
       show,
-      catalogConfigured: true,
+      catalogConfigured,
+      editionEnabled,
+      ...(!catalogConfigured ? { hasShortcuts: true, shortcutRevision: 2 } : {}),
       vote: { choice: null, revision: 0 },
       guideRevision: "guide",
       editRevision: "unchanged",
     });
     flushSync(() => {
       root.render(
-        <ViewingContext value={{ ...market, readTarget, loadSeason }}>
+        <ViewingContext
+          value={{
+            ...market,
+            readTarget,
+            loadSeason,
+            hasShortcuts: false,
+            shortcutRevision,
+            shortcuts: catalogConfigured
+              ? []
+              : [
+                  {
+                    name: "Moon",
+                    id: "11111111-2222-4333-8444-555555555555",
+                    origin: "https://moon.example",
+                    mode: "episode",
+                  },
+                ],
+          }}
+        >
           <Show />
         </ViewingContext>,
       );
@@ -315,3 +338,38 @@ it("updates a corrected air date without replacing the selected rewatch", async 
     .element(sheet.getByRole("button", { name: "Refresh episode" }))
     .not.toBeInTheDocument();
 });
+
+it("keeps shortcuts in Show and its seasons without querying an unconfigured catalog", async () => {
+  const { loadSeason, refresh } = visit(false);
+  refresh(guide);
+  await expect.element(showButton).toBeVisible();
+  await seasonButton.click();
+  await expect.element(sheet.getByRole("link", { name: "Open Moon homepage" })).toBeVisible();
+  await expect.element(search).toHaveAccessibleName("Search Google for S01E01 on Moon");
+  await picker.selectOptions("3");
+  await expect.element(search).toHaveAccessibleName("Search Google for S01E03 on Moon");
+  expect(new URL(search.element().getAttribute("href") ?? "").searchParams.get("q")).toContain(
+    '"season 1" "episode 3"',
+  );
+  expect(loadSeason).not.toHaveBeenCalled();
+});
+
+it("honors a newer removal in Settings when Show came from an older route snapshot", () => {
+  visit(false, 3);
+  expect(showButton.query()).toBeNull();
+  expect(seasonButton.query()).toBeNull();
+});
+
+it.each([true, false])(
+  "checks season metadata independently from regional listings when Discover is %s",
+  async (enabled) => {
+    vi.mocked(readShowEdition).mockResolvedValue({ rating: null, score: 88, nudity: true });
+    visit(false, 1, enabled);
+    if (enabled) {
+      await expect.element(page.getByText("88% on AniList")).toBeVisible();
+      expect(readShowEdition).toHaveBeenCalledExactlyOnceWith(first.showId, 1);
+    } else {
+      expect(readShowEdition).not.toHaveBeenCalled();
+    }
+  },
+);

@@ -84,6 +84,7 @@ export async function reproduce(
 ) {
   const { snapshot } = replay;
   if (
+    (ranking.policy === 3) !== Boolean(snapshot.qualityPolicy) ||
     snapshot.cutoff !== ranking.cutoff ||
     snapshot.publishedAt !== ranking.publishedAt ||
     replay.edition !== ranking.edition

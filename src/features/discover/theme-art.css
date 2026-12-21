@@ -37,6 +37,9 @@
 .season-shelf[data-theme="Drama"] {
   --theme-tint: color-mix(in srgb, var(--pink) 58%, var(--pulp));
 }
+.season-shelf[data-theme="Ecchi"] {
+  --theme-tint: color-mix(in srgb, var(--pink) 78%, var(--vermilion));
+}
 
 .theme-art {
   width: 100%;

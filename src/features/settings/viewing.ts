@@ -1,3 +1,4 @@
+import type { Shortcut } from "../../lib/shortcut";
 import type { ReportDirectory } from "../streaming/directory-observation";
 import type { EpisodeChoice } from "../streaming/episode-request";
 import { createContext, useContext } from "react";
@@ -16,6 +17,10 @@ interface Viewing {
   country: string | null;
   resolveSeries?: (id: number) => Promise<Partial<Record<number, string>>>;
   services: number[];
+  shortcuts?: Shortcut[] | undefined;
+  hasShortcuts?: boolean | undefined;
+  shortcutRevision?: number;
+  shortcutsLoading?: boolean;
   openSettings: () => void;
   setDirectoryOpen?: (open: boolean) => void;
   loading: boolean;

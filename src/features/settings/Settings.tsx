@@ -1,5 +1,7 @@
-import { useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState } from "react";
+import type { Shortcut } from "../../lib/shortcut";
 import { Button } from "../../ui/primitives/button";
+import { ShortcutEditor } from "../shortcuts/ShortcutEditor";
 import { listCountries } from "../streaming/commands";
 import type { Preferences } from "./preferences";
 import { RecommendationPrivacy } from "./RecommendationPrivacy";
@@ -7,12 +9,15 @@ import { ServicePicker } from "./ServicePicker";
 import { countryName, useCatalog } from "./catalog";
 import "./settings.css";
 
+const noShortcuts: Shortcut[] = [];
+
 interface SettingsProps {
   preferences: Preferences;
   onSave: (next: Preferences) => Promise<number | null>;
   onLocate: () => Promise<string>;
   cancelLocation: () => void;
   deviceCountry: string | null;
+  catalogConfigured?: boolean;
   devicePending?: boolean;
   onDirty?: (dirty: boolean) => void;
   onSaving?: (saving: boolean) => void;
@@ -111,8 +116,34 @@ function CountryPicker({
   );
 }
 
+function sameRegion(a: Preferences, b: Preferences) {
+  return (
+    a.country === b.country &&
+    a.services.length === b.services.length &&
+    a.services.every((id) => b.services.includes(id))
+  );
+}
+
+function sameShortcuts(a: Preferences["shortcuts"] = [], b: Preferences["shortcuts"] = []) {
+  return (
+    a.length === b.length &&
+    a.every((item, index) => {
+      const other = b[index];
+      return (
+        other?.id === item.id &&
+        other.name === item.name &&
+        other.origin === item.origin &&
+        other.search === item.search &&
+        other.mode === item.mode &&
+        other.icon === item.icon
+      );
+    })
+  );
+}
+
 export function Settings({
   preferences,
+  catalogConfigured = true,
   onSave,
   onLocate,
   cancelLocation,
@@ -132,26 +163,35 @@ export function Settings({
         ? "saved"
         : "conflict"
       : saveState;
-  const values = draft ?? preferences;
+  // An open insert is already editing this revision, even before Apply.
+  const [editing, setEditing] = useState<Preferences | null>(null);
+  const onEditing = useCallback(
+    (active: boolean) => {
+      setEditing((base) => (active ? (base ?? preferences) : null));
+    },
+    [preferences],
+  );
+  const values = draft ?? editing ?? preferences;
   const region = values.country ?? deviceCountry;
-  const dirty = draft !== null;
+  // A token change must not hide regional edits that Save would still submit.
+  const showRegion = catalogConfigured || (draft !== null && !sameRegion(draft, preferences));
+  const dirty = draft !== null || editing !== null;
   const saving = status === "saving";
+  const canSave = dirty && !saving && !editing;
   useLayoutEffect(() => {
     onDirty?.(dirty);
   }, [dirty, onDirty]);
 
-  function edit(changes: Partial<Pick<Preferences, "country" | "services">>) {
+  function edit(changes: Partial<Omit<Preferences, "revision">>) {
     setSaveState("idle");
     const next = { ...values, ...changes };
     const unchanged =
-      next.country === preferences.country &&
-      next.services.length === preferences.services.length &&
-      next.services.every((id) => preferences.services.includes(id));
+      sameRegion(next, preferences) && sameShortcuts(next.shortcuts, preferences.shortcuts);
     setDraft(unchanged ? null : next);
   }
 
   async function save() {
-    if (!dirty || saving) return;
+    if (!canSave) return;
     setSaveState("saving");
     onSaving?.(true);
     try {
@@ -167,39 +207,56 @@ export function Settings({
 
   return (
     <div className="viewing-settings">
-      <fieldset disabled={saving}>
-        <CountryPicker
-          country={values.country}
-          onChange={(country) => {
-            edit({ country });
-          }}
-        />
-        {values.country ? (
-          <p>
-            Use {countryName(values.country)} on all devices. Choose Automatic to use each device’s
-            location.
-          </p>
-        ) : (
-          <DeviceLocation
-            deviceCountry={deviceCountry}
-            devicePending={devicePending}
-            onLocate={onLocate}
-            cancelLocation={cancelLocation}
+      {!showRegion && (
+        <>
+          <p>Set the TMDB read token to choose a viewing country and streaming services.</p>
+          <RecommendationPrivacy />
+        </>
+      )}
+      <ShortcutEditor
+        key={values.revision}
+        value={values.shortcuts ?? noShortcuts}
+        disabled={saving}
+        onEditing={onEditing}
+        onChange={(shortcuts) => {
+          edit({ shortcuts });
+        }}
+      />
+      {showRegion && (
+        <fieldset disabled={saving}>
+          <CountryPicker
+            country={values.country}
+            onChange={(country) => {
+              edit({ country });
+            }}
           />
-        )}
-        <ServicePicker
-          key={region}
-          region={region}
-          selected={values.services}
-          onChange={(services) => {
-            edit({ services });
-          }}
-        />
-      </fieldset>
+          {values.country ? (
+            <p>
+              Use {countryName(values.country)} on all devices. Choose Automatic to use each
+              device’s location.
+            </p>
+          ) : (
+            <DeviceLocation
+              deviceCountry={deviceCountry}
+              devicePending={devicePending}
+              onLocate={onLocate}
+              cancelLocation={cancelLocation}
+            />
+          )}
+          <ServicePicker
+            key={region}
+            region={region}
+            selected={values.services}
+            onChange={(services) => {
+              edit({ services });
+            }}
+          />
+        </fieldset>
+      )}
       <div className="settings-save">
         <Button
           type="button"
-          aria-disabled={!dirty || saving}
+          aria-disabled={!canSave}
           onClick={() => {
             void save();
           }}
@@ -207,18 +264,20 @@ export function Settings({
           {saving ? "Saving…" : status === "failed" ? "Retry save" : "Save changes"}
         </Button>
         <p role="status">
-          {status === "failed"
-            ? "Couldn’t save. Your edits are still here."
-            : status === "conflict"
-              ? "Settings changed on another device. Review the latest choices and edit again."
-              : status === "saved"
-                ? "Changes saved."
-                : dirty && !saving
-                  ? "Unsaved changes"
-                  : null}
+          {editing
+            ? "Finish or cancel the shortcut first."
+            : status === "failed"
+              ? "Couldn’t save. Your edits are still here."
+              : status === "conflict"
+                ? "Settings changed on another device. Review the latest choices and edit again."
+                : status === "saved"
+                  ? "Changes saved."
+                  : dirty && !saving
+                    ? "Unsaved changes"
+                    : null}
         </p>
       </div>
-      <RecommendationPrivacy />
+      {showRegion && <RecommendationPrivacy />}
     </div>
   );
 }

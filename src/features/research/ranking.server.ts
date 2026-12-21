@@ -104,7 +104,7 @@ export function rankingEvidence(p: Publication): RankingEvent {
     year: p.season.year,
     quarter: p.season.name,
     build: /^(?:[0-9a-f]{7,40}|v?\d+\.\d+\.\d+(?:-[\w.-]+)?)$/.test(build) ? build : null,
-    policy: 2,
+    policy: p.pool.some((c) => c.rankingMal) ? 3 : 2,
     weights: encode(p.weights),
     context: encode(p.context),
     preferences: p.trace.request?.input.preferences.map(pair) ?? [],

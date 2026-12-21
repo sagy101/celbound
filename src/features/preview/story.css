@@ -201,42 +201,8 @@
   }
 }
 
-.release-rating {
-  display: grid;
-  grid-template-columns: auto auto;
-  justify-content: start;
-  align-items: center;
-  column-gap: var(--space-3);
-  font: 500 var(--caption)/1.6 var(--mono);
-}
-/* Reserve the source link's touch target while the edition loads, even on failure. */
-.release-rating[data-lookup="true"] {
-  /* Swapping the first visible line must not scroll the dialog around it. */
-  overflow-anchor: none;
-  min-height: max(44px, 2lh);
-}
-.release-rating a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  background: var(--ink);
-  color: var(--paper);
-  border-inline-start: 5px solid var(--cyan);
-  padding: 0 8px;
-  border-radius: var(--radius-sm);
-  font: 900 var(--body)/1.3 var(--ui);
-}
-/* On narrow leaves reserve two lines for the stamp and one for its vote count. */
-@container (width < 16rem) {
-  .release-rating[data-lookup="true"] {
-    grid-template-columns: auto;
-    align-content: center;
-    justify-items: start;
-    min-height: calc(max(44px, 2lh) + 1lh);
-  }
-  .release-rating a {
-    text-wrap: balance;
-  }
+.story-leaf > .nudity-notice {
+  margin-top: var(--space-2);
 }
 .story-guide {
   display: flex;
@@ -334,26 +300,6 @@
     from {
       box-shadow: inset 5px 0 var(--ink);
       background-color: var(--canary);
-    }
-  }
-}
-
-/* Press the edition stamp into the reserved space without moving its hit area. */
-@media (prefers-reduced-motion: no-preference) {
-  .release-rating a {
-    animation: edition-stamp 260ms ease-out;
-  }
-  @keyframes edition-stamp {
-    from {
-      border-inline-start-color: var(--canary);
-      box-shadow:
-        inset 0 -5px var(--canary),
-        0 4px var(--line);
-    }
-    60% {
-      box-shadow:
-        inset 0 -1px var(--cyan),
-        0 0 var(--line);
     }
   }
 }

@@ -18,6 +18,17 @@ const shows = Array.from({ length: 30 }, (_, i) => {
   return { show, facts: showFacts(show, "2026-12-14") };
 });
 
+// Intercept after the Library records the native activation.
+function preventNavigation() {
+  document.addEventListener(
+    "click",
+    (event) => {
+      event.preventDefault();
+    },
+    { once: true },
+  );
+}
+
 function shelf() {
   const host = document.createElement("div");
   document.body.append(host);
@@ -69,14 +80,7 @@ it.each([
   else if (crop === "readable") window.scrollBy(0, title.top - top - 1);
   else window.scrollBy(0, link.getBoundingClientRect().top - dock + 80);
   const before = scrollY;
-  // Intercept after the Library records the native activation.
-  document.addEventListener(
-    "click",
-    (event) => {
-      event.preventDefault();
-    },
-    { once: true },
-  );
+  preventNavigation();
   if (crop === "pointer") await book.click({ position: { x: 36, y: 36 }, force: true });
   else await userEvent.keyboard("{Enter}");
   visit("/show/12");
@@ -115,13 +119,7 @@ it.each([
     book.element().focus();
     name.element().scrollIntoView({ block: "center", behavior: "instant" });
     const before = titleTop();
-    document.addEventListener(
-      "click",
-      (event) => {
-        event.preventDefault();
-      },
-      { once: true },
-    );
+    preventNavigation();
     await userEvent.keyboard("{Enter}");
     visit("/show/12");
     // Reserve a desktop scrollbar without changing the viewport or text size.
@@ -131,3 +129,40 @@ it.each([
     expect(Math.abs(titleTop() - before)).toBeLessThan(1);
   },
 );
+
+it("keeps the keyboard title readable when rotation precedes the Back scroll event", async () => {
+  await page.viewport(360, 800);
+  const visit = shelf();
+  const frame = window.frameElement?.closest("iframe");
+  if (!frame) throw Error("Expected browser viewport");
+  const style = frame.style.cssText;
+  onTestFinished(() => {
+    frame.style.cssText = style;
+  });
+  visit("/library");
+  await document.fonts.ready;
+  const book = page.getByRole("link", { name: /^Watching Winter Radio/ });
+  const name = page.getByRole("heading", { name: "Winter Radio" });
+  book.element().focus();
+  name.element().scrollIntoView({ block: "center", behavior: "instant" });
+  preventNavigation();
+  await userEvent.keyboard("{Enter}");
+  visit("/show/12");
+  await new Promise(requestAnimationFrame);
+  expect(scrollY).toBe(0);
+
+  visit("/library");
+  // Rotate in the same frame as the return, before scroll listeners run.
+  await new Promise(requestAnimationFrame);
+  expect(book.element()).toHaveFocus();
+  expect(scrollY).toBeGreaterThan(1000);
+  frame.style.width = "800px";
+  frame.style.height = "360px";
+  expect([innerWidth, innerHeight]).toEqual([800, 360]);
+  await new Promise(requestAnimationFrame);
+  expect(book.element()).toHaveFocus();
+  const heading = name.element();
+  const box = heading.getBoundingClientRect();
+  for (const y of [box.top + 1, box.bottom - 1])
+    expect(heading.contains(document.elementFromPoint(box.x + box.width / 2, y))).toBe(true);
+});

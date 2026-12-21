@@ -1,3 +1,4 @@
+import { ShowEditionLine, type ReadEdition } from "../show/components/ShowEditionLine";
 import { generation } from "../research/visit";
 import type { SearchChoice, SearchResult } from "./choice";
 import { tmdbImageUrl } from "../../integrations/tmdb/image";
@@ -139,12 +140,14 @@ export function SearchPage({
   onChoice,
   catalogConfigured = true,
   read,
+  readEdition,
   lookup,
   search,
   preview,
   add,
 }: {
   read?: (id: number) => Promise<Details>;
+  readEdition?: ReadEdition | undefined;
   lookup?: (id: number) => Promise<Listings>;
   shows: SearchResult<SearchTitle>[];
   onChoice?: ReportChoice;
@@ -200,6 +203,11 @@ export function SearchPage({
           poster={item?.posterPath ? tmdbImageUrl("w500", item.posterPath) : null}
           title={item?.name ?? ""}
           premiere={item?.firstAirDate?.slice(0, 4) ?? null}
+          rating={
+            readEdition && (
+              <ShowEditionLine id={story.id} season={1} firstRelease read={readEdition} />
+            )
+          }
           close={story.close}
           read={read}
           lookup={lookup}

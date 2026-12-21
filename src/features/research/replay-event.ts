@@ -11,7 +11,7 @@ function label(text: string) {
   return providerTitle.safeParse(text).data === text;
 }
 const beforeView = snapshot
-  .extend({
+  .safeExtend({
     publishedAt: z.int().nonnegative(),
   })
   .refine(
@@ -27,7 +27,7 @@ const beforeView = snapshot
       Object.keys(s.context ?? {}).every(label) &&
       s.candidates.every(
         (c) =>
-          c.mal === undefined &&
+          (c.mal === undefined || s.qualityPolicy === "mal-first-v1") &&
           (c.anilistAt === undefined || c.anilistAt <= s.cutoff) &&
           c.genres.every(label) &&
           Object.keys(c.features).every(label),

@@ -561,3 +561,31 @@ it("preserves original page boundaries after fully hidden spreads compact the pa
   }).toThrow();
   expect(events(db)).toHaveLength(3);
 });
+
+it("accepts Ecchi impressions only for published members of that bookmark", ({
+  onTestFinished,
+}) => {
+  const { db, close } = researchDb();
+  onTestFinished(close);
+  const issue = registerIssue(
+    db,
+    [
+      { id: 1, tmdbId: 101, themes: ["Comedy"] },
+      { id: 2, tmdbId: 102, themes: ["Ecchi"] },
+    ],
+    "local",
+  );
+  if (!issue) throw Error("Missing issue");
+  const spread = { theme: "Ecchi" as const, page: 1 };
+  const view = { issue, position: 1, lead: true, spread, kind: "dwell" as const };
+  expect(() => {
+    recordView(db, { ...view, id: 1 });
+  }).toThrow(/published/);
+  recordView(db, { ...view, id: 2 });
+  const dwells = events(db).flatMap(({ payload }) =>
+    payload.kind === "exposure" && payload.observation.type === "dwell"
+      ? [payload.observation]
+      : [],
+  );
+  expect(dwells).toMatchObject([{ spread, animeId: 2, publishedPosition: 2 }]);
+});
