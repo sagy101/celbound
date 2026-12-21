@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 # First installation only. Existing installations use normal Compose commands.
 set -euo pipefail
+
+if [[ "${1:-}" == --help ]]; then
+  cat <<'HELP'
+Usage: bash scripts/first-install.sh [--help]
+
+Install a new local Compose project. Set CELBOUND_ENV to an unused absolute
+path for your private instance.env outside the release directory and Git.
+Choose an unused COMPOSE_PROJECT_NAME (default celbound) and CELBOUND_PORT
+(default 3000). See docs/compose.md for setup and existing installations.
+HELP
+  exit 0
+fi
+
 project="${COMPOSE_PROJECT_NAME:-celbound}"
 if [[ ! "$project" =~ ^[a-z0-9][a-z0-9_-]*$ ]]; then
   echo "Choose a valid lowercase COMPOSE_PROJECT_NAME." >&2

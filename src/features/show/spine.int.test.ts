@@ -8,7 +8,7 @@ import { kv, shows, watchStates } from "../../db/schema";
 import { hashPassphrase } from "../../lib/passphrase";
 import { listLibraryCards } from "./library-views";
 import { changeSpine } from "./spine";
-import { changeEpisode, setSeasonWatched } from "./tracking";
+import { changeEpisode, setManualStatus, setSeasonWatched } from "./tracking";
 import { removeShow } from "./server";
 import { readUndoRevision } from "./undo-revision";
 import { undoWatchChange } from "./watch-undo";
@@ -120,6 +120,34 @@ it("rejects stale and cross-show targets before writing any state or issuing Und
   expect(changeSpine(1, 31, false, firstGap)).toEqual({ conflict: true });
   expect(changeSpine(2, 90, false, firstGap)).toEqual({ conflict: true });
   expect(snapshot()).toEqual(baseline);
+});
+
+it.each(["paused", "dropped"] as const)(
+  "rejects delayed spine taps across a %s status change and reactivation",
+  (status) => {
+    setManualStatus(1, status);
+    const inactive = snapshot();
+    expect(changeSpine(1, 90, true, firstGap)).toEqual({ conflict: true });
+    expect(snapshot()).toEqual(inactive);
+
+    const target = spine()?.watch;
+    if (!target) throw Error("Missing spine action");
+    const pending = { ...target.version, season: target.season, episode: target.episode };
+    setManualStatus(1, null);
+    const active = snapshot();
+    for (const expected of [firstGap, pending])
+      expect(changeSpine(1, 90, true, expected)).toEqual({ conflict: true });
+    expect(snapshot()).toEqual(active);
+
+    const { undoToken } = mark(1, 90, true);
+    expect(undoWatchChange(undoToken ?? "", 1)).toEqual({ restored: 1, skipped: 0 });
+    expect(spine()?.watch?.id).toBe(90);
+  },
+);
+
+it("keeps a pending spine tap valid when the tracking status is unchanged", () => {
+  setManualStatus(1, null);
+  expect(changeSpine(1, 90, true, firstGap)).toHaveProperty("undoToken", expect.any(String));
 });
 
 it("rechecks eligibility at UTC midnight and after an episode is withdrawn", () => {

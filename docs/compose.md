@@ -1,6 +1,6 @@
 # Run Celbound on one computer
 
-Use a clean release directory, a local Docker engine with BuildKit enabled, Docker Compose 2.30 or newer and Node 24.24.0. The first-install command uses Bash. The initial build downloads dependencies. You can sign in, reopen a saved library and record progress offline with a built image. Remote catalogs require internet access.
+Only the computer running Celbound needs Docker. On that host, use a clean release directory, a local Docker engine with BuildKit enabled, Docker Compose 2.30 or newer and Node 24.24.0. The first-install command uses Bash. The initial build downloads dependencies. You can sign in, reopen a saved library and record progress offline with a built image. Remote catalogs require internet access.
 
 If you received a source archive, compare its SHA-256 digest with the release record when available. Stop on a mismatch. Unpack it into a new empty directory, keeping hidden files. Open the directory containing `compose.yaml` and `Dockerfile`. The included `SHA256SUMS` covers third-party notices and licenses only.
 
@@ -17,7 +17,7 @@ The default project is `celbound`, its volume is `celbound_data` and the host po
 
 ## First sign-in
 
-Run only one installer for each project. Wait until it finishes before any other setup, restore, upgrade or startup involving that project or volume.
+Run `bash scripts/first-install.sh --help` to review the settings without starting setup. Run only one installer for each project. Wait until it finishes before any other setup, restore, upgrade or startup involving that project or volume.
 
 Choose **one** of the two examples below. Keep the private file outside the release and Git repositories. Setup checks the file’s directory and all its parents for a `.git` entry or a `Dockerfile`. If it refuses the location, choose a fresh private directory outside those trees.
 

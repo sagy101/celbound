@@ -79,6 +79,26 @@ void test("the smoke helper creates a new private env file without reading it as
   assert.deepEqual(fields, ["APP_PASSPHRASE_HASH", "SESSION_SECRET"]);
 });
 
+void test("first-install help explains Compose settings without starting setup", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "celbound-help-"));
+  t.after(() => {
+    rmSync(dir, { recursive: true, force: true });
+  });
+  const result = spawnSync("bash", [resolve("scripts/first-install.sh"), "--help"], {
+    cwd: dir,
+    env: {},
+    encoding: "utf8",
+    timeout: 10000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /COMPOSE_PROJECT_NAME/);
+  assert.match(result.stdout, /CELBOUND_PORT/);
+  assert.match(result.stdout, /CELBOUND_ENV/);
+  assert.match(result.stdout, /docs\/compose\.md/);
+  assert.deepEqual(readdirSync(dir), []);
+});
+
 void test("instance setup keeps a fresh usable pair outside source and never replaces it", async (t) => {
   const dir = mkdtempSync(join(tmpdir(), "celbound-setup-"));
   t.after(() => {

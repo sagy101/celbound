@@ -1,3 +1,4 @@
+import { deferred } from "../../tests/deferred";
 import { expectCompactTargets, expectFocusedLink } from "../../tests/compact-target";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
@@ -647,4 +648,110 @@ it("keeps the first aired gap searchable when a saved provider only offers renta
   update({ ...current, services: [] });
   await expect.element(search).not.toBeInTheDocument();
   await expect.element(page.getByText("Rent")).toBeVisible();
+});
+
+it("unfolds from the directory button and reverses on an early Escape", async () => {
+  render(() => Promise.resolve(offers));
+  const button = open.element();
+  if (!(button instanceof HTMLButtonElement)) throw Error("Missing directory button");
+  button.focus();
+  const origin = button.getBoundingClientRect();
+  button.click();
+  const sheet = page.getByRole("dialog").element();
+  const [motion] = sheet.getAnimations();
+  if (!motion) throw Error("Expected the listings to unfold");
+  motion.pause();
+  motion.currentTime = 0;
+  const folded = sheet.getBoundingClientRect();
+  expect(folded.x + folded.width / 2).toBeCloseTo(origin.x + origin.width / 2, 0);
+  expect(folded.y + folded.height / 2).toBeCloseTo(origin.y + origin.height / 2, 0);
+  motion.currentTime = 80;
+  expect(sheet.getBoundingClientRect().top).toBeGreaterThan(folded.top);
+  expectCompactTargets("Close");
+  await userEvent.keyboard("{Escape}");
+  expect(motion.playbackRate).toBeLessThan(0);
+  await expect.element(open).toHaveFocus();
+});
+
+it("returns focus when the close fold is interrupted", async () => {
+  render(() => Promise.resolve(offers));
+  await open.click();
+  const sheet = page.getByRole("dialog").element();
+  const [motion] = sheet.getAnimations();
+  if (!motion) throw Error("Expected the listings to unfold");
+  await motion.finished;
+  const button = closeButton.element();
+  if (!(button instanceof HTMLButtonElement)) throw Error("Missing Close button");
+  button.click();
+  await motion.ready;
+  expect(motion.playbackRate).toBeLessThan(0);
+  motion.cancel();
+  await expect.element(open).toHaveFocus();
+  await open.click();
+  await expect.element(closeButton).toHaveFocus();
+});
+
+it("keeps the sheet still with reduced motion", async () => {
+  const browser = cdp();
+  await browser.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  try {
+    render(() => Promise.resolve(offers));
+    await open.click();
+    const sheet = page.getByRole("dialog").element();
+    expect(sheet.getAnimations()).toHaveLength(0);
+    await expect.element(closeButton).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await expect.element(open).toHaveFocus();
+  } finally {
+    await browser.send("Emulation.setEmulatedMedia", { features: [] });
+  }
+});
+
+it.each(["progress", "listings"])(
+  "stops lookups and observations during close with pending %s",
+  async (pending) => {
+    const reads = vi.fn();
+    const progress = deferred<null>();
+    const listings = deferred<Listings>();
+    const load = vi.fn(() => listings.promise);
+    const reportDirectory = vi.fn(() => Promise.resolve());
+    render(load, {
+      ...market,
+      reportDirectory,
+      readTarget: (_id, _season, _choice, grant) => {
+        reads();
+        grant?.("opening", 60_000);
+        return progress.promise;
+      },
+    });
+    await open.click();
+    const sheet = page.getByRole("dialog").element();
+    if (pending === "listings") progress.resolve(null);
+    const label =
+      pending === "listings" ? "Checking streaming services…" : "Checking your progress…";
+    await expect.element(page.getByRole("status")).toHaveTextContent(label);
+    await Promise.all(sheet.getAnimations().map((motion) => motion.finished));
+    await userEvent.keyboard("{Escape}");
+    expect(sheet.textContent).toContain(label);
+    document.dispatchEvent(new Event("visibilitychange"));
+    expect(reads).toHaveBeenCalledOnce();
+    progress.resolve(null);
+    listings.resolve(offers);
+    await expect.element(open).toHaveFocus();
+    expect(load).toHaveBeenCalledTimes(pending === "listings" ? 1 : 0);
+    expect(reportDirectory).toHaveBeenCalledOnce();
+  },
+);
+
+it("keeps a reopened sheet active after a second Escape forces native closure", async () => {
+  render(() => Promise.resolve(offers));
+  await open.click();
+  const sheet = page.getByRole("dialog").element();
+  await Promise.all(sheet.getAnimations().map((motion) => motion.finished));
+  await userEvent.keyboard("{Escape}{Escape}{Enter}");
+  await expect.element(closeButton).toHaveFocus();
+  await Promise.all(sheet.getAnimations().map((motion) => motion.finished));
+  await expect.element(closeButton).toHaveFocus();
 });

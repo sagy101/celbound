@@ -94,7 +94,7 @@ function EpisodeCard({
   const tick = useRef<HTMLButtonElement>(null);
   // A refresh can reuse the same focused button for a new episode or correction.
   const target = e.watchKey ?? e.id;
-  const pointer = useRef<{ id: number; target: string } | null>(null);
+  const pointer = useRef<{ id: number; target: string; x: number; y: number } | null>(null);
   const space = useRef<string | null>(null);
   const returnFocus = useRef(false);
   useLayoutEffect(() => {
@@ -135,7 +135,22 @@ function EpisodeCard({
           type="button"
           ref={tick}
           onPointerDown={(event) => {
-            if (event.isPrimary) pointer.current = { id: event.pointerId, target };
+            if (event.isPrimary)
+              pointer.current = { id: event.pointerId, target, x: event.clientX, y: event.clientY };
+          }}
+          onPointerMove={(event) => {
+            const held = pointer.current;
+            // A drag that ends back on the checkmark can still generate a click.
+            if (
+              held?.id === event.pointerId &&
+              Math.hypot(event.clientX - held.x, event.clientY - held.y) > 8
+            )
+              pointer.current = null;
+          }}
+          onPointerLeave={(event) => {
+            // Fast drags can leave before a move. A tap also leaves after release.
+            if (event.buttons !== 0 && event.pointerId === pointer.current?.id)
+              pointer.current = null;
           }}
           onPointerCancel={(event) => {
             if (event.pointerId === pointer.current?.id) pointer.current = null;
