@@ -46,6 +46,16 @@
   overflow-wrap: anywhere;
   text-align: left;
 }
+.watch-listings[inert]:not([open]) {
+  display: block;
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  transition: overlay 140ms allow-discrete;
+}
+.watch-listings[inert]::backdrop {
+  pointer-events: none;
+}
 .watch-listings::backdrop {
   background: color-mix(in srgb, var(--ink) 77%, transparent);
 }

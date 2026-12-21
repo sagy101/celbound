@@ -7,6 +7,7 @@ import { EntryMemory } from "../../ui/entry-memory";
 import { swipeAtScale, zoomGestures } from "../../tests/swipe-zoom";
 import type { OnRoster } from "./measurement/roster";
 import { DiscoverPage } from "./DiscoverPage";
+import { themes } from "./themes";
 import type { DiscoverCard } from "./types";
 import "../../ui/tokens.css";
 
@@ -41,13 +42,14 @@ function mount(dismiss: () => Promise<void> = vi.fn(), onRoster: OnRoster = vi.f
     root.unmount();
     host.remove();
   });
-  function render(total: number, entry = "first") {
+  function render(source: number | DiscoverCard[], entry = "first") {
     const data = {
       season: "Fall",
       nextSeason: "Winter",
       sequels: [],
       upcoming: [],
-      picks: Array.from({ length: total }, (_, i) => item(i + 1)),
+      picks:
+        typeof source === "number" ? Array.from({ length: source }, (_, i) => item(i + 1)) : source,
     };
     flushSync(() => {
       root.render(
@@ -264,4 +266,115 @@ it("finds an Ecchi pick on a later spread and retires its bookmark when no match
   render(17);
   await expect.element(tab("Ecchi")).not.toBeInTheDocument();
   await expect.element(tab("For You")).toHaveAttribute("aria-selected", "true");
+});
+
+const completeShelf = () =>
+  themes.slice(1).map((theme, i) => ({ ...item(i + 1), themes: [theme] }));
+const allCategories = () => page.getByRole("button", { name: "All categories", exact: true });
+const contents = () => page.getByRole("dialog", { name: "Anime categories" });
+const category = (name: string) => contents().getByRole("button", { name, exact: true });
+
+it("opens every populated category in one tap and brings a distant bookmark into view", async () => {
+  await page.viewport(390, 844);
+  const render = mount();
+  render(completeShelf());
+  await expect.element(allCategories()).toBeVisible();
+  const left = allCategories().element().getBoundingClientRect().left;
+  await allCategories().click();
+  await expect.element(contents()).toBeVisible();
+  for (const theme of themes) {
+    await expect
+      .element(category(theme))
+      .toHaveAttribute("aria-pressed", String(theme === "For You"));
+  }
+  await category("Ecchi").click();
+  await expect.element(contents()).not.toBeInTheDocument();
+  await expect.element(title(themes.indexOf("Ecchi"))).toBeInTheDocument();
+  await expect.element(tab("Ecchi")).toHaveAttribute("aria-selected", "true");
+  await expect
+    .poll(() => tab("Ecchi").element().getBoundingClientRect().right)
+    .toBeLessThanOrEqual(left);
+  expect(allCategories().element().getBoundingClientRect().left).toBe(left);
+});
+
+it("dismisses the contents or picks the active category without losing the spread", async () => {
+  await page.viewport(360, 800);
+  mount();
+  await next().click();
+  for (const action of ["Escape", "Close categories", "For You"]) {
+    await allCategories().click();
+    await expect.element(contents()).toBeVisible();
+    await expect.element(category("Mystery")).not.toBeInTheDocument();
+    if (action === "Escape") await userEvent.keyboard("{Escape}");
+    else await category(action).click();
+    await expect.element(contents()).not.toBeInTheDocument();
+    if (action !== "For You") await expect.element(allCategories()).toHaveFocus();
+    await expect.element(title(7)).toBeInTheDocument();
+  }
+});
+
+it("removes the category index when the bookmarks fit without scrolling", async () => {
+  await page.viewport(360, 800);
+  mount();
+  await expect.element(allCategories()).toBeVisible();
+  await page.viewport(1440, 900);
+  await expect.element(allCategories()).not.toBeInTheDocument();
+  await expect.element(tab("Ecchi")).toBeVisible();
+});
+
+it("keeps the contents usable by keyboard with enlarged text and reduced motion", async () => {
+  await page.viewport(360, 800);
+  const browser = cdp();
+  await browser.send("Emulation.setEmulatedMedia", {
+    features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+  });
+  try {
+    document.documentElement.style.fontSize = "200%";
+    const render = mount();
+    render(completeShelf());
+    await expect.element(allCategories()).toBeVisible();
+    allCategories().element().focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(contents()).toBeVisible();
+    const sheet = contents().element();
+    expect(sheet.scrollWidth).toBeLessThanOrEqual(sheet.clientWidth);
+    expect(sheet.getAnimations({ subtree: true })).toHaveLength(0);
+    category("Ecchi").element().focus();
+    for (const theme of themes.slice(0, -1).reverse()) {
+      await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+      const choice = category(theme).element();
+      expect(choice).toHaveFocus();
+      const { x, y, width, height } = choice.getBoundingClientRect();
+      expect(choice.contains(document.elementFromPoint(x + width / 2, y + height / 2)), theme).toBe(
+        true,
+      );
+    }
+    category("Supernatural").element().focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(tab("Supernatural")).toHaveAttribute("aria-selected", "true");
+    await expect.element(contents()).not.toBeInTheDocument();
+  } finally {
+    document.documentElement.style.removeProperty("font-size");
+    await browser.send("Emulation.setEmulatedMedia", { features: [] });
+  }
+});
+
+it("updates the contents for a different set of categories with the same count", async () => {
+  await page.viewport(390, 844);
+  const render = mount();
+  const roomy: DiscoverCard[] = [
+    { ...item(1), themes: ["Supernatural", "Adventure"] },
+    { ...item(2), themes: ["Slice of Life"] },
+  ];
+  const short: DiscoverCard[] = [
+    { ...item(1), themes: ["Action", "Drama"] },
+    { ...item(2), themes: ["Ecchi"] },
+  ];
+  render(roomy);
+  await document.fonts.ready;
+  await expect.element(allCategories()).toBeVisible();
+  render(short);
+  await expect.element(allCategories()).not.toBeInTheDocument();
+  render(roomy);
+  await expect.element(allCategories()).toBeVisible();
 });

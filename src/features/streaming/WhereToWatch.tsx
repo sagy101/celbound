@@ -208,11 +208,14 @@ export function WhereToWatch({
       sheet.close();
       return;
     }
+    // Return focus and the next Escape to the parent immediately. Keep only
+    // the inert painting in the top layer until its reverse fold completes.
     sheet.inert = true;
+    sheet.close();
     motion.onfinish = motion.oncancel = () => {
       if (motion !== fold.current) return;
       sheet.inert = false;
-      sheet.close();
+      setPhase("closed");
     };
     motion.playbackRate = -1.4;
     motion.play();
@@ -280,7 +283,7 @@ export function WhereToWatch({
           onOpen?.();
           const sheet = dialog.current;
           if (!sheet) return;
-          // A second Escape can force a native close before the reverse fold ends.
+          // A quick reopen supersedes the previous reverse fold.
           fold.current?.cancel();
           sheet.inert = false;
           sheet.showModal();
@@ -307,7 +310,7 @@ export function WhereToWatch({
           close();
         }}
         onClose={(event) => {
-          if (!event.currentTarget.open) setPhase("closed");
+          if (!event.currentTarget.open && !event.currentTarget.inert) setPhase("closed");
         }}
       >
         <header>

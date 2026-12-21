@@ -197,6 +197,8 @@ With [Discover enabled](#privacy), you can browse seasonal picks. Once TMDB is c
 
 With AniList enabled, check a Discover card, open a Discover or Search story or select a season on a saved show. With **MyAnimeList (MAL)** connected, Celbound prefers its verified release score out of 10 and shows the vote count. Select the score to open its source. If Celbound can’t verify a rating, it shows a labeled AniList percentage when available or **Rating unavailable**. A season split across multiple releases can lack a single reliable score.
 
+Swipe the category bookmarks to browse Discover. When the row is too wide, tap the grid at its right edge to open **All categories**. Pick a category from the illustrated index or choose the current one to keep your place.
+
 The **Ecchi** bookmark appears for eligible seasonal picks with that genre or tag. Discover still excludes adult listings. Separately, **18+ · Nudity** on a story or saved season is Celbound’s advisory based on an explicit, spoiler-free catalog tag. It carries no official age classification. A missing warning doesn’t rule out nudity.
 
 ## My shortcuts

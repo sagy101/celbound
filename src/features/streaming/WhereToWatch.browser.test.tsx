@@ -673,6 +673,22 @@ it("unfolds from the directory button and reverses on an early Escape", async ()
   await expect.element(open).toHaveFocus();
 });
 
+it("returns keyboard control to the opener while the reverse fold is still visible", async () => {
+  render(() => Promise.resolve(offers));
+  await open.click();
+  const sheet = page.getByRole("dialog").element();
+  if (!(sheet instanceof HTMLDialogElement)) throw Error("Expected a listings dialog");
+  const [motion] = sheet.getAnimations();
+  if (!motion) throw Error("Expected the listings to unfold");
+  await motion.finished;
+  sheet.requestClose();
+  motion.pause();
+  expect(document.activeElement).toBe(open.element());
+  expect(sheet.getBoundingClientRect().height).toBeGreaterThan(0);
+  motion.finish();
+  await expect.element(sheet).not.toBeVisible();
+});
+
 it("returns focus when the close fold is interrupted", async () => {
   render(() => Promise.resolve(offers));
   await open.click();
@@ -745,7 +761,7 @@ it.each(["progress", "listings"])(
   },
 );
 
-it("keeps a reopened sheet active after a second Escape forces native closure", async () => {
+it("keeps a reopened sheet active after two rapid Escapes", async () => {
   render(() => Promise.resolve(offers));
   await open.click();
   const sheet = page.getByRole("dialog").element();

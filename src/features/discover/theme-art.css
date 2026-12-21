@@ -1,43 +1,43 @@
-.season-shelf[data-theme="For You"] {
+:is(.season-shelf, .category-choice)[data-theme="For You"] {
   --theme-tint: var(--canary);
 }
-.season-shelf[data-theme="Isekai"] {
+:is(.season-shelf, .category-choice)[data-theme="Isekai"] {
   --theme-tint: color-mix(in srgb, var(--cyan) 65%, var(--canary));
 }
-.season-shelf[data-theme="Adventure"] {
+:is(.season-shelf, .category-choice)[data-theme="Adventure"] {
   --theme-tint: color-mix(in srgb, var(--canary) 75%, var(--vermilion));
 }
-.season-shelf[data-theme="Fantasy"] {
+:is(.season-shelf, .category-choice)[data-theme="Fantasy"] {
   --theme-tint: color-mix(in srgb, var(--canary) 55%, var(--cyan));
 }
-.season-shelf[data-theme="Mystery"] {
+:is(.season-shelf, .category-choice)[data-theme="Mystery"] {
   --theme-tint: color-mix(in srgb, var(--cyan) 45%, var(--muted));
 }
-.season-shelf[data-theme="Romance"] {
+:is(.season-shelf, .category-choice)[data-theme="Romance"] {
   --theme-tint: var(--pink);
 }
-.season-shelf[data-theme="Sports"] {
+:is(.season-shelf, .category-choice)[data-theme="Sports"] {
   --theme-tint: color-mix(in srgb, var(--cyan) 70%, var(--paper));
 }
-.season-shelf[data-theme="Sci-Fi"] {
+:is(.season-shelf, .category-choice)[data-theme="Sci-Fi"] {
   --theme-tint: var(--cyan);
 }
-.season-shelf[data-theme="Slice of Life"] {
+:is(.season-shelf, .category-choice)[data-theme="Slice of Life"] {
   --theme-tint: color-mix(in srgb, var(--paper) 55%, var(--canary));
 }
-.season-shelf[data-theme="Supernatural"] {
+:is(.season-shelf, .category-choice)[data-theme="Supernatural"] {
   --theme-tint: color-mix(in srgb, var(--pink) 55%, var(--cyan));
 }
-.season-shelf[data-theme="Action"] {
+:is(.season-shelf, .category-choice)[data-theme="Action"] {
   --theme-tint: color-mix(in srgb, var(--vermilion) 55%, var(--paper));
 }
-.season-shelf[data-theme="Comedy"] {
+:is(.season-shelf, .category-choice)[data-theme="Comedy"] {
   --theme-tint: color-mix(in srgb, var(--canary) 72%, var(--paper));
 }
-.season-shelf[data-theme="Drama"] {
+:is(.season-shelf, .category-choice)[data-theme="Drama"] {
   --theme-tint: color-mix(in srgb, var(--pink) 58%, var(--pulp));
 }
-.season-shelf[data-theme="Ecchi"] {
+:is(.season-shelf, .category-choice)[data-theme="Ecchi"] {
   --theme-tint: color-mix(in srgb, var(--pink) 78%, var(--vermilion));
 }
 
