@@ -7,7 +7,7 @@ import { cdp, page, userEvent } from "vitest/browser";
 import { WhereToWatch } from "./WhereToWatch";
 import type { Listings } from "./listings";
 import "../../ui/tokens.css";
-import { ViewingContext } from "../settings/viewing";
+import { useDirectoryActivity, ViewingContext } from "../settings/viewing";
 import type { ContextType } from "react";
 import { market } from "./viewing-fixture";
 import { episode, series } from "../show/components/catalog-fixture";
@@ -687,6 +687,51 @@ it("returns keyboard control to the opener while the reverse fold is still visib
   expect(sheet.getBoundingClientRect().height).toBeGreaterThan(0);
   motion.finish();
   await expect.element(sheet).not.toBeVisible();
+});
+
+it("keeps viewing settings active when another directory opens during a reverse fold", async () => {
+  const container = document.createElement("div");
+  document.body.append(container);
+  const root = createRoot(container);
+  cleanup = () => {
+    root.unmount();
+    container.remove();
+  };
+  const load = () => Promise.resolve(offers);
+  function Directories() {
+    const [active, setDirectoryOpen] = useDirectoryActivity();
+    return (
+      <ViewingContext value={{ ...market, loading: !active, setDirectoryOpen }}>
+        <WhereToWatch id={2} title="Paper Moon" load={load} />
+        <WhereToWatch id={3} title="Sea Glass" load={load} />
+        <output>{active ? "Active" : "Idle"}</output>
+      </ViewingContext>
+    );
+  }
+  flushSync(() => {
+    root.render(<Directories />);
+  });
+  const second = page.getByRole("button", { name: "Where to watch Sea Glass" });
+  await open.click();
+  await expect.element(guide).toBeVisible();
+  const first = page.getByRole("dialog").element();
+  if (!(first instanceof HTMLDialogElement)) throw Error("Expected the first directory");
+  const [fold] = first.getAnimations();
+  if (!fold) throw Error("Expected the first fold");
+  await fold.finished;
+  first.requestClose();
+  fold.pause();
+  await second.click();
+  const current = page.getByRole("dialog", { name: "Sea Glass" });
+  await expect.element(current.getByText("Example TV")).toBeVisible();
+  expect(first.textContent).toContain("Example TV");
+  fold.finish();
+  await expect.poll(() => first.getBoundingClientRect().height).toBe(0);
+  await expect.poll(() => first.textContent).not.toContain("Example TV");
+  expect(current.element().textContent).toContain("Example TV");
+  await userEvent.keyboard("{Escape}");
+  await expect.element(second).toHaveFocus();
+  await expect.element(page.getByText("Idle")).toBeVisible();
 });
 
 it("returns focus when the close fold is interrupted", async () => {

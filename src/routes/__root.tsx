@@ -5,7 +5,7 @@ import {
   reportDirectory,
   whereToWatchSeason,
 } from "../features/streaming/commands";
-import { ViewingContext } from "../features/settings/viewing";
+import { useDirectoryActivity, ViewingContext } from "../features/settings/viewing";
 import { SettingsSheet } from "../features/settings/SettingsSheet";
 import { useViewingPreferences } from "../features/settings/use-viewing-preferences";
 import { AddFeedback } from "../features/search/add-feedback";
@@ -67,7 +67,7 @@ function RootComponent() {
   });
   const router = useRouter();
   const standalone = path === "/settings";
-  const [directory, setDirectoryOpen] = useState(false);
+  const [directory, setDirectoryOpen] = useDirectoryActivity();
   const opened = useRouterState({
     select: ({ location }) => typeof location.state.viewingSettings === "string",
   });

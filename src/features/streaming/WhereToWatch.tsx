@@ -181,6 +181,7 @@ export function WhereToWatch({
   const scope = season ? title + " · Season " + String(season) : title;
   const [phase, setPhase] = useState<Phase>("closed");
   const open = phase !== "closed";
+  const [visit, setVisit] = useState(0);
   const { setDirectoryOpen, readTarget, loadSeason, reportDirectory } = useViewing();
   const [origin, setOrigin] = useState<DirectoryObserver>();
   const observer = origin?.tmdbId === id ? origin : undefined;
@@ -283,7 +284,8 @@ export function WhereToWatch({
           onOpen?.();
           const sheet = dialog.current;
           if (!sheet) return;
-          // A quick reopen supersedes the previous reverse fold.
+          // A quick reopen supersedes the previous fold and its episode selection.
+          setVisit((current) => current + 1);
           fold.current?.cancel();
           sheet.inert = false;
           sheet.showModal();
@@ -321,7 +323,7 @@ export function WhereToWatch({
           ? open && (
               <ViewingProgress
                 active={phase === "open"}
-                key={key}
+                key={key + "/" + String(visit)}
                 id={id}
                 title={title}
                 season={season}
