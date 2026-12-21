@@ -82,3 +82,31 @@ it("discards obsolete destinations before and after lookup if another device edi
   });
   expect(await find()).toEqual(changed);
 });
+
+it("only corroborates the sole season when the episode belongs to the saved series", () => {
+  const db = library();
+  const now = "2025-01-01";
+  db.insert(shows)
+    .values({
+      tmdbId: 42,
+      name: target.title,
+      originalName: target.title,
+      overview: "",
+      tmdbStatus: "Ended",
+      genres: [],
+      networks: [],
+      addedAt: now,
+      lastActivityAt: now,
+      refreshedAt: now,
+    })
+    .run();
+  const goal = { ...target, season: 1 };
+  const row = { tmdbId: 411, showId: 42, seasonNumber: 1, episodeNumber: 1, name: target.name };
+  db.insert(episodes).values(row).run();
+  expect(enrichTarget(goal, db).singleSeason).toBe(true);
+  expect(enrichTarget({ ...goal, episode: 2 }, db).singleSeason).toBe(false);
+  db.insert(episodes)
+    .values({ ...row, tmdbId: 412, seasonNumber: 2 })
+    .run();
+  expect(enrichTarget(goal, db).singleSeason).toBe(false);
+});

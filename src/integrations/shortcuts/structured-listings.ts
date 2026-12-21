@@ -57,19 +57,27 @@ function identifyRecord(
   )
     return "conflict";
 
+  // Some TVEpisode records repeat the full episode heading as their name.
+  // Only an exact restatement of independently supplied metadata carries no subtitle.
+  const display =
+    partOfSeries &&
+    episodeNumber &&
+    data.name &&
+    normalized(data.name) === normalized(partOfSeries.name + " - Episode " + String(episodeNumber));
+  const subtitle = display ? undefined : data.name;
   const known = names.length > 0 || !!parent;
   const number = seasons[0] ?? (parent === "season" ? target.season : undefined);
   if (kind === "episode" && known && number && episodeNumber)
-    return identifyEpisode(target, number, episodeNumber, data.name) ?? "conflict";
+    return identifyEpisode(target, number, episodeNumber, subtitle) ?? "conflict";
 
   // Incomplete metadata can veto a conflicting heading but cannot certify an episode.
   if (number && number !== target.season) return "conflict";
   if (episodeNumber && episodeNumber !== target.episode) return "conflict";
   if (
     kind === "episode" &&
-    data.name &&
+    subtitle &&
     target.name &&
-    plainEpisodeName(data.name) !== plainEpisodeName(target.name)
+    plainEpisodeName(subtitle) !== plainEpisodeName(target.name)
   )
     return "conflict";
   if (!known || kind === "episode" || (kind === "season" && !number)) return null;

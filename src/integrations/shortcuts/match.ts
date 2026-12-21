@@ -4,29 +4,12 @@ import { readPublic } from "./http";
 import { episodePage } from "./episode-page";
 import { trustedTitles, type ListingKind } from "./episode-evidence";
 
-function safeLink(value: string, base: string) {
-  const url = URL.parse(value, base);
-  if (
-    url?.origin !== new URL(base).origin ||
-    url.protocol !== "https:" ||
-    url.username ||
-    url.password ||
-    url.hash ||
-    value.startsWith("#")
-  )
-    return null;
-  // Reject copied credentials, redirect targets and opaque tokens.
-  for (const [key, item] of url.searchParams) {
-    if (
-      !/^(?:id|show|series|season|episode|ep|s|e|v|video|title|p|watch|sid|eid)$/i.test(key) ||
-      !/^[a-z0-9_-]{1,64}$/i.test(item)
-    )
-      return null;
-  }
-  return url.href;
-}
-
+import { conflictingSelector, safeLink, episodeSelector } from "./episode-url";
+import { observedEpisode, type Release } from "./release-page";
+import { featuredEpisode } from "./featured";
 interface Step {
+  release?: Release | undefined;
+  examples?: string[] | undefined;
   href: string;
   kind: ListingKind | "search";
 }
@@ -52,13 +35,24 @@ function entries(
   links: ReturnType<typeof episodePage>["links"],
   step: Step,
   seen: Set<string>,
+  release: Release | undefined,
+  examples: string[],
+  target: ShortcutTarget,
 ) {
   const list: Step[] = [];
   for (const link of links) {
     if (!link.url || (step.kind !== "search" && link.kind === "series")) continue;
-    const href = safeLink(link.url, base);
+    const raw = safeLink(link.url, base);
+    const observed =
+      raw && release && link.kind === "index" ? observedEpisode(raw, examples, target) : undefined;
+    const href = observed ?? raw;
     if (href && !seen.has(href) && !list.some((row) => row.href === href))
-      list.push({ kind: link.kind, href });
+      list.push({
+        kind: observed ? "episode" : link.kind,
+        href,
+        release: link.kind === "series" ? undefined : release,
+        examples,
+      });
     if (list.length === 24) break;
   }
   return list;
@@ -111,6 +105,7 @@ export async function matchEpisode(
   const { shows, episodes, alternatives } = matches;
   let competingEpisodes = false;
   const timeout = AbortSignal.any([signal, AbortSignal.timeout(14000)]);
+  if (!service.search) return featuredEpisode(service, target, timeout);
   let editions = false;
   for (let requests = 0; requests < maxRequests && pending.length; requests++) {
     if (timeout.aborted) break;
@@ -123,10 +118,22 @@ export async function matchEpisode(
     if (!page || signal.aborted) continue;
     if (new URL(page.url).origin !== service.origin) continue;
     seen.add(page.url);
-    const { primary, links } = episodePage(page.bytes, target, page.url);
+    const { primary, links, release, examples } = episodePage(
+      page.bytes,
+      target,
+      page.url,
+      step.release,
+      step.kind === "search",
+    );
+    const hints =
+      step.examples ??
+      examples
+        .map((link) => safeLink(link, page.url))
+        .filter((url): url is string => !!url && !!episodeSelector(url));
     const href = safeLink(page.url, service.origin);
     const resolved = step.kind !== "search" || page.url !== step.href;
     if (resolved && primary && href) {
+      if (primary.kind === "episode" && conflictingSelector(href, target)) continue;
       const label = primary.label
         .replace(/[\p{Cc}\p{Cf}]+/gu, " ")
         .trim()
@@ -136,12 +143,16 @@ export async function matchEpisode(
         group.set(href, { href, label });
         continue;
       }
-      if (primary.kind === "series" && (step.kind === "series" || step.kind === "search"))
+      if (
+        primary.kind === "series" &&
+        (step.kind === "series" || step.kind === "search" || (step.kind === "season" && release))
+      )
         shows.set(href, { href, label });
     }
     if (editions || step.kind === "episode" || step.kind === "choice") continue;
-    const next = entries(page.url, links, step, seen);
-    const versions = next.filter((row) => row.kind === "series");
+    const next = entries(page.url, links, step, seen, release, hints, target);
+    const seasons = next.filter((row) => row.kind === "season");
+    const versions = seasons.length > 1 ? seasons : next.filter((row) => row.kind === "series");
     if (step.kind === "search" && versions.length > 1) {
       // Resolving the first edition all the way down can exhaust the budget
       // before a same-name remake is even inspected.

@@ -29,6 +29,7 @@ export const shortcutsSchema = z
   .refine((list) => new Set(list.map((s) => s.id)).size === list.length);
 export interface ShortcutTarget {
   aliases?: string[] | undefined;
+  singleSeason?: boolean | undefined;
   repeatedName?: boolean | undefined;
   showId?: number | undefined;
   title: string;
