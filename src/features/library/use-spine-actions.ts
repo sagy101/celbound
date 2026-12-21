@@ -46,10 +46,16 @@ export function useSpineActions(grid: RefObject<HTMLUListElement | null>, action
       const stop = cancelOnInput(() => {
         if (focus.current === slot) focus.current = null;
       });
+      // A receipt resize can clamp the scroll position and a shelf refresh can
+      // extend the page again before the browser dispatches the scroll event.
+      const host = grid.current?.closest("main");
+      const reservation = new MutationObserver(slot.clamp);
+      if (host) reservation.observe(host, { attributeFilter: ["style"] });
       slot.clamp();
       window.addEventListener("scroll", slot.clamp);
       return () => {
         stop();
+        reservation.disconnect();
         window.removeEventListener("scroll", slot.clamp);
       };
     } else {

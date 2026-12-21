@@ -10,7 +10,23 @@ import "../../ui/tokens.css";
 const date = "2026-12-15";
 const frame = () => new Promise(requestAnimationFrame);
 
-function Shelf() {
+// Complete Undo after the shorter pending receipt clamps the viewport, but
+// before the browser delivers the resulting scroll event.
+async function receiptShrink() {
+  const stack = document.querySelector(".undo-toast");
+  if (!stack) throw Error("Expected Undo receipt");
+  const before = window.scrollY;
+  await new Promise<void>((resolve) => {
+    const observer = new ResizeObserver(() => {
+      observer.disconnect();
+      resolve();
+    });
+    observer.observe(stack);
+  });
+  expect(window.scrollY).toBeLessThan(before);
+}
+
+function Shelf({ waitForShrink = false }: { waitForShrink?: boolean }) {
   const [finished, setFinished] = useState(false);
   const shows = Array.from({ length: 20 }, (_, i) => {
     const moved = finished && i === 19;
@@ -40,9 +56,10 @@ function Shelf() {
             setFinished(true);
             return { undoToken: "proof", milestone: null };
           },
-          restore: () => {
+          restore: async () => {
+            if (waitForShrink) await receiptShrink();
             setFinished(false);
-            return Promise.resolve({ restored: 1, skipped: 0 });
+            return { restored: 1, skipped: 0 };
           },
         }}
       />
@@ -80,12 +97,18 @@ it("preserves the last keyboard slot as the previous confirmation shrinks", asyn
   }
 });
 
-it("returns from Undo after Tab reveals both commands on the replacement spine", async () => {
+it("returns from Undo after Tab reveals both commands on the replacement spine", () =>
+  restoreLastSpine(false));
+
+it("returns from Undo when the shelf regrows before the scroll event", () =>
+  restoreLastSpine(true));
+
+async function restoreLastSpine(waitForShrink: boolean) {
   await page.viewport(800, 360);
   const root = document.documentElement;
   const previous = root.style.fontSize;
   root.style.fontSize = "200%";
-  const cleanup = mount(<Shelf />);
+  const cleanup = mount(<Shelf waitForShrink={waitForShrink} />);
   onTestFinished(() => {
     cleanup();
     root.style.fontSize = previous;
@@ -108,4 +131,4 @@ it("returns from Undo after Tab reveals both commands on the replacement spine",
   await userEvent.keyboard("{Enter}");
   await expect.element(page.getByText("Watch history restored")).toBeVisible();
   await expect.element(title, { timeout: 550 }).toHaveFocus();
-});
+}
