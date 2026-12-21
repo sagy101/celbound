@@ -26,6 +26,8 @@ An off-site copy in a private Cloudflare R2 bucket is optional for both Compose 
 
 [![Calendar for December 14–20 highlights Wednesday. Kite Club episode 5 airs Wednesday, Rooftop Post episode 8 Thursday and Beacon Blue episode 4 Saturday.](./docs/media/weekly.png)](./docs/media/weekly.png)
 
+**What should I try next?** With Discover enabled, open **For You** for up to three pages of six seasonal picks. Tap an illustrated bookmark to narrow the selection to a theme such as Isekai, Mystery or Sports. Swipe the artwork or use the arrows to turn pages. The same edition travels with you through these pages without another model request. Upcoming releases and older series have their own sections.
+
 ## How it works
 
 You can open the same library in a desktop browser, an Android browser or the web app installed on Android. Each needs a connection to your Celbound server. One Celbound instance writes to a SQLite database on a persistent volume. Replace the container and your watch history stays on the volume.
@@ -172,6 +174,8 @@ Use the **Settings** gear beside **Search** for viewing preferences and Discover
 
 To see which release this tab loaded, open **Settings** and look for **Loaded version** at the bottom. After an upgrade, finish any edits and reload the tab to refresh the label.
 
+If you collect signals, see [upgrading a research library](./docs/recommendation-research.md#upgrading-a-research-library) before rolling back to an older release.
+
 ## From your first pick to the next episode
 
 1. **Find a show.** In **Search**, type at least two characters. Check the year. For this example, pick a series whose first two regular episodes have past air dates. If you’ve already started a series, choose one with an aired episode left to watch.
@@ -196,14 +200,14 @@ Your library and watch history live in SQLite on your server. Keep backups priva
 - **Catalogs.** With TMDB connected, Search can send text to TMDB as you type, even when you’re looking for a saved show. TMDB also receives show IDs during metadata updates. The server downloads the anime ID map from GitHub.
 - **Artwork.** Even without a TMDB token, your browser can request posters, backdrops and episode stills for saved shows from `image.tmdb.org`. When Discover is enabled, your browser can also load covers and banners directly from image hosts specified by AniList. External image requests can reveal the show or episode.
 - **Discover.** Discover is off by default. Check that AniList permits your use of a tracker before setting `ANILIST_ENABLED=1` for seasonal picks, archive suggestions and new airtime lookups. AniList can receive IDs of shows you’ve watched and their sequels. Calendar still shows regular air dates with Discover off. Optional `MAL_CLIENT_ID` enables MyAnimeList score lookups for matching releases.
-- **[Recommendation research](./docs/recommendation-research.md)** starts off on new installations and upgrades. You can choose to save recommendation history and viewing changes for 90 or 180 days. Archive views, navigation and media actions, and provider details each require a separate choice. Stop collection or erase its records in Settings. Normal watch history and votes remain available. Detached exports and backups have their own lifetimes.
+- **[Recommendation research](./docs/recommendation-research.md)** starts off on new installations and upgrades from versions without research. Existing research choices carry forward. You can choose to save recommendation history and viewing changes for 90 or 180 days. Archive views, navigation and media actions, and provider details each require a separate choice. Stop collection or erase its records in Settings. Normal watch history and votes remain available. Detached exports and backups have their own lifetimes.
 - **Location.** With TMDB connected, choose **Settings → Viewing country** and **Save changes** to skip location access. If you choose **Use my location**, Celbound estimates your country on this device and discards the coordinates. It reuses the country code for up to 24 hours. After that, the code and timestamp can remain in browser storage until the next check. TMDB receives the country code for service lists.
 - **Viewing.** JustWatch listings via TMDB can point to a series without confirming a particular episode. Choosing to play a trailer connects to YouTube. Watch progress is independent of streaming accounts.
 - **Links.** For [direct series links](./docs/wikidata.md), configure TMDB and set `WIKIDATA_CONTACT_URL` to a public HTTPS contact page for your project. The server sends Wikidata that address and a series identifier. Leave it unset to skip Wikidata requests. Guides and supported searches remain available. Following a **Search Google** link shares the title and service domain with Google. Episode searches also include the season and episode numbers.
 
 ## Provider costs
 
-Budget for hosting, storage and backups. When Discover is enabled, your server ranks picks locally by default. Setting `Claude_API_KEY` allows paid ranking requests to Anthropic. For seasonal picks, each library gets at most one Claude ranking attempt per hour across all devices. Failed attempts count. The requests include weighted preferences and traits of suggested shows, which can reveal your tastes. Leave it unset unless you have permission to send that data and have reviewed spending limits.
+Budget for hosting, storage and backups. When Discover is enabled, your server ranks picks locally by default. Setting `Claude_API_KEY` allows paid ranking requests to Anthropic. For seasonal picks, each library gets at most one Claude ranking attempt per hour across all devices. Failed attempts count. Another visit can reuse the last successful order even after a restart or an hour away. New releases, changes in taste, updated catalog data or a new ranking configuration can justify a fresh request. Titles you add or dismiss leave the eligible pool immediately. The requests include weighted preferences and traits of suggested shows, which can reveal your tastes. Leave it unset unless you have permission to send that data and have reviewed spending limits.
 
 ### Try Discover with fictional data
 

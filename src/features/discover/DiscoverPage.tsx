@@ -6,7 +6,9 @@ import { CloseButton, ReloadButton } from "../../ui/primitives/button";
 import { lineupChange } from "./lineup";
 import { flushSync } from "react-dom";
 import { ShelfConfirmation } from "../../ui/primitives/shelf-mark";
-import { useRoster, type OnRoster } from "./measurement/roster";
+import { SeasonShelf } from "./SeasonShelf";
+import { useSeasonShelf } from "./use-season-shelf";
+import { useSeasonMeasurement, useRoster, type OnRoster } from "./measurement/roster";
 import { distinctViews, reportView, type OnView } from "./measurement/observe";
 import { ReleaseRating, type ReadRating } from "../preview/ReleaseRating";
 import { usePreview } from "../preview/use-preview";
@@ -161,16 +163,30 @@ export function DiscoverPage({
   const [selected, setService] = useEntryText("upcoming-service", "");
   const { limit, more, reset } = usePickLimit("upcoming");
   const visible = (cards: DiscoverCard[]) => cards.filter((c) => !hidden.has(c.id));
-  const picks = visible(seasonPicks),
+  const story = usePreview();
+  const season = useSeasonShelf(seasonPicks, hidden, story.id);
+  const measurePicks = useSeasonMeasurement(seasonal?.picks, season.theme, season.page);
+  const picks = season.picks,
     sequels = visible(releases),
     upcoming = visible(data.upcoming);
+  const localCount = picks.filter((pick) => pick.localFill).length;
   const earlier = visible(archivePicks);
   const printed = earlier.slice(0, archive.limit);
   const services = [...new Set(data.upcoming.flatMap((c) => c.services))].sort();
   const service = services.includes(selected) ? selected : "";
   const filtered = upcoming.filter((c) => !service || c.services.includes(service));
   const shown = filtered.slice(0, limit);
-  useRoster(onRoster, data.picks.length ? issue : null, "picks", picks, sequels.length === 0);
+  useRoster(
+    onRoster,
+    data.picks.length ? issue : null,
+    "picks",
+    picks,
+    sequels.length === 0,
+    null,
+    false,
+    season.theme,
+    season.page,
+  );
   useRoster(onRoster, data.sequels.length ? issue : null, "sequels", sequels, true);
   useRoster(
     onRoster,
@@ -182,7 +198,6 @@ export function DiscoverPage({
     !!service,
   );
   useRoster(onRoster, archive.issue, "archive", printed, false, archive.limit);
-  const story = usePreview();
   const [screening, setScreening] = useState<{ id: number; trusted: boolean } | null>(null);
   function open(id: number, play?: { trusted: boolean }) {
     setScreening(play ? { id, ...play } : null);
@@ -199,7 +214,7 @@ export function DiscoverPage({
   function readStory(target: DiscoverCard, interaction?: "browse" | TrailerInteraction) {
     if (document.visibilityState !== "visible") return;
     for (const [items, feature, measure] of [
-      [picks, sequels.length === 0, seasonal?.picks],
+      [picks, sequels.length === 0, measurePicks],
       [sequels, true, seasonal?.sequels],
       [shown, false, seasonal?.upcoming],
       [printed, false, measureArchive],
@@ -334,14 +349,20 @@ export function DiscoverPage({
         {picks.length > 0 && data.ranking === "claude" && (
           <p className="ranking-note">
             <Icon name="discover" />
-            Ranked with Claude
+            {localCount === 0
+              ? "Ranked with Claude"
+              : localCount === picks.length
+                ? "Ranked locally"
+                : "Claude and local picks"}
           </p>
         )}
         {picks.length > 0 && data.ranking === "unavailable" && (
           <p className="ranking-note">Using local picks while Claude is unavailable.</p>
         )}
         {picks.length ? (
-          <div className="discover-grid">{cards(picks, sequels.length === 0, seasonal?.picks)}</div>
+          <SeasonShelf shelf={season}>
+            <div className="discover-grid">{cards(picks, sequels.length === 0, measurePicks)}</div>
+          </SeasonShelf>
         ) : (
           <p className="discover-empty">No more seasonal picks. Your upcoming lineup is below.</p>
         )}

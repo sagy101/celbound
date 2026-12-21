@@ -1,4 +1,4 @@
-import { coordinates } from "./release";
+import { comparable, coordinates } from "./release";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { calendarSeasons } from "../../integrations/anilist/client";
@@ -22,15 +22,26 @@ export function rankingIdentity(
   mapping?: ReadonlyMap<number, TvMapping>,
   season: Season = calendarSeasons(new Date())[0],
 ) {
+  const legacySlots: string[] = [];
   const slots = ids.map((id) => {
     const link = mapping?.get(id);
     if (mapping && !link) throw Error("Missing ranked release");
     // Never group aliases, different episode starts or corrected TV mappings by title.
-    return hash([season.year, season.name, id, coordinates(link)]);
+    const slot = (value: string | undefined) => hash([season.year, season.name, id, value]);
+    const canonical = slot(comparable(link));
+    legacySlots.push(link?.disputedStarts ? slot(coordinates(link)) : canonical);
+    return canonical;
   });
   if (new Set(slots).size !== slots.length || slots.length !== input.candidates.length)
     throw Error("Invalid ranking identities");
-  return { slots, fingerprint: hash([rankingApiVersion, rankingBody(input), slots]) };
+  const body = rankingBody(input);
+  const fingerprint = hash([rankingApiVersion, body, slots]);
+  // Earlier releases used the provider's row order. Accept a proven legacy
+  // match without conflating changed seasons, offsets or duplicate starts.
+  const legacyFingerprint = legacySlots.some((id, i) => id !== slots[i])
+    ? hash([rankingApiVersion, body, legacySlots])
+    : fingerprint;
+  return { slots, fingerprint, legacySlots, legacyFingerprint };
 }
 
 export type RankingIdentity = ReturnType<typeof rankingIdentity>;
@@ -47,28 +58,28 @@ export function encodeIdentities(receipt: string, slots: string[]) {
 }
 
 export function reuseOrder(
-  prior: { started: number; fingerprint: string; order?: number[] | null | undefined },
+  order: number[],
+  fingerprint: string,
   receipt: string,
   current: RankingIdentity,
-  readIdentities: () => string | undefined,
+  value: string,
 ) {
-  if (!prior.order) return prior.fingerprint === current.fingerprint ? null : ("local" as const);
-  // A pre-upgrade receipt reserves its hour but cannot prove the TV release behind each slot.
-  const value = readIdentities();
-  if (!value) return "local" as const;
   const { proof, slots } = identityRecord.parse(JSON.parse(value));
   if (proof !== hash([receipt, slots]) || new Set(slots).size !== slots.length)
     return "local" as const;
-  const ranked = decodeRanking(JSON.stringify({ order: prior.order }), slots.length);
+  const ranked = decodeRanking(JSON.stringify({ order }), slots.length);
   const retained: number[] = [];
   for (const old of ranked) {
     const identity = slots[old - 1];
     if (!identity) throw Error("Missing previous release");
-    const index = current.slots.indexOf(identity);
+    const index = current.slots.findIndex(
+      (id, i) => id === identity || current.legacySlots[i] === identity,
+    );
     if (index >= 0) retained.push(index + 1);
   }
   // A singleton carries no relative preference. New titles keep local shortlist order.
   if (retained.length < 2) return "local" as const;
-  // Keep new local fillers distinct through diversity filtering and publication.
-  return retained.length === current.slots.length ? retained : { retained };
+  // A changed ballot remains a fallback even if every title survived.
+  const exact = fingerprint === current.fingerprint || fingerprint === current.legacyFingerprint;
+  return exact && retained.length === current.slots.length ? retained : { retained };
 }

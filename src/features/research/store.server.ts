@@ -280,14 +280,7 @@ export function record(
         if (!period || (expected !== undefined && period.id !== expected)) return;
         const payload = make();
         if (!payload) return;
-        if (payload.kind === "exposure" && payload.section === "archive" && !period.archive) return;
-        if (
-          payload.kind === "provider" &&
-          payload.provider === "mal" &&
-          payload.section === "archive" &&
-          !period.archive
-        )
-          return;
+        if ("section" in payload && payload.section === "archive" && !period.archive) return;
         const event = researchEvent.parse({
           version: 1,
           id: randomUUID(),

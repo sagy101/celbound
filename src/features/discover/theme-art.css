@@ -1,0 +1,71 @@
+.season-shelf[data-theme="For You"] {
+  --theme-tint: var(--canary);
+}
+.season-shelf[data-theme="Isekai"] {
+  --theme-tint: color-mix(in srgb, var(--cyan) 65%, var(--canary));
+}
+.season-shelf[data-theme="Adventure"] {
+  --theme-tint: color-mix(in srgb, var(--canary) 75%, var(--vermilion));
+}
+.season-shelf[data-theme="Fantasy"] {
+  --theme-tint: color-mix(in srgb, var(--canary) 55%, var(--cyan));
+}
+.season-shelf[data-theme="Mystery"] {
+  --theme-tint: color-mix(in srgb, var(--cyan) 45%, var(--muted));
+}
+.season-shelf[data-theme="Romance"] {
+  --theme-tint: var(--pink);
+}
+.season-shelf[data-theme="Sports"] {
+  --theme-tint: color-mix(in srgb, var(--cyan) 70%, var(--paper));
+}
+.season-shelf[data-theme="Sci-Fi"] {
+  --theme-tint: var(--cyan);
+}
+.season-shelf[data-theme="Slice of Life"] {
+  --theme-tint: color-mix(in srgb, var(--paper) 55%, var(--canary));
+}
+.season-shelf[data-theme="Supernatural"] {
+  --theme-tint: color-mix(in srgb, var(--pink) 55%, var(--cyan));
+}
+.season-shelf[data-theme="Action"] {
+  --theme-tint: color-mix(in srgb, var(--vermilion) 55%, var(--paper));
+}
+.season-shelf[data-theme="Comedy"] {
+  --theme-tint: color-mix(in srgb, var(--canary) 72%, var(--paper));
+}
+.season-shelf[data-theme="Drama"] {
+  --theme-tint: color-mix(in srgb, var(--pink) 58%, var(--pulp));
+}
+
+.theme-art {
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  fill: var(--ink);
+  background:
+    radial-gradient(circle, color-mix(in srgb, var(--ink) 40%, transparent) 0.7px, transparent 1px)
+      0 0 / 3px 3px,
+    var(--theme-tint);
+}
+
+@media (forced-colors: active) {
+  .theme-art {
+    visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .theme-art > g {
+    animation: theme-ink 200ms cubic-bezier(0.17, 0.8, 0.23, 1);
+  }
+  @keyframes theme-ink {
+    from {
+      clip-path: polygon(0 0, 20% 0, 0 100%, 0 100%);
+    }
+    to {
+      clip-path: polygon(0 0, 120% 0, 100% 100%, 0 100%);
+    }
+  }
+}

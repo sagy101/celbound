@@ -445,3 +445,43 @@ it("does not credit a scripted trailer request or its frame as an intentional pl
     await release();
   }
 });
+
+it("credits the selected category and spread for both a card and the next story", async () => {
+  const onView = vi.fn<OnView>();
+  const onRoster = vi.fn<OnRoster>();
+  const picks: DiscoverCard[] = Array.from({ length: 18 }, (_, i) => ({
+    ...volume(i + 1),
+    themes: i % 2 ? ["Isekai"] : ["Mystery"],
+  }));
+  cleanup = mount(
+    <DiscoverPage
+      data={{ season: "Fall", nextSeason: "Winter", picks, sequels: [], upcoming: [] }}
+      issue="current"
+      onRoster={onRoster}
+      onView={onView}
+      add={vi.fn()}
+      dismiss={vi.fn()}
+    />,
+  );
+  await page.getByRole("tab", { name: "Isekai", exact: true }).click();
+  await button("Next spread").click();
+  const spread = { theme: "Isekai", page: 2 };
+  await expect
+    .poll(() => onRoster.mock.calls.at(-1)?.[1])
+    .toMatchObject({
+      kind: "revised",
+      section: "picks",
+      ids: [14, 16, 18],
+      spread,
+      filtered: true,
+    });
+  await page.getByRole("link", { name: "Journey 14", exact: true }).click();
+  await button("Next story").click();
+  await expect.element(story(16)).toBeVisible();
+  expect(onView.mock.calls.map(([{ id, position, spread }]) => ({ id, position, spread }))).toEqual(
+    [
+      { id: 14, position: 1, spread },
+      { id: 16, position: 2, spread },
+    ],
+  );
+});

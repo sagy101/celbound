@@ -60,11 +60,12 @@ export function ResearchConfirmation({
       <p id={id + "-detail"}>
         {change.action === "start" && (
           <>
-            Save this library’s activity and seasonal picks for {change.days} days.
+            Save this library’s activity and seasonal picks for {change.days} days, including the
+            category and page shown.
             {change.archive && " Include archive picks."}
             {change.interactions && " Include navigation and media."}
             {change.providers &&
-              " Save available original titles, synopses, scores and vote counts on this server with no extra requests."}{" "}
+              " Save available original titles, synopses, scores and vote counts, premiere dates, art styles, studio and writing credits on this server with no extra requests."}{" "}
             Expiry around {utc(now + change.days * 86400000)}. Stop or delete anytime.
           </>
         )}

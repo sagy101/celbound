@@ -281,6 +281,8 @@ it("asks separately to keep provider details and resets the choice on stop", asy
   expect(notice).toContain("as new activity");
   expect(notice).toContain("original titles, synopses, scores and vote counts");
   expect(notice).toContain("no extra requests");
+  expect(notice).toContain("art styles, studio and writing credits");
+  expect(notice).toContain("category and page");
   await button("Start collecting").click();
   await expect.element(status).toHaveTextContent("Waiting for first event");
   expect(save.mock.calls[0]).toEqual([

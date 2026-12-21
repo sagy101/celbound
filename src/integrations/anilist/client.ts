@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { mediaSchema, type Anime } from "./media";
-const fields = `id idMal title {english romaji} genres tags{name rank isMediaSpoiler} studios(isMain:true){nodes{name}} source format episodes averageScore popularity status startDate{year month day} coverImage{extraLarge} bannerImage trailer{id site} externalLinks{site type} nextAiringEpisode{airingAt episode} relations{edges{relationType node{id}}}`;
-const lineupQuery = `query Season($season:MediaSeason!,$year:Int!,$page:Int!){Page(page:$page,perPage:50){pageInfo{hasNextPage} media(type:ANIME,isAdult:false,format_in:[TV,TV_SHORT,ONA],season:$season,seasonYear:$year,sort:POPULARITY_DESC){${fields}}}}`;
+const fields = `id idMal title {english romaji} genres tags{name rank isMediaSpoiler isGeneralSpoiler} studios(isMain:true){nodes{id name}} source format episodes averageScore popularity status startDate{year month day} coverImage{extraLarge} bannerImage trailer{id site} externalLinks{site type} nextAiringEpisode{airingAt episode} relations{edges{relationType node{id}}}`;
+const lineupQuery = `query Season($season:MediaSeason!,$year:Int!,$page:Int!){Page(page:$page,perPage:50){pageInfo{hasNextPage} media(type:ANIME,isAdult:false,format_in:[TV,TV_SHORT,ONA],season:$season,seasonYear:$year,sort:POPULARITY_DESC){${fields} staff(sort:RELEVANCE,perPage:12){edges{role node{id}}}}}}`;
 const showsQuery = `query Library($ids:[Int!]!){Page(perPage:50){media(type:ANIME,isAdult:false,format_in:[TV,TV_SHORT,ONA],id_in:$ids){${fields} recommendations(sort:RATING_DESC,perPage:8){nodes{rating mediaRecommendation{id}}}}}}`;
 const response = z.object({
   data: z.object({

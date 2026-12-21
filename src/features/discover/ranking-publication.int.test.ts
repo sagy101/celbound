@@ -125,7 +125,7 @@ it.each([
     }
     const revisit = await getDiscover();
     expect(revisit.picks.length).toBeGreaterThan(1);
-    expect(revisit.ranking).toBe(field === "reversed during ranking" ? "local" : edition.ranking);
+    expect(revisit.ranking).toBe(edition.ranking);
     expect(attempts).toBe(1);
   },
 );

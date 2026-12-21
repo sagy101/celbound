@@ -4,7 +4,8 @@ import { getDatabase } from "../../db/client";
 import type { calendarSeasons } from "../../integrations/anilist/client";
 import type { TvMapping } from "../../integrations/idmap/client";
 import { lookupOrder } from "./model-cache";
-import { selectSeason, type RankingTrace } from "./season-selection";
+import { spreadSize } from "./themes";
+import { selectSeason, type RankingTrace, type SeasonLimit } from "./season-selection";
 
 export function createSeasonRanker(database = getDatabase) {
   const orderFor = lookupOrder(database);
@@ -14,6 +15,7 @@ export function createSeasonRanker(database = getDatabase) {
     mapping?: ReadonlyMap<number, TvMapping>,
     season?: ReturnType<typeof calendarSeasons>[0],
     trace?: RankingTrace,
+    limit: SeasonLimit = spreadSize,
   ) => {
     const key = process.env.Claude_API_KEY?.trim();
     return selectSeason(
@@ -21,6 +23,7 @@ export function createSeasonRanker(database = getDatabase) {
       weights,
       key ? (input, ids) => orderFor(key, input, ids, mapping, season, trace) : undefined,
       trace,
+      limit,
     );
   };
 }

@@ -1,3 +1,4 @@
+import type { Theme } from "./themes";
 export interface DiscoverCard {
   id: number;
   tmdbId: number;
@@ -6,6 +7,8 @@ export interface DiscoverCard {
   banner: string | null;
   trailer: string | null;
   genres: string[];
+  themes?: Theme[];
+  localFill?: true;
   services: string[];
   premiere: string | null;
   score: number | null;

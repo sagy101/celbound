@@ -1,3 +1,4 @@
+import { animeThemes } from "./themes";
 import { releaseMatch, sectionRatingKey } from "../preview/release";
 import type { Anime } from "../../integrations/anilist/media";
 import type { TvMapping } from "../../integrations/idmap/client";
@@ -27,6 +28,7 @@ export function discoverCard(
     trailer: anime.trailer,
     services: anime.services,
     genres: anime.genres,
+    ...(section === "seasonal" && { themes: animeThemes(anime.genres, anime.safeTags) }),
     premiere: premiere(anime.date),
     score: anime.quality || null,
     ...(match?.kind === "candidate" ? { ratingKey: sectionRatingKey(match.key, section) } : {}),

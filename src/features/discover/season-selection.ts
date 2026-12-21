@@ -1,8 +1,11 @@
 import { choosePicks, type Candidate, type RankedPick } from "../../domain/recommend/rank";
-import type { Features } from "../../domain/taste/profile";
+import { affinity, type Features } from "../../domain/taste/profile";
 import type { RankingInput } from "../../integrations/anthropic/client";
 import type { RankingRun } from "../../integrations/anthropic/usage";
 import type { Ranking } from "./types";
+import { spreadSize, seasonLimit } from "./themes";
+
+export type SeasonLimit = typeof spreadSize | typeof seasonLimit;
 
 // A tie can cross the ballot cutoff. Rebuild the same request in every process locale.
 const traitNames = new Intl.Collator("en-US");
@@ -62,6 +65,23 @@ interface Selection {
   picks: RankedPick[];
   retained?: ReadonlySet<number> | undefined;
 }
+
+// Keep the single-page reserve and genre rules on the first spread. Only fill
+// later spreads from the remaining shortlist when taste evidence permits.
+function extend(
+  selection: Selection,
+  pool: readonly Candidate[],
+  weights: Features,
+  limit: SeasonLimit,
+  priority?: ReadonlyMap<number, number>,
+): Selection {
+  if (limit === spreadSize || selection.picks.length < spreadSize) return selection;
+  const seen = new Set(selection.picks.map((p) => p.id));
+  const remaining = pool.filter((c) => !seen.has(c.id) && affinity(weights, c.features) >= 0);
+  const extra = choosePicks(remaining, weights, limit - selection.picks.length, priority);
+  return { ...selection, picks: [...selection.picks, ...extra] };
+}
+
 export async function selectSeason(
   candidates: readonly Candidate[],
   weights: Features,
@@ -70,15 +90,17 @@ export async function selectSeason(
     ids: readonly number[],
   ) => Promise<number[] | { retained: number[] } | null | "local">,
   trace?: RankingTrace,
+  limit: SeasonLimit = spreadSize,
 ): Promise<Selection> {
-  // A longer ballot can retain a match on a later page. For a visible
-  // fallback use the same six-pick policy as an ordinary local request.
-  const local = { ranking: "local", picks: choosePicks(candidates, weights) } satisfies Selection;
-  if (trace) trace.local = local.picks.map((pick) => pick.id);
-  if ((!orderFor && !trace) || local.picks.length < 2) return local;
+  // Offline replay and model fallback compare just the opening six.
+  const first = { ranking: "local", picks: choosePicks(candidates, weights) } satisfies Selection;
+  if (trace) trace.local = first.picks.map((pick) => pick.id);
+  if ((limit === spreadSize && !orderFor && !trace) || first.picks.length < 2) return first;
   const shortlist = choosePicks(candidates, weights, 30);
   const byId = new Map(candidates.map((c) => [c.id, c]));
   const pool = shortlist.flatMap((p) => byId.get(p.id) ?? []);
+  const local = extend(first, pool, weights, limit);
+  if (!orderFor && !trace) return local;
   const input = ballot(pool, weights);
   if (!input.preferences.length) return local;
   const slots = pool.map((c) => c.id);
@@ -106,14 +128,15 @@ export async function selectSeason(
     if (!Array.isArray(response) && i < response.retained.length) retained?.add(c.id);
     priority.set(c.id, (3 * (order.length - i)) / order.length);
   }
-  const picks = choosePicks(pool, weights, 6, priority);
-  if (picks.length < local.picks.length) return { ...local, ranking: "shorter" };
-  if (!retained) return { ranking: "claude", picks };
-  const result = { ranking: "claude", picks, retained } satisfies Selection;
+  const picks = choosePicks(pool, weights, spreadSize, priority);
+  if (picks.length < first.picks.length) return { ...local, ranking: "shorter" };
+  const ranked = { ranking: "claude", picks } satisfies Selection;
+  if (!retained) return extend(ranked, pool, weights, limit, priority);
+  const result = { ...ranked, retained };
   return publishedRanking(
     result,
     picks.map((p) => p.id),
   ) === "claude"
-    ? result
+    ? extend(result, pool, weights, limit, priority)
     : local;
 }

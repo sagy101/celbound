@@ -5,8 +5,14 @@ import type { getDatabase } from "../../../db/client";
 import { followPrefix, followUp } from "./follow-up";
 import { conflict, receiptKey, view, type View } from "./receipt";
 import { kv } from "../../../db/schema";
-import type { DiscoverCard, Ranking } from "../types";
-import { trailerInteractions, type ExposureEvent } from "../../research/exposure-event";
+import { published, sectionName, slots, spreadContext, type Card } from "./publication";
+import type { Ranking } from "../types";
+import { spreadSize } from "../themes";
+import {
+  seasonSpread,
+  trailerInteractions,
+  type ExposureEvent,
+} from "../../research/exposure-event";
 import { interval, record, researchGap } from "../../research/store.server";
 
 type Database = ReturnType<typeof getDatabase>;
@@ -14,35 +20,12 @@ const day = 86400000;
 const issueKey = "discover/issue/";
 const viewKey = "discover/view/";
 const dayOf = (time: number) => new Date(time).toISOString().slice(0, 10);
-type Card = Pick<DiscoverCard, "id" | "tmdbId"> & Partial<Pick<DiscoverCard, "wildcard">>;
 interface Delivery {
   expected: string | null;
   publication?: string;
   sequels?: Card[];
   upcoming?: Card[];
 }
-function slots(cards: Card[]) {
-  return cards.map(({ id, tmdbId, wildcard = false }) => ({ animeId: id, tmdbId, wildcard }));
-}
-const list = z.array(
-  z.strictObject({
-    animeId: z.int().positive(),
-    tmdbId: z.int().positive(),
-    wildcard: z.boolean(),
-  }),
-);
-const sectionName = z.enum(["picks", "archive", "sequels", "upcoming"]);
-const published = z.strictObject({
-  publication: z.uuid(),
-  period: z.uuid(),
-  ranking: z.enum(["local", "unavailable", "claude", "shorter", "archive"]),
-  picks: list.max(6),
-  archive: list.max(50),
-  sequels: list,
-  upcoming: list,
-  seen: z.array(z.string()),
-  prints: z.partialRecord(sectionName, z.hash("sha256")).default({}),
-});
 const token = z.string().regex(/^\d{4}-\d\d-\d\d\/[0-9a-f]{64}$/);
 const roster = z.strictObject({
   issue: token,
@@ -51,6 +34,7 @@ const roster = z.strictObject({
   limit: z.int().positive().nullable(),
   filtered: z.boolean(),
   lead: z.boolean(),
+  spread: seasonSpread.optional(),
   kind: z.enum(["surfaced", "revealed", "revised"]),
 });
 export type Roster = Omit<z.infer<typeof roster>, "issue">;
@@ -63,6 +47,7 @@ export const viewInput = z.union([
     lead: z.boolean(),
     kind: z.enum(["dwell", "action", "preview", "browse", ...trailerInteractions, "explanation"]),
     section: z.enum(["sequels", "upcoming"]).optional(),
+    spread: seasonSpread.optional(),
   }),
 ]);
 
@@ -78,7 +63,7 @@ export function registerIssue(
   const archive = ranking === "archive";
   const scope = archive ? "archive" : "seasonal";
   const sections = {
-    picks: archive ? [] : slots(picks),
+    picks: archive ? [] : slots(picks, ranking === "claude"),
     archive: archive ? slots(picks) : [],
     sequels: archive ? [] : slots(delivery?.sequels ?? []),
     upcoming: archive ? [] : slots(delivery?.upcoming ?? []),
@@ -90,7 +75,14 @@ export function registerIssue(
       if (!period || (delivery && period !== delivery.expected)) return null;
       const publication = delivery?.publication ?? randomUUID();
       const value = JSON.stringify(
-        published.parse({ period, publication, ranking, ...sections, seen: [] }),
+        published.parse({
+          period,
+          publication,
+          ranking,
+          ...sections,
+          ...(!archive && { pickThemes: picks.map((card) => card.themes ?? []) }),
+          seen: [],
+        }),
       );
       const issue =
         dayOf(now) +
@@ -157,13 +149,15 @@ function recordRoster(
 ) {
   const { issue, section, kind, ids, limit, filtered, lead } = input;
   const list = delivery[section];
+  const context = spreadContext(delivery, section, input.spread, ids);
   const paged = section === "upcoming" || section === "archive";
   if (
     !list.length ||
     (limit !== null) !== paged ||
     (limit !== null && ids.length > limit) ||
     (kind === "revealed" && !paged) ||
-    (filtered && section !== "upcoming") ||
+    (section !== "upcoming" &&
+      filtered !== (!!context.spread && context.spread.theme !== "For You")) ||
     (lead && (paged || !ids.length))
   )
     throw Error("Invalid printed section");
@@ -178,7 +172,7 @@ function recordRoster(
     return card;
   });
   const key = createHash("sha256")
-    .update(JSON.stringify([ids, limit, filtered, lead]))
+    .update(JSON.stringify([ids, limit, filtered, lead, context.spread]))
     .digest("hex");
   if (delivery.prints[section] === key) return;
   if (
@@ -188,7 +182,7 @@ function recordRoster(
         kind: "exposure",
         issue: delivery.publication,
         section,
-        observation: { type: kind, cards, lead, limit, filtered },
+        observation: { type: kind, cards, lead, limit, filtered, ...context },
       }),
       delivery.period,
       db,
@@ -235,7 +229,8 @@ export function recordView(db: Database, input: z.infer<typeof viewInput>, now =
         (lead && (archive || section === "upcoming" || position !== 1))
       )
         throw Error("Card was not published at this position");
-      const placement = { ...card, position, publishedPosition, lead };
+      const context = spreadContext(delivery, section, observation.spread, [id], position);
+      const placement = { ...card, position, publishedPosition, lead, ...context };
       const payload: ExposureEvent = {
         kind: "exposure",
         issue: publication,
@@ -259,7 +254,14 @@ export function recordView(db: Database, input: z.infer<typeof viewInput>, now =
           .where(match)
           .run();
       }
-      if (release) return;
+      // Keep the historical first-six diagnostic comparable. A refill can
+      // reach the first spread without being an original top-six pick.
+      if (
+        release ||
+        (context.spread && (context.spread.theme !== "For You" || publishedPosition > spreadSize))
+      )
+        return;
+      const policy = card.localFill ? "local" : ranking;
       const diagnostic: View = {
         at: now,
         tmdbId: card.tmdbId,
@@ -268,9 +270,9 @@ export function recordView(db: Database, input: z.infer<typeof viewInput>, now =
         lead,
         issue,
         publishedPosition,
-        requested: archive || ranking === "local" ? "local" : "claude",
-        served: ranking === "claude" ? "claude" : "local",
-        fallback: ranking === "unavailable" || ranking === "shorter" ? ranking : null,
+        requested: archive || policy === "local" ? "local" : "claude",
+        served: policy === "claude" ? "claude" : "local",
+        fallback: policy === "unavailable" || policy === "shorter" ? policy : null,
         kind,
       };
       // A failure in the older daily rollup must not roll back the qualified event.

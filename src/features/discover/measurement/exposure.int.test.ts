@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { openDatabase } from "../../../db/client";
+import { view as diagnosticView } from "./receipt";
 import { kv } from "../../../db/schema";
 import { registerIssue, recordView } from "./exposure";
 import { changeResearch, interval, researchStatus } from "../../research/store.server";
@@ -380,4 +381,183 @@ it("requires current interaction consent for trailer outcomes and keeps them out
   expect(() => {
     recordView(db, { ...card, kind: "trailer-frame" });
   }).toThrow(/published/);
+});
+
+const expanded = Array.from({ length: 18 }, (_, i) => ({
+  id: i + 1,
+  tmdbId: 100 + i,
+  themes: i % 2 === 0 ? [] : ["Isekai" as const],
+}));
+
+it("separates themed spreads and lower-page views from the older first-six diagnostic", ({
+  onTestFinished,
+}) => {
+  const { db, close } = researchDb();
+  onTestFinished(close);
+  const issue = registerIssue(db, expanded, "claude");
+  if (!issue) throw Error("Missing issue");
+  expect(() => registerIssue(db, [...expanded, { id: 19, tmdbId: 119 }], "local")).toThrow();
+  const spread = { theme: "Isekai" as const, page: 2 };
+  const roster = {
+    issue,
+    spread,
+    section: "picks" as const,
+    kind: "revised" as const,
+    ids: [14, 16, 18],
+    limit: null,
+    filtered: true,
+    lead: true,
+  };
+  recordView(db, roster);
+  recordView(db, roster);
+  const view = { issue, id: 16, kind: "dwell" as const, position: 2, lead: false, spread };
+  recordView(db, view);
+  recordView(db, { ...view, kind: "action" });
+  recordView(db, { ...view, id: 18, position: 6, spread: { theme: "For You", page: 3 } });
+  recordView(db, { ...view, id: 7, position: 1, spread: { theme: "For You", page: 1 } });
+  recordView(db, { ...view, id: 2, position: 1, spread: { theme: "Isekai", page: 1 } });
+  const records = events(db).flatMap(({ payload }) =>
+    payload.kind === "exposure" ? [payload.observation] : [],
+  );
+  expect(records).toHaveLength(6);
+  expect(records).toContainEqual(
+    expect.objectContaining({
+      type: "revised",
+      spread,
+      filtered: true,
+      cards: [14, 16, 18].map((id) => ({
+        animeId: id,
+        publishedPosition: id,
+        tmdbId: 99 + id,
+        wildcard: false,
+      })),
+    }),
+  );
+  expect(records).toContainEqual(
+    expect.objectContaining({
+      type: "dwell",
+      spread,
+      animeId: 16,
+      position: 2,
+      publishedPosition: 16,
+    }),
+  );
+  expect(rowsFor(db, "discover/view/")).toHaveLength(0);
+  recordView(db, { issue, id: 3, kind: "action", position: 3, lead: false });
+  expect(rowsFor(db, "discover/view/")).toHaveLength(1);
+  expect(researchStatus(db).gaps).toBe(0);
+});
+
+it("validates theme membership, page offset, local rank and section before recording", ({
+  onTestFinished,
+}) => {
+  const { db, close } = researchDb();
+  onTestFinished(close);
+  const issue = registerIssue(db, expanded, "local");
+  const archive = registerIssue(db, expanded, "archive");
+  if (!issue || !archive) throw Error("Missing issue");
+  const spread = { theme: "Isekai" as const, page: 2 };
+  const view = { issue, id: 14, kind: "action" as const, position: 1, lead: false, spread };
+  for (const invalid of [
+    { id: 15 },
+    { position: 2 },
+    { spread: { ...spread, page: 3 } },
+    { issue: archive },
+    { id: 18, position: 7, spread: { theme: "For You" as const, page: 1 } },
+  ])
+    expect(() => {
+      recordView(db, { ...view, ...invalid });
+    }).toThrow();
+  for (const ids of [[], [12], [16, 17], [14, 14], [14, 12], [1, 2, 3, 4, 5, 6, 7]]) {
+    expect(() => {
+      recordView(db, {
+        issue,
+        ids,
+        spread: ids.length ? spread : { ...spread, page: 1 },
+        section: "picks",
+        kind: "surfaced",
+        limit: null,
+        filtered: true,
+        lead: false,
+      });
+    }).toThrow();
+  }
+  expect(events(db)).toHaveLength(2);
+});
+
+it("credits only retained Claude cards to the model and carries local fills into research", ({
+  onTestFinished,
+}) => {
+  const { db, close } = researchDb();
+  onTestFinished(close);
+  const cards = expanded.map((c) =>
+    c.id === 2 || c.id === 18 ? { ...c, localFill: true as const } : c,
+  );
+  const issue = registerIssue(db, cards, "claude");
+  if (!issue) throw Error("Missing issue");
+  for (const id of [1, 2, 3, 18]) {
+    const position = id === 18 ? 6 : id;
+    recordView(db, {
+      id,
+      issue,
+      position,
+      lead: position === 1,
+      kind: "action",
+      spread: { theme: "For You", page: id === 18 ? 3 : 1 },
+    });
+  }
+  const diagnostics = rowsFor(db, "discover/view/").map((row) =>
+    diagnosticView.parse(JSON.parse(row.value)),
+  );
+  expect(diagnostics).toHaveLength(3);
+  for (const [tmdbId, policy] of [
+    [100, "claude"],
+    [101, "local"],
+    [102, "claude"],
+  ] as const)
+    expect(diagnostics).toContainEqual(
+      expect.objectContaining({ tmdbId, requested: policy, served: policy, fallback: null }),
+    );
+  const fills = events(db).flatMap(({ payload }) =>
+    payload.kind === "exposure" &&
+    payload.observation.type === "action" &&
+    payload.observation.localFill
+      ? [payload.observation.animeId]
+      : [],
+  );
+  expect(fills.toSorted((a, b) => a - b)).toEqual([2, 18]);
+});
+
+it("preserves original page boundaries after fully hidden spreads compact the page count", ({
+  onTestFinished,
+}) => {
+  const { db, close } = researchDb();
+  onTestFinished(close);
+  const issue = registerIssue(db, expanded, "local");
+  if (!issue) throw Error("Missing issue");
+  const input = {
+    issue,
+    section: "picks" as const,
+    kind: "revised" as const,
+    lead: true,
+    limit: null,
+    filtered: false,
+    spread: { theme: "For You" as const, page: 2 },
+  };
+  recordView(db, { ...input, ids: [13, 16, 18] });
+  recordView(db, { issue, kind: "dwell", id: 16, position: 2, lead: false, spread: input.spread });
+  expect(() => {
+    recordView(db, { ...input, ids: [11, 14] });
+  }).toThrow();
+  expect(() => {
+    recordView(db, {
+      issue,
+      kind: "action",
+      id: 13,
+      position: 4,
+      lead: false,
+      spread: input.spread,
+    });
+  }).toThrow();
+  expect(events(db)).toHaveLength(3);
 });

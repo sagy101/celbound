@@ -1,4 +1,5 @@
 import type { TrailerInteraction } from "../../research/exposure-event";
+import type { Theme } from "../themes";
 type ViewKind = "dwell" | "action";
 export type OnView = (view: {
   id: number;
@@ -6,6 +7,7 @@ export type OnView = (view: {
   lead: boolean;
   kind: ViewKind | TrailerInteraction | "preview" | "explanation" | "browse";
   section?: "sequels" | "upcoming";
+  spread?: { theme: Theme; page: number };
 }) => Promise<void> | void;
 
 export async function reportView(save: () => Promise<void> | void) {
