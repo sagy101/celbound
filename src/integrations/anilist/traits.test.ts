@@ -83,3 +83,18 @@ it("bounds credited IDs and never attributes a non-positive ID", () => {
   expect(anime.traits?.studioIds).toEqual([]);
   expect(anime.traits?.screenplayIds).toEqual(Array.from({ length: 12 }, (_, i) => i + 1));
 });
+
+it("shows a nudity advisory only for explicit spoiler-safe catalog evidence", () => {
+  for (const [name, spoiler, expected] of [
+    ["Nudity", false, true],
+    ["Ecchi", false, undefined],
+    ["Nudity", true, undefined],
+  ] as const) {
+    const anime = mediaSchema.parse({
+      ...sample,
+      genres: ["Ecchi"],
+      tags: [{ ...safe, name, isMediaSpoiler: spoiler }],
+    });
+    expect(anime.nudity).toBe(expected);
+  }
+});

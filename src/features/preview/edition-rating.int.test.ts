@@ -3,13 +3,13 @@ import { getDatabase } from "../../db/client";
 import { kv } from "../../db/schema";
 import { deferred } from "../../tests/deferred";
 import { setupSuiteDatabase } from "../../tests/suite-database";
-import { changeResearch, researchStatus } from "../research/store.server";
+import { changeResearch, interval, researchStatus } from "../research/store.server";
 import { researchEvent } from "../research/events";
 import { archiveSelection } from "../discover/archive-selection";
 import { seasonalLineup } from "../../integrations/anilist/client";
 import { loadIdMap } from "../../integrations/idmap/client";
 import { makeEdition } from "../discover/edition";
-import { releaseMatch, releaseRating } from "./release";
+import { rankingSignals, releaseMatch, releaseRating } from "./release";
 import fall from "../../../tests/fixtures/discover/fall.json";
 
 setupSuiteDatabase("edition-rating-");
@@ -265,6 +265,14 @@ it.each([false, true])(
     expect(await Promise.all([first, second])).toEqual([rating, rating]);
     expect(mal).toHaveBeenCalledOnce();
     expect(requestedFields()?.includes("synopsis")).toBe(active);
+    const [anime] = await seasonalLineup({ year: 2026, name: "FALL" });
+    if (!anime) throw Error("Missing release");
+    expect(
+      rankingSignals(anime, (await loadIdMap()).get(anime.id), "seasonal", {
+        at: Date.now(),
+        providers: interval("providers"),
+      }),
+    ).toBeUndefined();
     expect(observations()).toEqual([]);
     mal.mockResolvedValueOnce(Response.json({ ...record, synopsis }));
     expect(await lookup()).toEqual(rating);
@@ -330,4 +338,101 @@ it("keeps the saved synopsis out of the next ranking request and published cards
   expect(model).toHaveBeenCalledOnce();
   expect(model.mock.calls[0]?.[1]?.body).toContain("candidates");
   expect(JSON.stringify([model.mock.calls, edition])).not.toMatch(/synopsis|sudden storm/);
+});
+
+async function draw(archive = false, at = Date.now()) {
+  const [anime] = await seasonalLineup({ year: 2026, name: "FALL" });
+  if (!anime) throw Error("Missing release");
+  const mapping = new Map(await loadIdMap());
+  mapping.set(101, { tmdbId: 102, season: 1 });
+  mapping.set(102, { tmdbId: 103, season: 1 });
+  // Keep another neutral release within the wildcard window throughout.
+  const candidates = [
+    anime,
+    { ...anime, id: 101, title: "Clouds", quality: 82 },
+    { ...anime, id: 102, title: "Haze", features: {}, genres: [], quality: 86 },
+  ];
+  const weights = { "Genre: Mystery": 1 };
+  const cutoff = { at, providers: interval("providers") };
+  if (archive) return archiveSelection(candidates, mapping, new Map(), weights, cutoff);
+  return (
+    await makeEdition(
+      candidates,
+      [],
+      [],
+      [],
+      mapping,
+      [],
+      weights,
+      new Set(),
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      cutoff,
+    )
+  ).picks;
+}
+
+it.each([false, true])(
+  "only reuses verified ratings from the same section on later draws (archive %s)",
+  async (archive) => {
+    const card = await issue(archive);
+    expect((await draw(archive))[0]?.id).toBe(101);
+    mal.mockResolvedValueOnce(Response.json({ ...record, num_scoring_users: 100000 }));
+    await releaseRating(card.id, card.tmdbId, card.ratingKey);
+    expect((await draw(archive, start - 1))[0]?.id).toBe(101);
+    expect((await draw(!archive))[0]?.id).toBe(101);
+    const picks = await draw(archive);
+    expect(picks[0]).toMatchObject({ id: 100, score: 81 });
+    expect(JSON.stringify(picks)).not.toMatch(/rankingQuality|rankingMal|votes|90% on AniList/);
+    expect(observations()).toHaveLength(0);
+    vi.stubEnv("MAL_CLIENT_ID", "");
+    expect((await draw(archive))[0]?.id).toBe(101);
+    expect(mal).toHaveBeenCalledOnce();
+  },
+);
+
+it.each(["expired", "unscored", "consent", "conflict", "unknown"] as const)(
+  "discards %s rating evidence",
+  async (why) => {
+    const card = await issue();
+    const lookup = () => releaseRating(card.id, card.tmdbId, card.ratingKey);
+    mal.mockResolvedValueOnce(Response.json({ ...record, num_scoring_users: 100000 }));
+    await lookup();
+    expect((await draw())[0]?.id).toBe(100);
+    if (why === "expired") vi.setSystemTime(start + day);
+    if (why === "consent") enable();
+    if (why === "conflict") await seasonalLineup({ year: 2027, name: "WINTER" });
+    if (why === "unscored" || why === "unknown") {
+      mal.mockResolvedValueOnce(
+        why === "unscored"
+          ? Response.json({ ...record, num_scoring_users: 0 })
+          : new Response(null, { status: 503 }),
+      );
+      expect(await lookup()).toBeNull();
+    }
+    expect((await draw())[0]?.id).toBe(101);
+    expect(mal).toHaveBeenCalledTimes(why === "unscored" || why === "unknown" ? 2 : 1);
+  },
+);
+
+it("ignores a valid score if another tab corrected the release after the draw loaded", async () => {
+  const mapping = await loadIdMap();
+  vi.setSystemTime(start + day - 200);
+  const card = await issue();
+  const [anime] = await seasonalLineup({ year: 2026, name: "FALL" });
+  if (!anime) throw Error("Missing release");
+  mal.mockResolvedValueOnce(Response.json(record));
+  await releaseRating(card.id, card.tmdbId, card.ratingKey);
+  const signals = () =>
+    rankingSignals(anime, mapping.get(card.id), "seasonal", {
+      at: Date.now(),
+      providers: null,
+    });
+  expect(signals()).toBeDefined();
+  vi.setSystemTime(start + day + 1);
+  offset = 12;
+  await loadIdMap();
+  expect(signals()).toBeUndefined();
 });

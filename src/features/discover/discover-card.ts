@@ -28,6 +28,7 @@ export function discoverCard(
     trailer: anime.trailer,
     services: anime.services,
     genres: anime.genres,
+    ...(anime.nudity ? { nudity: true as const } : {}),
     ...(section === "seasonal" && { themes: animeThemes(anime.genres, anime.safeTags) }),
     premiere: premiere(anime.date),
     score: anime.quality || null,

@@ -33,7 +33,8 @@ function guide() {
       root.render(
         <SeasonGuide
           seriesName="Morning Train"
-          current={1}
+          selected={1}
+          select={vi.fn()}
           episodes={[first, ...rest]}
           next={watched ? undefined : first}
           today="2026-12-15"

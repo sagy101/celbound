@@ -2,6 +2,7 @@ import { isNavigationClick } from "../../ui/navigation-click";
 import { ShelfMark } from "../../ui/primitives/shelf-mark";
 import { Icon } from "../../ui/primitives/icon";
 import { PickNote } from "./PickNote";
+import { ReleaseRating, type ReadRating, type SubscribeRating } from "../preview/ReleaseRating";
 import { previewHref } from "../preview/use-preview";
 import { observe, type OnView } from "./measurement/observe";
 import { useCallback, useState, type PointerEvent } from "react";
@@ -112,6 +113,8 @@ export function PickCard({
   added,
   inserted,
   lookup,
+  rate,
+  subscribe,
   preview,
   onView,
   position,
@@ -126,6 +129,8 @@ export function PickCard({
   added: boolean;
   inserted: boolean;
   lookup: Lookup | undefined;
+  rate?: ReadRating | undefined;
+  subscribe?: SubscribeRating | undefined;
   preview: (id: number, play?: { trusted: boolean }) => void;
 }) {
   const measure = useCallback(
@@ -140,6 +145,7 @@ export function PickCard({
   const tracked = card.inLibrary || added;
   const providers = card.services.length ? "Worldwide · " + card.services.join(" · ") : undefined;
   const reason = pickReason(card);
+  const facts = [card.premiere, ...card.genres.slice(0, 2)].filter(Boolean).join(" · ");
   const note = (
     <PickNote card={card} reason={reason} sourceStock={card.source && pickStock(card.source)} />
   );
@@ -197,15 +203,16 @@ export function PickCard({
           </a>
         </h3>
         {!card.wildcard && note}
-        <p className="discover-facts">
-          {[
-            card.premiere,
-            card.score ? String(card.score) + "% on AniList" : null,
-            ...card.genres.slice(0, 2),
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
+        {facts && <p className="discover-facts">{facts}</p>}
+        <ReleaseRating
+          card
+          animeId={card.id}
+          tmdbId={card.tmdbId}
+          ratingKey={card.ratingKey}
+          read={rate}
+          subscribe={subscribe}
+          score={card.score}
+        />
         {lookup ? (
           <WhereToWatch id={card.tmdbId} title={card.title} load={lookup} providers={providers} />
         ) : (

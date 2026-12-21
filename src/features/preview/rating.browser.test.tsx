@@ -57,7 +57,7 @@ afterEach(() => {
 });
 
 it.each([390, 1440])(
-  "loads one verified score only after opening a story at %i px",
+  "shares a single visible edition lookup with the story at %i px",
   async (width) => {
     await page.viewport(width, 844);
     let resolve!: (value: Rating) => void;
@@ -66,7 +66,7 @@ it.each([390, 1440])(
     });
     const read = vi.fn(() => wait);
     const { add } = mount(read);
-    expect(read).not.toHaveBeenCalled();
+    await expect.poll(() => read.mock.calls.length, { timeout: 1000 }).toBe(1);
     await titleLink.click();
     await expect.element(story).toBeVisible();
     expect(read).toHaveBeenCalledExactlyOnceWith(13, 37, pick.ratingKey);
@@ -102,14 +102,74 @@ it("stays actionable with one labeled fallback on a failed request", async () =>
   expect(add).toHaveBeenCalledOnce();
 });
 
+it.each([82, null])("settles an unverified card with catalog score %s", async (score) => {
+  const read = vi.fn(() => Promise.resolve(null));
+  mount(read, { ...pick, score });
+  const card = page.getByRole("article");
+  await expect.poll(() => read.mock.calls.length, { timeout: 1500 }).toBe(1);
+  await expect.poll(() => card.element().textContent).not.toContain("Checking");
+  expect(card.element().textContent).toContain(score ? "82% on AniList" : "Rating unavailable");
+  expect(card.getByRole("link", { name: /MyAnimeList/ }).all()).toHaveLength(0);
+});
+
+it("warns only inside a flagged story and clears the warning when evidence is withdrawn", async () => {
+  const flagged = { ...pick, nudity: true } as const;
+  const { render } = mount(() => Promise.resolve(null), flagged);
+  const warning = "18+ · Nudity";
+  expect(page.getByRole("article").element().textContent).not.toContain(warning);
+  await titleLink.click();
+  await expect.element(story).toBeVisible();
+  await expect.element(story.getByText(warning), { timeout: 1000 }).toBeVisible();
+  render(pick);
+  expect(story.element().textContent).not.toContain(warning);
+  await userEvent.keyboard("{Escape}");
+});
+
+it("shows a recovered story score on the card after closing", async () => {
+  const read = vi
+    .fn()
+    .mockResolvedValueOnce(null)
+    .mockResolvedValue({ id: 52, mean: 8.03, votes: 21 });
+  mount(read);
+  const article = page.getByRole("article");
+  await expect.poll(() => read.mock.calls.length).toBe(1);
+  await expect.poll(() => article.element().textContent).not.toContain("Checking");
+  expect(article.element().textContent).toContain("82% on AniList");
+  await titleLink.click();
+  await expect.element(story.getByRole("link", { name: /8\.03.*MyAnimeList/ })).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(story).not.toBeInTheDocument();
+  await expect
+    .element(article.getByRole("link", { name: /8\.03.*MyAnimeList/ }), { timeout: 1000 })
+    .toBeVisible();
+  expect(read).toHaveBeenCalledTimes(2);
+});
+
+it("returns focus to the card title when its score link is withdrawn", async () => {
+  const { render } = mount(() => Promise.resolve({ id: 52, mean: 8.03, votes: 21 }));
+  const source = page.getByRole("article").getByRole("link", { name: /8\.03.*MyAnimeList/ });
+  await expect.element(source).toBeVisible();
+  source.element().focus();
+  await expect.element(source).toHaveFocus();
+  const withdrawn = { ...pick };
+  delete withdrawn.ratingKey;
+  render(withdrawn);
+  await expect.element(source).not.toBeInTheDocument();
+  await expect.element(titleLink, { timeout: 750 }).toHaveFocus();
+});
+
 it("does not query when eligibility is absent", async () => {
   const read = vi.fn(() => Promise.resolve(null));
   const card = { ...pick, score: null };
   delete card.ratingKey;
   mount(read, card);
+  await expect
+    .element(page.getByRole("article").getByText("Rating unavailable"), { timeout: 1000 })
+    .toBeVisible();
   await titleLink.click();
   await expect.element(story).toBeVisible();
   expect(read).not.toHaveBeenCalled();
+  await expect.element(story.getByText("Rating unavailable")).toBeVisible();
   expect(story.element().textContent).not.toMatch(/AniList|MyAnimeList/);
   await userEvent.keyboard("{Escape}");
 });

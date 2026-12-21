@@ -1,3 +1,5 @@
+import { rankingSignals } from "../preview/release";
+import type { ScoreCutoff } from "../preview/ranking-scores";
 import { choosePicks } from "../../domain/recommend/rank";
 import type { Features } from "../../domain/taste/profile";
 import type { Anime } from "../../integrations/anilist/media";
@@ -12,9 +14,11 @@ export function archiveSelection(
   mapping: ReadonlyMap<number, TvMapping>,
   sources: ReadonlyMap<number, Source>,
   weights: Features,
+  cutoff?: ScoreCutoff,
 ): DiscoverCard[] {
   const candidates = releases.map((a) => ({
     ...a,
+    ...rankingSignals(a, mapping.get(a.id), "archive", cutoff),
     recommendedBy: sources.get(a.id)?.title ?? null,
   }));
   const byId = new Map(releases.map((a) => [a.id, a]));

@@ -1,3 +1,4 @@
+import { qualityFor } from "../../domain/recommend/quality";
 import { choosePicks, type Candidate, type RankedPick } from "../../domain/recommend/rank";
 import { affinity, type Features } from "../../domain/taste/profile";
 import type { RankingInput } from "../../integrations/anthropic/client";
@@ -30,7 +31,7 @@ export function ballot(candidates: Candidate[], weights: Features): RankingInput
     preferences,
     candidates: candidates.map((c, i) => ({
       slot: i + 1,
-      quality: c.quality,
+      quality: qualityFor(c),
       recommended: c.recommendedBy !== null,
       traits: traits(c.features)
         .slice(0, 10)

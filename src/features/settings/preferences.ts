@@ -1,8 +1,10 @@
+import { shortcutsSchema, type Shortcut } from "../../lib/shortcut";
 import { z } from "zod";
 
 export interface Preferences {
   country: string | null;
   services: number[];
+  shortcuts?: Shortcut[] | undefined;
   revision: number;
 }
 
@@ -18,5 +20,6 @@ export const preferencesSchema = z.strictObject({
     .array(z.int().positive())
     .max(4096)
     .refine((ids) => new Set(ids).size === ids.length),
+  shortcuts: shortcutsSchema.optional(),
   revision: z.int().nonnegative(),
 });

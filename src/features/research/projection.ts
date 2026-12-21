@@ -3,7 +3,7 @@ import { z } from "zod";
 import { pilot, pilotLimit } from "../discover/evaluation/pilot";
 import { pilotReadiness } from "../discover/evaluation/pilot-readiness";
 import { publicationTime, type Frozen } from "../discover/evaluation/snapshot";
-import { researchEvent } from "./events";
+import { checkRatingConsent, researchEvent } from "./events";
 import type { ResearchControl } from "./model";
 import { checkedCatalog, reproduce } from "./projection-input";
 
@@ -67,7 +67,9 @@ export async function project(db: DatabaseSync, period: Interval, now: number) {
     function read(key: string | undefined) {
       if (!key) throw Error("Missing publication evidence");
       const raw = z.string().parse(get.get(key)?.value);
-      const { at, interval, payload } = researchEvent.parse(JSON.parse(raw));
+      const event = researchEvent.parse(JSON.parse(raw));
+      checkRatingConsent(event, period.since);
+      const { at, interval, payload } = event;
       if (
         JSON.stringify(JSON.parse(raw)) !== raw ||
         interval !== period.id ||

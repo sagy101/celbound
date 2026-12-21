@@ -27,6 +27,8 @@
   color: var(--paper);
   background: var(--ink);
   font-synthesis: none;
+  /* Keep the browser’s tap rectangle off our ink and paper press feedback. */
+  -webkit-tap-highlight-color: transparent;
   -webkit-font-smoothing: antialiased;
 }
 *,

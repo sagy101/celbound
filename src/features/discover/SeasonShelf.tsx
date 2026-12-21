@@ -1,6 +1,14 @@
-import { useId, useLayoutEffect, useRef, type KeyboardEvent, type ReactNode } from "react";
+import {
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from "react";
 import { Icon } from "../../ui/primitives/icon";
 import { canAnimate, observeMotion } from "../../ui/effects/motion-policy";
+import { CategoryIndex } from "./CategoryIndex";
 import { ThemeArt } from "./ThemeArt";
 import type { Shelf } from "./use-season-shelf";
 import { themes } from "./themes";
@@ -11,22 +19,28 @@ function Bookmarks({ shelf, panel }: { shelf: Shelf; panel: string }) {
   const { choices, select, theme } = shelf;
   const tabs = useRef<HTMLDivElement>(null);
   const index = choices.indexOf(theme);
+  const lineup = choices.join("/");
+  const [overflow, setOverflow] = useState(false);
 
   useLayoutEffect(() => {
     const strip = tabs.current;
     const active = strip?.children.item(index);
     if (!strip || !active) return;
+    // Use the full row as the threshold so the index never causes its own overflow.
+    const row = strip.parentElement;
+    if (!row) return;
     const observer = new ResizeObserver(() => {
+      setOverflow(strip.scrollWidth > row.clientWidth);
       const offset = active.getBoundingClientRect().left - strip.getBoundingClientRect().left;
       const distance = offset + (active.clientWidth - strip.clientWidth) / 2;
       strip.scrollBy({ left: distance, behavior: canAnimate() ? "smooth" : "instant" });
     });
-    observer.observe(active);
+    for (const tab of strip.children) observer.observe(tab);
     observer.observe(strip);
     return () => {
       observer.disconnect();
     };
-  }, [index, theme]);
+  }, [index, lineup]);
 
   function navigate(e: KeyboardEvent) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -46,29 +60,32 @@ function Bookmarks({ shelf, panel }: { shelf: Shelf; panel: string }) {
     }
   }
   return (
-    <div
-      ref={tabs}
-      role="tablist"
-      aria-label="Anime themes"
-      className="season-bookmarks"
-      onKeyDown={navigate}
-    >
-      {choices.map((choice, i) => (
-        <button
-          key={choice}
-          type="button"
-          role="tab"
-          id={panel + "-" + String(i)}
-          aria-selected={choice === theme}
-          aria-controls={panel}
-          tabIndex={choice === theme ? 0 : -1}
-          onClick={() => {
-            select(choice);
-          }}
-        >
-          {choice}
-        </button>
-      ))}
+    <div className="category-row">
+      <div
+        ref={tabs}
+        role="tablist"
+        aria-label="Anime themes"
+        className="season-bookmarks"
+        onKeyDown={navigate}
+      >
+        {choices.map((choice, i) => (
+          <button
+            key={choice}
+            type="button"
+            role="tab"
+            id={panel + "-" + String(i)}
+            aria-selected={choice === theme}
+            aria-controls={panel}
+            tabIndex={choice === theme ? 0 : -1}
+            onClick={() => {
+              select(choice);
+            }}
+          >
+            {choice}
+          </button>
+        ))}
+      </div>
+      {overflow && <CategoryIndex shelf={shelf} />}
     </div>
   );
 }

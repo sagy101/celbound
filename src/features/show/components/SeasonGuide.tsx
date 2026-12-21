@@ -2,7 +2,6 @@ import { EpisodeRange } from "./EpisodeRange";
 import { useEpisodePress } from "./use-episode-press";
 import { useCallback, useId, useRef, type ReactNode, type Ref } from "react";
 import { flushSync } from "react-dom";
-import { useEntryText } from "../../../ui/entry-memory";
 import { Icon } from "../../../ui/primitives/icon";
 import type { LibraryEpisode } from "../types";
 import type { ShowAction } from "./show-actions";
@@ -98,7 +97,8 @@ export function SeasonGuide({
   seriesName,
   seasonStreaming,
   episodes,
-  current,
+  selected,
+  select,
   next,
   today,
   pending,
@@ -108,14 +108,14 @@ export function SeasonGuide({
   seriesName: string;
   seasonStreaming?: SeasonStreaming | undefined;
   episodes: Episode[];
-  current: number | undefined;
+  selected: number | undefined;
+  select: (season: string) => void;
   next: Episode | undefined;
   today: string;
   pending: boolean;
   saving?: number | undefined;
   run: Run;
 }) {
-  const [selection, select] = useEntryText("show-season", "auto");
   const panel = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   const bookmark = useRef<HTMLHeadingElement>(null);
@@ -145,10 +145,6 @@ export function SeasonGuide({
     else groups.set(e.seasonNumber, [e]);
   }
   const regularFirst = [...groups.keys()].sort((a, b) => (a === 0 ? 1 : b === 0 ? -1 : a - b));
-  const selected =
-    selection === "closed"
-      ? undefined
-      : (regularFirst.find((n) => String(n) === selection) ?? current);
   const visible = selected === undefined ? undefined : groups.get(selected);
   const bind = useEpisodePress(pending, visible);
   const seen = visible?.filter((e) => e.watched).length;

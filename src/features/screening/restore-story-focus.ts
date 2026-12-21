@@ -4,12 +4,12 @@ export function restoreStoryFocus(control: HTMLElement | null) {
   if (!control) return;
   return () => {
     if (!control.contains(document.activeElement)) return;
-    const close = control
-      .closest(".story-leaf")
-      ?.querySelector<HTMLButtonElement>(".story-header > button");
+    const fallback =
+      control.closest(".story-leaf")?.querySelector<HTMLButtonElement>(".story-header > button") ??
+      control.closest(".discover-card")?.querySelector<HTMLAnchorElement>("h3 > a");
     queueMicrotask(() => {
-      if (close?.isConnected && document.activeElement === document.body)
-        close.focus({ preventScroll: true });
+      if (fallback?.isConnected && document.activeElement === document.body)
+        fallback.focus({ preventScroll: true });
     });
   };
 }

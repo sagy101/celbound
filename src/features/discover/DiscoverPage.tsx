@@ -11,6 +11,8 @@ import { useSeasonShelf } from "./use-season-shelf";
 import { useSeasonMeasurement, useRoster, type OnRoster } from "./measurement/roster";
 import { distinctViews, reportView, type OnView } from "./measurement/observe";
 import { ReleaseRating, type ReadRating } from "../preview/ReleaseRating";
+import { NudityNotice } from "../preview/NudityNotice";
+import { useReleaseReader } from "../preview/use-release-reader";
 import { usePreview } from "../preview/use-preview";
 import { Story } from "../preview/Story";
 import type { Details } from "../preview/details";
@@ -113,6 +115,7 @@ export function DiscoverPage({
 }) {
   const { hidden: hiddenHere, added, notices, run, clear } = usePickActions(add, dismiss);
   const archive = useArchive(loadArchive, data, initialArchive);
+  const ratings = useReleaseReader(rate, data, archive.all);
   const rememberCredit = useCreditReturn(archive.status === "loading");
   const archiveIssue = archive.all[0]?.archiveIssue;
   const archiveInteractions = archive.all[0]?.archiveInteractions;
@@ -254,6 +257,8 @@ export function DiscoverPage({
         key={c.id}
         position={i + 1}
         onView={measure}
+        rate={ratings.card}
+        subscribe={ratings.subscribe}
         card={c}
         lookup={lookup}
         preview={open}
@@ -280,13 +285,16 @@ export function DiscoverPage({
           id={card.tmdbId}
           title={card.title}
           rating={
-            <ReleaseRating
-              animeId={card.id}
-              tmdbId={card.tmdbId}
-              ratingKey={card.ratingKey}
-              read={rate}
-              score={card.score}
-            />
+            <>
+              <ReleaseRating
+                animeId={card.id}
+                tmdbId={card.tmdbId}
+                ratingKey={card.ratingKey}
+                read={ratings.story}
+                score={card.score}
+              />
+              {card.nudity && <NudityNotice />}
+            </>
           }
           why={pickReason(card)}
           premiere={card.premiere}

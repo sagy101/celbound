@@ -100,6 +100,28 @@ it("keeps the named episode until refresh and reopens on the latest confirmed pr
   expect(load).not.toHaveBeenCalled();
 });
 
+it("starts a fresh episode when reopening during the reverse fold", async () => {
+  const { readTarget } = render();
+  const latest = deferred<ViewingTarget>();
+  readTarget.mockResolvedValueOnce(first).mockReturnValue(latest.promise);
+  await open.click();
+  await expect.element(sheet.getByText(/Station 1/)).toBeVisible();
+  const directory = sheet.element();
+  if (!(directory instanceof HTMLDialogElement)) throw Error("Expected the directory");
+  const [fold] = directory.getAnimations();
+  if (!fold) throw Error("Expected the directory fold");
+  await fold.finished;
+  directory.requestClose();
+  fold.pause();
+  expect(directory.textContent).toContain("The ferry");
+  await open.click();
+  expect(sheet.element().textContent).not.toContain("The ferry");
+  latest.resolve(second);
+  await expect.element(sheet.getByText(/Across the bay/)).toBeVisible();
+  await expect.element(sheet.getByText(/Station 2/)).toBeVisible();
+  await expect.element(refresh).not.toBeInTheDocument();
+});
+
 it("keeps the episode bookmark but offers only series listings without a season lookup", async () => {
   const { readTarget, load } = render({ seriesOnly: true });
   readTarget.mockResolvedValue(second);

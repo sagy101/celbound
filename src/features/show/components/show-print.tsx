@@ -16,9 +16,7 @@ const stocks = ["pulp", "pink", "canary", "cyan"];
 export function stockFor(id: number) {
   return stocks[id % stocks.length];
 }
-export function episodeCode(season: number, episode: number) {
-  return `S${String(season).padStart(2, "0")}E${String(episode).padStart(2, "0")}`;
-}
+export { episodeCode } from "../../../lib/episode-code";
 export function showFacts(show: LibraryShow, today: string) {
   let total = 0,
     watched = 0;

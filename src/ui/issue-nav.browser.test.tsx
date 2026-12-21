@@ -17,14 +17,21 @@ it.each([
   try {
     flushSync(() => {
       root.render(
-        <Shell path="/calendar" date="2026-12-13">
-          <p>New issue</p>
+        <Shell path="/calendar" date="2026-12-13" openSettings={() => undefined}>
+          <input aria-label="Filter" />
         </Shell>,
       );
     });
     const nav = page.getByRole("navigation");
     const links = nav.getByRole("link").elements();
     expect(links).toHaveLength(4);
+    if (width < 1024) {
+      for (const target of host.querySelectorAll("a, button, input, svg")) {
+        expect
+          .soft(getComputedStyle(target).getPropertyValue("-webkit-tap-highlight-color"))
+          .toBe("rgba(0, 0, 0, 0)");
+      }
+    }
     for (const link of links) {
       const box = link.getBoundingClientRect();
       expect(box.height).toBeGreaterThanOrEqual(44);
@@ -43,7 +50,9 @@ it.each([
     } else expect(links[1]?.querySelector("kbd")?.getClientRects()).toHaveLength(0);
     nav.getByRole("link", { name: "Library", exact: true }).element().focus();
     await userEvent.keyboard("{Tab}");
-    await expect.element(nav.getByRole("link", { name: "Discover", exact: true })).toHaveFocus();
+    const focused = nav.getByRole("link", { name: "Discover", exact: true });
+    await expect.element(focused).toHaveFocus();
+    expect(getComputedStyle(focused.element()).outlineStyle).not.toBe("none");
   } finally {
     root.unmount();
     host.remove();

@@ -14,6 +14,7 @@ export const themes = [
   "Action",
   "Comedy",
   "Drama",
+  "Ecchi",
 ] as const;
 export type Theme = (typeof themes)[number];
 

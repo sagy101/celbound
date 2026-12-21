@@ -4,7 +4,23 @@ Compare Discover picks with what you later added or marked watched. **Research s
 
 ## Upgrading a research library
 
-Existing choices carry over. Keep a verified backup before upgrading. Use RC5 or later to read any new seasonal ranking, themed page or expanded provider record. RC4 cannot interpret these records. If you roll back the app, preserve your data and use a compatible reader on an isolated copy before exporting or analyzing it.
+Existing choices carry over. Keep a verified backup before upgrading. **Use RC6 or later to read new records.** RC5 cannot read a seasonal ranking that used a verified MyAnimeList (MAL) score, even with provider details off. RC4 also lacks support for expanded rankings, themed pages and newer provider records. If you roll back the app, preserve your data and use a compatible reader on an isolated copy before exporting or analyzing it.
+
+## How scores affect picks
+
+Ranking works with research off. Celbound starts with AniList’s score for each candidate. A verified MAL score from an earlier Discover lookup can replace that signal for the same release and section. The score must be available when selection starts and less than 24 hours old. The server keeps these scores in memory. A new provider consent period can only use scores checked during that period. A new score leaves the current order intact. Ranking never fetches scores in bulk.
+
+For ranking only, Celbound scales the MAL mean to 100 points and applies these adjustments.
+
+| Mean out of 10    | Band    | Points |
+| ----------------- | ------- | -----: |
+| Below 6           | Poor    |    −15 |
+| 6 to below 7      | OK      |     −5 |
+| 7 through 8       | Good    |      0 |
+| Above 8 through 9 | Great   |     +3 |
+| Above 9           | Amazing |     +5 |
+
+Celbound limits the result to 0–100 and blends it with a baseline of 70 worth 1,000 votes. At 1,000 actual votes the two have equal weight. Local picks and optional seasonal model ranking use the same quality signal. The model receives that number without MAL IDs, vote counts or raw means. Archive selection stays local. The displayed score always uses the provider’s own scale.
 
 ## Choose what to save
 
@@ -15,7 +31,13 @@ Open **Settings → Recommendation research**. Choose **90 days** or **180 days*
 - **Include navigation and media** adds details such as preview and trailer choices, selected search result positions, availability results and which kinds of streaming links you selected. A trailer frame loading, timing out or reopening describes the embedded player. A frame can load an error page. Archive interactions require both options.
 - **Include provider details** can add titles, summaries, scores, vote counts and popularity from configured catalogs. For eligible seasonal picks it also saves the selection inputs, including genres, named traits, dated preferences and series mappings. A new ranking may use preferences from before enrollment, including after research deletion. Earlier preferences never count as new viewing activity. Seasonal and archive records can include a premiere date (sometimes just a year or month), explicit animation style tags and main studio IDs. Seasonal records may include staff IDs for original authors, series composition and scripts from the first 12 relevance-sorted credits. Missing credits or tags are unknown. Compare the premiere with the time of a view to measure age at exposure. These extra fields do not change the model request or taste weights. Archive details also require archive picks. Keep provider material private and follow the providers’ terms.
 
-Series IDs and timestamps can reveal your interests and routines. Research excludes search text, passwords, raw prompts, screenshots and streaming playback. It triggers no extra provider requests, paid experiments or automatic exports. Normal [provider requests and optional ranking](../README.md#privacy) still follow your installation settings.
+Series IDs and timestamps can reveal your interests and routines. Research excludes search text, passwords, raw prompts, screenshots and streaming playback. Opening **Where to watch** can count as navigation, but [personal shortcuts](../README.md#my-shortcuts) and their clicks stay out of research. Research triggers no extra provider requests, paid experiments or automatic exports. Normal [provider requests and optional ranking](../README.md#privacy) still follow your installation settings.
+
+## Replaying seasonal rankings
+
+With collection on, Celbound marks seasonal rankings that use MAL with policy `3`. The ranking event omits raw provider scores and votes. **Include provider details** also saves eligible seasonal selection inputs. A `mal-first-v1` snapshot preserves AniList quality alongside the MAL mean, vote count and observation time used for each affected candidate. Older snapshots keep their original ranking behavior, even if they contain MAL observations for comparison.
+
+With **Include provider details** enabled, a visible card or story can trigger a provider record before it qualifies as a view. The lookup may request a synopsis. Archive details also need **Include archive picks** and don’t include a full ranking replay. Checking a season on a saved show adds no Discover score observation.
 
 ## Stop or delete
 

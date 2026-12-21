@@ -137,12 +137,22 @@ export function watchShelfRotation(
     else if (fallback) sampled = measure(fallback);
   }
 
+  // Spines disable native anchoring. A scroll can arrive before resize,
+  // but a shorter page can also clamp the old offset to the new bottom.
+  function pendingSpineScroll() {
+    if (layout !== "Spines" || width === innerWidth || scrollY === offset) return false;
+    const limit = document.documentElement.scrollHeight - innerHeight;
+    return Math.abs(scrollY - Math.min(offset, limit)) >= 1;
+  }
+
   function rotate() {
     const size = getComputedStyle(document.documentElement).fontSize;
     const textChanged = size !== font || shelfWidth !== grid.getBoundingClientRect().width;
     clearHeights();
     const reflow =
       textChanged || width !== innerWidth || (layout === "Spines" && height > innerHeight);
+    const scrolled = pendingSpineScroll();
+    if (scrolled) offset = scrollY;
     const active = document.activeElement;
     // A wider row can expose the old selection beside the poster we followed.
     // Keep it through small scrolls until its title leaves or focus changes.
@@ -161,6 +171,7 @@ export function watchShelfRotation(
       followed,
       keepPoster ? followed?.querySelector("h3")?.getBoundingClientRect() : undefined,
     );
+    if (scrolled && !tile) scroll();
   }
 
   // Enlarging text can move the active volume without a viewport resize.

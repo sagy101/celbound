@@ -12,6 +12,7 @@ const readMeasurementStatus = vi.hoisted(() =>
   vi.fn<typeof import("./commands").readMeasurementStatus>(),
 );
 vi.mock("./commands", () => ({ readMeasurementStatus }));
+vi.mock("../shortcuts/commands", () => ({ inspectSite: vi.fn() }));
 vi.mock("../streaming/commands", () => ({ listCountries: vi.fn(), listServices: vi.fn() }));
 
 const japan = [
@@ -30,12 +31,13 @@ const onSaving = vi.fn<(saving: boolean) => void>();
 
 let cleanup: () => void;
 function render(initial = emptyPreferences, latest = initial) {
-  function Host({ external }: { external?: Preferences }) {
+  function Host({ external, configured = true }: { external?: Preferences; configured?: boolean }) {
     const [preferences, setPreferences] = useState(initial);
     const [device, setDevice] = useState<string | null>(null);
     return (
       <Settings
         preferences={external ?? preferences}
+        catalogConfigured={configured}
         onSave={async (next) => {
           const ok = await onSave(next);
           const saved = { ...next, revision: next.revision + 1 };
@@ -62,8 +64,8 @@ function render(initial = emptyPreferences, latest = initial) {
     root.unmount();
     host.remove();
   };
-  return (external: Preferences) => {
-    root.render(<Host external={external} />);
+  return (external: Preferences, configured = true) => {
+    root.render(<Host external={external} configured={configured} />);
   };
 }
 beforeEach(() => {
@@ -482,4 +484,71 @@ it("discards a reply that settles as the expanded disclosure starts refreshing",
     .toHaveTextContent("Checking measurement…");
   latest.resolve({ seasonal: true, archive: true });
   await expect.poll(() => panel.element().textContent).toMatch(/From the archives\s*On/);
+});
+
+const shortcut = {
+  id: "b5f183af-d37c-424e-96c7-fd39e5ebfa84",
+  name: "Paper Airship",
+  origin: "https://airship.example",
+  mode: "title",
+} as const;
+const editShortcut = page.getByRole("button", { name: "Edit Paper Airship" });
+
+it("protects pending shortcut edits and submits the original revision after a remote change", async () => {
+  const initial = { ...emptyPreferences, shortcuts: [shortcut], revision: 3 };
+  const latest = { ...initial, country: "FR", revision: 4 };
+  const refresh = render(initial, latest);
+  await editShortcut.click();
+  const name = page.getByRole("textbox", { name: "Service name" });
+  await name.fill("Ink");
+  expect(onDirty).toHaveBeenLastCalledWith(true);
+  refresh(latest);
+  await expect.element(name).toHaveValue("Ink");
+  await country.selectOptions("JP");
+  await expect.element(name).toHaveValue("Ink");
+  await expect.element(page.getByText("Finish or cancel the shortcut first.")).toBeVisible();
+  await expect.element(save).toHaveAttribute("aria-disabled", "true");
+  onSave.mockResolvedValueOnce(false);
+  await page.getByRole("button", { name: "Apply shortcut" }).click();
+  await save.click();
+  expect(onSave).toHaveBeenCalledWith({
+    ...initial,
+    country: "JP",
+    shortcuts: [{ ...shortcut, name: "Ink" }],
+  });
+  await expect.element(page.getByText(/Settings changed on another device/)).toBeVisible();
+  await expect.element(country).toHaveValue("FR");
+  await expect.element(editShortcut).toBeVisible();
+});
+
+it("ignores a cancelled shortcut and saves an order-only change", async () => {
+  const second = {
+    ...shortcut,
+    id: crypto.randomUUID(),
+    name: "Sun",
+    origin: "https://sun.example",
+  };
+  render({ ...emptyPreferences, shortcuts: [shortcut, second] });
+  await country.selectOptions("JP");
+  await editShortcut.click();
+  await country.selectOptions("");
+  await expect.element(country).toHaveValue("");
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect.element(save).toHaveAttribute("aria-disabled", "true");
+  expect(onDirty).toHaveBeenLastCalledWith(false);
+  await page.getByRole("button", { name: "Move Paper Airship down" }).click();
+  expect(save.element()).toHaveAttribute("aria-disabled", "false");
+  await save.click();
+  expect(onSave).toHaveBeenCalledWith({ ...emptyPreferences, shortcuts: [second, shortcut] });
+});
+
+it("keeps unsaved regional choices visible if the catalog token is removed during editing", async () => {
+  const refresh = render();
+  await country.selectOptions("JP");
+  refresh(emptyPreferences, false);
+  await page.getByRole("button", { name: "Add service" }).click();
+  expect(country.query()).toHaveValue("JP");
+  await country.selectOptions("");
+  await expect.element(page.getByText(/Set the TMDB read token/)).toBeVisible();
+  await expect.element(page.getByRole("textbox", { name: "Website" })).toBeVisible();
 });

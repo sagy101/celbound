@@ -96,6 +96,7 @@ export const mediaSchema = media.transform((m) => {
     title: m.title.english ?? m.title.romaji,
     originalTitle: m.title.romaji,
     genres: m.genres,
+    ...(labels.has("Nudity") ? { nudity: true as const } : {}),
     ...(safeTags.length ? { safeTags } : {}),
     ...(traits ? { traits } : {}),
     features,

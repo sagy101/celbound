@@ -2,7 +2,6 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Button } from "../../ui/primitives/button";
 import { Icon } from "../../ui/primitives/icon";
-import { RecommendationPrivacy } from "./RecommendationPrivacy";
 import { Settings } from "./Settings";
 import type { useViewingPreferences } from "./use-viewing-preferences";
 import { useRetryFocus } from "./use-retry-focus";
@@ -24,7 +23,6 @@ export function SettingsSheet({
   const [saving, setSaving] = useState(false);
   const { preferences, deviceCountry, save, locate, status, cancelLocation, retry } = account;
   const ready = status === "ready" || status === "stale";
-  const canEdit = account.catalogConfigured || dirty;
   const retryFocus = useRetryFocus(status === "pending" || status === "stale");
   useLayoutEffect(() => {
     const el = sheet.current;
@@ -96,14 +94,9 @@ export function SettingsSheet({
             </Button>
           </>
         )}
-        {ready && !canEdit && (
-          <div className="viewing-settings">
-            <p>Set the TMDB read token to choose a viewing country and streaming services.</p>
-            <RecommendationPrivacy />
-          </div>
-        )}
-        {ready && canEdit && (
+        {ready && (
           <Settings
+            catalogConfigured={account.catalogConfigured}
             preferences={preferences}
             deviceCountry={deviceCountry}
             devicePending={account.devicePending}

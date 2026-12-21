@@ -249,6 +249,40 @@ const panels: Record<Theme, ReactElement> = {
       />
     </>
   ),
+  Ecchi: (
+    <>
+      <path d="M0 9q19 22 39 21Q14 36 0 24Zm180-6q-10 21-40 23 34 2 40-9ZM0 58q36 0 47 15L0 65Zm180-4q-27 4-50 23l50-17Z" />
+      <g transform="rotate(-9 90 42)">
+        <path
+          fill={paper}
+          stroke={ink}
+          strokeWidth="3"
+          d="M90 73 30 43l8-13 11-8 12-8 14-5 15-2 15 2 14 5 12 8 11 8 8 13Z"
+        />
+        <path
+          fill={tint}
+          d="M90 73 38 30l11-8Zm0 0L61 14l14-5Zm0 0V7l15 2Zm0 0 29-59 12 8Zm0 0 52-43 8 13Z"
+        />
+        <path fill={ink} d="M65 61q24-32 50 0L93 82h-6Z" />
+        <path fill="none" stroke={ink} strokeWidth="3" d="m27 42 69 35m57-35L84 77" />
+        <path fill="none" stroke={paper} d="M73 54 90 73 81 50m9-1v24l9-23m8 4L90 73" />
+        <circle cx="90" cy="74" r="2" fill={paper} />
+        <path
+          fill="var(--vermilion)"
+          stroke={ink}
+          strokeWidth="2"
+          d="M90 26C78 11 60 28 90 44 120 28 102 11 90 26Z"
+        />
+        <path
+          fill="none"
+          stroke="var(--vermilion)"
+          strokeWidth="2"
+          d="m58 35-6 5m11-4-6 6m11-4-6 6m56-9-6 5m11-4-6 6m11-4-6 6"
+        />
+      </g>
+      {glints}
+    </>
+  ),
 };
 
 export function ThemeArt({ theme }: { theme: Theme }) {

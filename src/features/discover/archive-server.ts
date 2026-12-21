@@ -86,8 +86,11 @@ export async function getArchive(observe?: (rows: Anime[]) => void): Promise<Dis
       [...latest.fans].map(([id, { first }]) => [id, { tmdbId: first.tmdbId, title: first.name }]),
     );
     const labels = sourceLabels(fresh);
-    const cards = archiveSelection(eligible, mapping, sources, withContext(profile, context)).map(
-      (card) => labelCredit(creditFan(card, latest.fans.get(card.id), provenance.votes), labels),
+    const cards = archiveSelection(eligible, mapping, sources, withContext(profile, context), {
+      at: profile.at,
+      providers: interval("providers"),
+    }).map((card) =>
+      labelCredit(creditFan(card, latest.fans.get(card.id), provenance.votes), labels),
     );
     const byId = new Map(eligible.map((a) => [a.id, a.features]));
     const targets = cards.map(({ id, tmdbId }) => ({ id, tmdbId, features: byId.get(id) ?? {} }));

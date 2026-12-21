@@ -1,4 +1,5 @@
-import { snapshot } from "./snapshot-schema.ts";
+import { rankingQuality } from "../../../domain/recommend/quality";
+import { eligibleFor, snapshot } from "./snapshot-schema.ts";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { choosePicks } from "../../../domain/recommend/rank";
@@ -32,15 +33,6 @@ function unique(ids: string[] | number[], kind: string) {
     throw Error("Repeated " + kind + " in evaluation");
 }
 
-type Candidate = Snapshot["candidates"][number];
-function eligibleFor(s: Snapshot, c: Candidate) {
-  return (
-    c.tmdbId !== null &&
-    !s.library.includes(c.tmdbId) &&
-    !s.dismissed.includes(c.id) &&
-    !s.sequels.includes(c.id)
-  );
-}
 export function selectionPool(s: Snapshot) {
   return s.candidates.filter((c) => eligibleFor(s, c));
 }
@@ -51,6 +43,7 @@ export function selectionInputs(s: Snapshot) {
   const weights = withContext(updateProfile(undefined, s.events, s.cutoff), s.context);
   const eligible = selectionPool(s).map((c) => ({
     ...c,
+    ...(s.qualityPolicy && c.mal && { rankingQuality: rankingQuality(c.mal.mean, c.mal.votes) }),
     recommendedBy: c.recommended ? "matched" : null,
   }));
   return { eligible, weights };

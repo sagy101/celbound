@@ -1,3 +1,5 @@
+import { aniListEnabled } from "../../integrations/anilist/client";
+import { shortcutStatus } from "../settings/preferences.server";
 import { interval } from "../research/store.server";
 import { recordSearchChoice, searchGrants } from "../search/choice.server";
 import { searchChoice } from "../search/choice";
@@ -65,13 +67,19 @@ export const changeSpineEpisode = createServerFn({ method: "POST" })
 export const loadSearchTitles = createServerFn({ method: "GET" }).handler(() => ({
   shows: searchGrants(listSearchTitles(), "library", interval("interactions")),
   catalog: tmdbAvailability(),
+  editionEnabled: aniListEnabled(),
 }));
 export const loadShow = createServerFn({ method: "GET" })
   .validator(id)
-  .handler(({ data }) => ({
-    ...readEditor(data),
-    catalogConfigured: tmdbConfigured(),
-  }));
+  .handler(({ data }) => {
+    const catalogConfigured = tmdbConfigured();
+    return {
+      ...readEditor(data),
+      catalogConfigured,
+      editionEnabled: aniListEnabled(),
+      ...(!catalogConfigured ? shortcutStatus() : {}),
+    };
+  });
 const trailer = createServerFn({ method: "GET" })
   .validator(id)
   .handler(({ data }) => trackedTrailer(data));

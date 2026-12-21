@@ -5,7 +5,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { openDatabase } from "../../db/client";
 import { kv } from "../../db/schema";
 import { emptyPreferences, preferencesSchema } from "./preferences";
-import { getPreferences, setPreferences } from "./preferences.server";
+import { getPreferences, shortcutStatus, setPreferences } from "./preferences.server";
 
 function devices() {
   const dir = mkdtempSync(join(tmpdir(), "celbound-preferences-"));
@@ -76,4 +76,80 @@ it("refuses to overwrite an unreadable revision as if it were a first visit", ()
     .run();
   expect(() => getPreferences(desktop)).toThrow();
   expect(() => setPreferences(manual, phone)).toThrow();
+});
+
+const ticket = {
+  id: "b5f183af-d37c-424e-96c7-fd39e5ebfa84",
+  name: "Paper Airship",
+  origin: "https://airship.example",
+  mode: "episode",
+} as const;
+
+it("shares private shortcuts without changing the stored regional settings format", () => {
+  const { phone, desktop } = devices();
+  expect(shortcutStatus(desktop)).toEqual({ hasShortcuts: false, shortcutRevision: 0 });
+  setPreferences(manual, phone);
+  expect(shortcutStatus(desktop)).toEqual({ hasShortcuts: false, shortcutRevision: 1 });
+  const saved = { ...manual, revision: 2, shortcuts: [ticket] };
+  setPreferences({ ...saved, revision: 1 }, desktop);
+  expect(getPreferences(phone)).toEqual(saved);
+  expect(shortcutStatus(phone)).toEqual({ hasShortcuts: true, shortcutRevision: 2 });
+  const rows = phone.select().from(kv).all();
+  expect(rows.find((r) => r.key === "settings.viewing")?.value).toBe(
+    JSON.stringify({ ...manual, revision: 2 }),
+  );
+
+  // Existing clients know only the region and subscriptions. Omission preserves shortcuts.
+  const region = { country: "FR", services: [], revision: 2 };
+  setPreferences(region, phone);
+  const winner = { ...region, shortcuts: [ticket], revision: 3 };
+  expect(setPreferences({ ...saved, shortcuts: [] }, desktop)).toEqual({
+    saved: false,
+    preferences: winner,
+  });
+  expect(getPreferences(desktop)).toEqual(winner);
+  const clear = { ...winner, shortcuts: [] };
+  setPreferences(clear, desktop);
+  expect(getPreferences(phone).shortcuts ?? []).toEqual([]);
+  expect(shortcutStatus(phone)).toEqual({ hasShortcuts: false, shortcutRevision: 4 });
+  expect(
+    phone
+      .select()
+      .from(kv)
+      .all()
+      .map((row) => row.key),
+  ).toEqual(["settings.viewing"]);
+});
+
+it("rolls back the entire viewing revision if a shortcut write fails", () => {
+  const { phone, desktop } = devices();
+  const before = setPreferences(manual, phone).preferences;
+  phone.$client.exec(
+    "CREATE TRIGGER stop_shortcuts BEFORE INSERT ON kv WHEN NEW.key='settings.shortcuts' BEGIN SELECT RAISE(ABORT,'busy'); END",
+  );
+  const edit = { ...before, country: null, shortcuts: [ticket] };
+  expect(() => setPreferences(edit, desktop)).toThrow();
+  expect(getPreferences(phone)).toEqual(before);
+  phone.$client.exec("DROP TRIGGER stop_shortcuts");
+  expect(setPreferences(edit, desktop).saved).toBe(true);
+  expect(getPreferences(phone)).toEqual({ ...edit, revision: 2 });
+});
+
+it("refuses to overwrite unsupported private records or accept invalid destinations", () => {
+  const { phone, desktop } = devices();
+  setPreferences(manual, phone);
+  const invalid = { ...ticket, origin: "http://airship.example" };
+  expect(preferencesSchema.safeParse({ ...manual, shortcuts: [ticket] }).success).toBe(true);
+  expect(preferencesSchema.safeParse({ ...manual, shortcuts: [invalid] }).success).toBe(false);
+  expect(() => setPreferences({ ...manual, revision: 1, shortcuts: [invalid] }, phone)).toThrow();
+  const row = {
+    key: "settings.shortcuts",
+    value: JSON.stringify({ version: 2, shortcuts: [ticket] }),
+  };
+  phone.insert(kv).values(row).run();
+  expect(() => getPreferences(desktop)).toThrow(/^Cannot read saved shortcuts$/);
+  expect(() => setPreferences({ ...manual, revision: 1 }, desktop)).toThrow(
+    /^Cannot read saved shortcuts$/,
+  );
+  expect(phone.select().from(kv).all()).toContainEqual(row);
 });

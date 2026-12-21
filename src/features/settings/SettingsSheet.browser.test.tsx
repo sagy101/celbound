@@ -13,6 +13,7 @@ vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ history: { back, block: () => vi.fn() } }),
 }));
 vi.mock("./commands", () => ({ readPreferences: vi.fn(), savePreferences: vi.fn() }));
+vi.mock("../shortcuts/commands", () => ({ inspectSite: vi.fn() }));
 vi.mock("../streaming/commands", () => ({
   listCountries: () => Promise.resolve(["JP", "CA"]),
   listServices: () => Promise.resolve([]),
@@ -70,7 +71,14 @@ it("keeps the loaded version readable through opening, failure and retry with do
     expect(label.scrollHeight).toBeLessThanOrEqual(label.clientHeight);
     expect(sheet.element().scrollWidth).toBeLessThanOrEqual(sheet.element().clientWidth);
     const targets = sheet.element().querySelectorAll<HTMLElement>("*");
-    expect([...targets].filter((el) => el.tabIndex >= 0 && el.checkVisibility())).toHaveLength(3);
+    expect([...targets].filter((el) => el.tabIndex >= 0 && el.checkVisibility())).toHaveLength(5);
+    await userEvent.tab();
+    const add = sheet.getByRole("button", { name: "Add service" });
+    await expect.element(add).toHaveFocus();
+    await add.click();
+    await sheet.getByRole("textbox", { name: "Website" }).fill("https://novel.example");
+    await sheet.getByRole("button", { name: "Back" }).click();
+    await expect.element(page.getByRole("dialog", { name: "Discard your changes?" })).toBeVisible();
   } finally {
     root.unmount();
     host.remove();
@@ -92,6 +100,10 @@ it("guards a draft and a failed save but accepts Back as soon as the retry succe
   const discard = page.getByRole("dialog", { name: "Discard your changes?" });
   const country = page.getByRole("combobox", { name: "Viewing country" });
   try {
+    await expect.element(button("Add service")).toBeVisible();
+    await expect.element(button("Back")).toHaveFocus();
+    await userEvent.tab();
+    expect(button("Add service").element()).toHaveFocus();
     await country.selectOptions("JP");
     await expect.element(page.getByText("Unsaved changes")).toBeVisible();
     expect(version.element()).toBeVisible();

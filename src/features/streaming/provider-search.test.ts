@@ -65,3 +65,10 @@ it.each([
 ])("omits an unusable episode target %j", (fields) => {
   expect(providerSearch(netflix, { ...target, ...fields })).toBeUndefined();
 });
+
+it("ignores leftover episode coordinates in a series-only search", () => {
+  const query = providerSearch(netflix, { ...target, seriesOnly: true });
+  if (!query) throw Error("Missing series search");
+  const url = new URL(query.href);
+  expect(url.searchParams.get("q")).not.toMatch(/season|episode/);
+});

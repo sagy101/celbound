@@ -1,3 +1,5 @@
+import { rankingSignals } from "../preview/release";
+import type { ScoreCutoff } from "../preview/ranking-scores";
 import { hiddenPicks, release } from "./release";
 import { discoverCard } from "./discover-card";
 import type { Candidate } from "../../domain/recommend/rank";
@@ -39,6 +41,7 @@ export async function makeEdition(
   votes: ReadonlyMap<number, FinishVote> = new Map(),
   season?: ReturnType<typeof calendarSeasons>[0],
   trace?: RankingTrace,
+  cutoff?: ScoreCutoff,
 ) {
   const known = new Map(library.map((s) => [s.tmdbId, s])),
     recommended = fanGroups(known, mapping, seeds),
@@ -87,9 +90,11 @@ export async function makeEdition(
     reserved.add(card.tmdbId);
     return true;
   };
-  const candidates = current
-    .filter(fresh)
-    .map((a) => ({ ...a, recommendedBy: recommended.get(a.id)?.first.name ?? null }));
+  const candidates = current.filter(fresh).map((a) => ({
+    ...a,
+    ...rankingSignals(a, mapping.get(a.id), "seasonal", cutoff),
+    recommendedBy: recommended.get(a.id)?.first.name ?? null,
+  }));
   // Only the operator needs the pre-ranking evidence. Keep it out of the
   // returned edition, including when the caller serializes the entire draft.
   if (observe) {

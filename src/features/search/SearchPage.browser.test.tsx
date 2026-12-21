@@ -525,3 +525,60 @@ it("keeps library matches and commands usable without a configured remote catalo
   expect(search).not.toHaveBeenCalled();
   expect(page.getByRole("button", { name: "Retry search" }).all()).toHaveLength(0);
 });
+
+it.each([
+  [360, 100],
+  [360, 200],
+  [1280, 100],
+])(
+  "checks first-season ratings only in an open story and keeps keyboard Add stable at %i px and %i percent",
+  async (width, scale) => {
+    await page.viewport(width, 800);
+    const root = document.documentElement;
+    const original = root.style.fontSize;
+    root.style.fontSize = String(scale) + "%";
+    const untracked = { ...hit, name: "Blue Lantern Station" };
+    const stamp = { rating: { id: 27, mean: 8.35, votes: 1234567 }, score: 79, nudity: true };
+    const result = deferred<typeof stamp>();
+    const readEdition = vi.fn(() => result.promise);
+    cleanup = mount(
+      <SearchPage
+        shows={[]}
+        search={() => Promise.resolve([untracked])}
+        preview={() => Promise.resolve([])}
+        add={vi.fn()}
+        readEdition={readEdition}
+      />,
+    );
+    const originalURL = location.href;
+    try {
+      await find().fill("Blue");
+      const link = page.getByRole("link", { name: /Blue Lantern Station/ });
+      await expect.element(link).toBeVisible();
+      expect(readEdition).not.toHaveBeenCalled();
+      link.element().focus();
+      await userEvent.keyboard("{Enter}");
+      const modal = page.getByRole("dialog", { name: untracked.name });
+      await expect.element(modal).toBeVisible();
+      expect(readEdition).toHaveBeenCalledExactlyOnceWith(untracked.tmdbId, 1);
+      const add = modal.getByRole("button", { name: "Add to library" });
+      await document.fonts.ready;
+      await userEvent.tab();
+      await expect.element(add).toHaveFocus();
+      const rect = add.element().getBoundingClientRect();
+      result.resolve(stamp);
+      await expect.element(modal.getByRole("link", { name: /8\.35.*MyAnimeList/ })).toBeVisible();
+      await expect.element(modal.getByText("First release")).toBeVisible();
+      await expect.element(modal.getByText("1,234,567 votes")).toBeVisible();
+      await expect.element(modal.getByRole("note")).toBeVisible();
+      expect(add.element()).toHaveFocus();
+      expect(add.element().getBoundingClientRect().top).toBeCloseTo(rect.top);
+      expect(modal.element().scrollWidth).toBeLessThanOrEqual(modal.element().clientWidth);
+      await userEvent.keyboard("{Escape}");
+      await expect.element(link).toHaveFocus();
+    } finally {
+      root.style.fontSize = original;
+      history.replaceState(null, "", originalURL);
+    }
+  },
+);

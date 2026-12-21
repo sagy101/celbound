@@ -43,7 +43,7 @@ Tagged texts matched the listed commit bytes. Component provenance has separate 
 
 ## Reviewed local component texts
 
-The 169 entries include build paths and peer dependencies. A package on this list may be absent from a particular artifact. The linked files preserve each original credit and license. Compressed third-party notices have adjacent readable copies.
+The 172 entries include build paths and peer dependencies. A package on this list may be absent from a particular artifact. The linked files preserve each original credit and license. Compressed third-party notices have adjacent readable copies.
 
 | Package and version | Scope | Declared license | Local texts |
 | --- | --- | --- | --- |
@@ -134,6 +134,7 @@ The 169 entries include build paths and peer dependencies. A package on this lis
 | `diff@9.0.0` | transitive | BSD-3-Clause | [LICENSE](licenses/npm/diff/9.0.0/LICENSE) |
 | `drizzle-orm@0.45.4` | direct | Apache-2.0 | [source text](licenses/upstream/drizzle/LICENSE.txt) |
 | `electron-to-chromium@1.5.506` | transitive | ISC | [LICENSE](licenses/npm/electron-to-chromium/1.5.506/LICENSE) |
+| `entities@6.0.1` | transitive | BSD-2-Clause | [LICENSE](licenses/npm/entities/6.0.1/LICENSE) |
 | `env-runner@0.3.11` | transitive | MIT | [LICENSE](licenses/npm/env-runner/0.3.11/LICENSE) · [THIRD-PARTY-LICENSES.md.txt](licenses/npm/env-runner/0.3.11/dist/THIRD-PARTY-LICENSES.md.txt) |
 | `esbuild@0.28.2` | transitive | MIT | [LICENSE.md](licenses/npm/esbuild/0.28.2/LICENSE.md) |
 | `escalade@3.2.0` | transitive | MIT | [license](licenses/npm/escalade/3.2.0/license) |
@@ -145,6 +146,7 @@ The 169 entries include build paths and peer dependencies. A package on this lis
 | `h3@2.1.1` | transitive | MIT | [LICENSE](licenses/npm/h3/2.1.1/LICENSE) · [THIRD-PARTY-LICENSES.md.txt](licenses/npm/h3/2.1.1/dist/THIRD-PARTY-LICENSES.md.txt) |
 | `has-flag@4.0.0` | transitive | MIT | [license](licenses/npm/has-flag/4.0.0/license) |
 | `ieee754@1.2.1` | transitive | BSD-3-Clause | [LICENSE](licenses/npm/ieee754/1.2.1/LICENSE) |
+| `ipaddr.js@2.2.0` | direct | MIT | [LICENSE](licenses/npm/ipaddr.js/2.2.0/LICENSE) |
 | `isbot@5.2.5` | transitive | Unlicense | [AUTHORS](licenses/npm/isbot/5.2.5/AUTHORS) · [LICENSE](licenses/npm/isbot/5.2.5/LICENSE) |
 | `its-fine@2.1.1` | transitive | MIT | [LICENSE](licenses/npm/its-fine/2.1.1/LICENSE) |
 | `jiti@2.7.0` | transitive | MIT | [LICENSE](licenses/npm/jiti/2.7.0/LICENSE) |
@@ -167,6 +169,7 @@ The 169 entries include build paths and peer dependencies. A package on this lis
 | `node-releases@2.0.69` | transitive | MIT | [LICENSE](licenses/npm/node-releases/2.0.69/LICENSE) |
 | `ocache@0.3.2` | transitive | MIT | [LICENSE](licenses/npm/ocache/0.3.2/LICENSE) |
 | `on-exit-leak-free@2.1.2` | transitive | MIT | [LICENSE](licenses/npm/on-exit-leak-free/2.1.2/LICENSE) |
+| `parse5@8.0.0` | direct | MIT | [LICENSE](licenses/npm/parse5/8.0.0/LICENSE) |
 | `pathe@2.0.3` | transitive | MIT | [LICENSE](licenses/npm/pathe/2.0.3/LICENSE) |
 | `picocolors@1.1.1` | transitive | ISC | [LICENSE](licenses/npm/picocolors/1.1.1/LICENSE) |
 | `picomatch@4.0.7` | transitive | MIT | [LICENSE](licenses/npm/picomatch/4.0.7/LICENSE) |

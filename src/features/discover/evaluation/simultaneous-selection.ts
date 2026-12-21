@@ -11,7 +11,11 @@ export function selectionOrders({ eligible, weights }: ReturnType<typeof prepare
   ).map((pick) => pick.id);
   const audience = policies.map((policy) =>
     choosePicks(
-      eligible.map((c) => ({ ...c, quality: adjusted(c, policy) })),
+      eligible.map((c) => {
+        const alternative = { ...c, quality: adjusted(c, policy) };
+        delete alternative.rankingQuality;
+        return alternative;
+      }),
       weights,
     ).map((pick) => pick.id),
   );

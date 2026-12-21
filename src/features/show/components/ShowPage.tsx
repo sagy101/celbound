@@ -1,3 +1,5 @@
+import { useEntryText } from "../../../ui/entry-memory";
+import { ShowEditionLine, type ReadEdition } from "./ShowEditionLine";
 import type { ReadTrailer } from "./ShowTrailer";
 import type { Ballot } from "./FinishVote";
 import { useRef, type ReactNode } from "react";
@@ -92,6 +94,7 @@ export function ShowPage({
   onChange,
   streaming,
   readTrailer,
+  readEdition,
   seasonStreaming,
   finish,
   today = new Date().toISOString().slice(0, 10),
@@ -101,6 +104,7 @@ export function ShowPage({
   today?: string;
   streaming?: ReactNode;
   readTrailer?: ReadTrailer | undefined;
+  readEdition?: ReadEdition | undefined;
   seasonStreaming?: SeasonStreaming | undefined;
   finish?: Ballot;
 }) {
@@ -116,6 +120,9 @@ export function ShowPage({
   const regular = episodes.filter((e) => e.seasonNumber > 0);
   const next = regular.find((e) => isReadyEpisode(e, today));
   const current = (next ?? regular.find((e) => !e.watched) ?? regular.at(-1))?.seasonNumber;
+  const [selection, select] = useEntryText("show-season", "auto");
+  const season =
+    episodes.find((e) => String(e.seasonNumber) === selection)?.seasonNumber ?? current;
   return (
     <article ref={article} className="show-page" data-stock={stockFor(show.tmdbId)}>
       <ShowHero
@@ -124,6 +131,16 @@ export function ShowPage({
         finish={finish}
         streaming={streaming}
         readTrailer={readTrailer}
+        edition={
+          readEdition && (
+            <ShowEditionLine
+              key={JSON.stringify([show.tmdbId, season])}
+              season={season}
+              id={show.tmdbId}
+              read={readEdition}
+            />
+          )
+        }
         next={confirmed}
         saving={pending?.kind === "episode" && pending.episodeId === confirmed?.tmdbId}
         pending={pending !== null}
@@ -135,7 +152,8 @@ export function ShowPage({
         seasonStreaming={seasonStreaming}
         seriesName={show.name}
         episodes={episodes}
-        current={current}
+        selected={selection === "closed" ? undefined : season}
+        select={select}
         next={next}
         today={today}
         pending={pending !== null}

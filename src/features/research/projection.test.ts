@@ -13,6 +13,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { expect, it, onTestFinished } from "vitest";
+import { openDatabase } from "../../db/client";
+import { changeResearch, record, researchStatus } from "./store.server";
 import { choosePicks } from "../../domain/recommend/rank";
 import { comparisonBallots } from "../discover/evaluation/inputs";
 import { pilotKey } from "../discover/evaluation/pilot-key";
@@ -27,7 +29,7 @@ import type { ProviderEvent } from "./provider-event";
 
 const day = 86400000;
 const start = Date.now() - 35 * day;
-async function edition(title: number, index = title, since = start, size = 2) {
+async function edition(title: number, index = title, since = start, size = 2, observedAt?: number) {
   const cutoff = since + 10 * index,
     publishedAt = cutoff + 1,
     issue = randomUUID();
@@ -37,12 +39,15 @@ async function edition(title: number, index = title, since = start, size = 2) {
     genres: size > 2 ? ["Genre " + String(i)] : ["Quiet"],
     features: { "Tag: Quiet": 1 },
     quality: 60 + i,
+    ...(i === 1 &&
+      observedAt !== undefined && { mal: { mean: 9.33, votes: 10000, at: observedAt } }),
     popularity: 100 + i,
     recommended: false,
     connection: "none" as const,
   }));
   const snapshot = {
     caseId: cutoff,
+    ...(observedAt !== undefined && { qualityPolicy: "mal-first-v1" as const }),
     cutoff,
     publishedAt,
     candidates,
@@ -80,7 +85,7 @@ async function edition(title: number, index = title, since = start, size = 2) {
     year: 2026,
     quarter: "SUMMER",
     build: null,
-    policy: 1,
+    policy: observedAt === undefined ? 1 : 3,
     catalog: candidates.map((c) => ({
       animeId: c.id,
       tmdbId: c.tmdbId,
@@ -102,7 +107,10 @@ async function edition(title: number, index = title, since = start, size = 2) {
     generated: local,
     ranking: "local",
     served: "local",
-    picks: [],
+    picks:
+      observedAt === undefined
+        ? []
+        : local.map((animeId) => ({ animeId, tmdbId: animeId + 90 * title, wildcard: false })),
     sequels: [],
     upcoming: [],
     attempt: null,
@@ -171,10 +179,13 @@ function fixture() {
     }
     return { add, write, p };
   }
-  function run(since = start, save = false) {
+  function writeControl() {
     db.prepare("INSERT OR REPLACE INTO kv VALUES('research/control',?)").run(
       JSON.stringify(control),
     );
+  }
+  function run(since = start, save = false) {
+    writeControl();
     return spawnSync(
       process.execPath,
       [
@@ -188,7 +199,7 @@ function fixture() {
       { timeout: 10000, encoding: "utf8", env: {} },
     );
   }
-  return { period, run, out, db };
+  return { period, run, out, db, data, writeControl };
 }
 
 it("keeps the six-pick baseline while projecting older and multi-spread publications", async () => {
@@ -424,3 +435,122 @@ it.each([
   expect(result.stderr).not.toMatch(/Quiet|Private Catalog|tmdbId|snapshot|projection-/);
   expect(existsSync(out)).toBe(false);
 });
+
+it("reconstructs a mixed-policy period keeping MAL in the provider replay alone", async () => {
+  const { period, db } = fixture();
+  const { add, p } = period();
+  add(await edition(1));
+  const current = await edition(2, 2, start, 2, start);
+  expect(current.ranking.local).not.toEqual((await edition(2)).ranking.local);
+  expect(JSON.stringify(current.ranking)).not.toMatch(/mean|votes/);
+  add(current);
+  expect((await project(db, p, Date.now())).summary.included).toBe(2);
+});
+it.each(["before consent", "policy", "score", "wrong candidate"] as const)(
+  "rejects a MAL replay with changed evidence: %s",
+  async (why) => {
+    const { period, db } = fixture();
+    const { add, p } = period();
+    const current = await edition(1, 1, start, 2, start);
+    const [first, second] = current.replay.snapshot.candidates;
+    if (!first?.mal || !second) throw Error("Missing fixture");
+    if (why === "policy") current.ranking.policy = 2;
+    if (why === "score") first.mal.mean = 8;
+    if (why === "before consent") first.mal.at = start - 1;
+    if (why === "wrong candidate") {
+      second.mal = first.mal;
+      delete first.mal;
+    }
+    add(current);
+    await expect(project(db, p, Date.now())).rejects.toThrow();
+  },
+);
+
+it("does not save a rating from before the provider details opt-in", async () => {
+  const path = mkdtempSync(join(tmpdir(), "mal-consent-"));
+  const db = openDatabase(path);
+  onTestFinished(() => {
+    db.$client.close();
+    rmSync(path, { recursive: true, force: true });
+  });
+  const status = changeResearch(
+    {
+      action: "start",
+      revision: 0,
+      days: 90,
+      providers: true,
+      archive: false,
+      interactions: false,
+    },
+    db,
+  );
+  if (!status.since) throw Error("Missing period");
+  const row = await edition(1, 0, status.since, 2, status.since - 1);
+  expect(record("providers", () => row.replay, undefined, db)).toBeUndefined();
+  expect(researchStatus(db).gaps).toBe(1);
+  const valid = await edition(2, 0, status.since, 2, status.since);
+  expect(record("providers", () => valid.replay, undefined, db)).toBe(true);
+});
+
+it.each([
+  ["replay", "previous interval"],
+  ["provider", "previous interval"],
+  ["replay", "future observation"],
+  ["provider", "future observation"],
+] as const)(
+  "validates MAL observations before detached export of %s with a %s",
+  async (kind, fault) => {
+    const { period, data, out, writeControl } = fixture();
+    const previous = period(start - 33 * day);
+    previous.add(await edition(2, 2, previous.p.since, 2, previous.p.since));
+    const current = period();
+    const { replay, at } = await edition(1, 1, start, 2, start);
+    const first = replay.snapshot.candidates[0];
+    if (!first?.mal) throw Error("Missing rating");
+    const payload =
+      kind === "replay"
+        ? replay
+        : ({
+            kind: "provider",
+            provider: "mal",
+            observedAt: start,
+            tmdbId: 101,
+            animeId: 11,
+            malId: 5,
+            section: "seasonal",
+            releaseDate: "2025-01-01",
+            state: "verified",
+            title: "Private Catalog",
+            englishTitle: null,
+            originalTitle: null,
+            synopsis: null,
+            score: first.mal.mean,
+            votes: first.mal.votes,
+          } satisfies ProviderEvent);
+    const invoke = (...args: string[]) =>
+      spawnSync(process.execPath, ["scripts/research.ts", ...args], {
+        encoding: "utf8",
+        timeout: 10000,
+        env: {},
+      });
+    current.write(payload, at, "providers");
+    writeControl();
+    const valid = invoke("export", data, out + "-valid");
+    expect(valid.status, valid.stderr).toBe(0);
+    expect(readFileSync(join(out + "-valid", "events.jsonl"), "utf8")).toContain("Private Catalog");
+
+    const observed = fault === "previous interval" ? start - 1 : start + 1;
+    if (payload.kind === "replay") first.mal.at = observed;
+    else payload.observedAt = observed;
+    current.write(payload, start, "providers");
+    writeControl();
+    const summary = invoke("readiness", data);
+    expect(summary.status, summary.stderr).toBe(0);
+    expect(summary.stdout).not.toMatch(/Quiet|Private Catalog|tmdbId|snapshot/);
+    const blocked = invoke("export", data, out);
+    expect(blocked.status).toBe(1);
+    expect(blocked.stdout).toBe("");
+    expect(blocked.stderr).not.toMatch(/Quiet|Private Catalog|tmdbId|snapshot/);
+    expect(existsSync(out)).toBe(false);
+  },
+);

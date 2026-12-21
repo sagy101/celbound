@@ -13,6 +13,7 @@ import { useViewingPreferences } from "./use-viewing-preferences";
 import "../../ui/tokens.css";
 
 vi.mock("./commands", () => ({ readPreferences: vi.fn(), savePreferences: vi.fn() }));
+vi.mock("../shortcuts/commands", () => ({ inspectSite: vi.fn() }));
 vi.mock("../streaming/commands", () => ({ listCountries: vi.fn(), listServices: vi.fn() }));
 vi.mock(import("./location"), async (original) => ({
   ...(await original()),

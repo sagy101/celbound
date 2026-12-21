@@ -57,7 +57,6 @@ export function useShelfPlace(layout: string, content: ShelfContent) {
       const tile = link?.closest("li");
       if (!link || !tile) return;
       if (document.activeElement !== document.body && document.activeElement !== link) return;
-      link.focus({ preventScroll: true });
       const anchor = returnAnchor(tile, arrival.layout, arrival.keyboard);
       window.scrollBy({
         top: anchor.getBoundingClientRect().top - arrival.anchorTop,
@@ -66,6 +65,8 @@ export function useShelfPlace(layout: string, content: ShelfContent) {
       if (arrival.keyboard && arrival.layout === "Posters")
         revealShelfFocus(link, toolbar.current, "return");
       else revealTitle(tile, toolbar.current, arrival.layout);
+      // Focus records the reading position. Rotation can precede the scroll event.
+      link.focus({ preventScroll: true });
       place.current = {
         tile,
         top: tile.getBoundingClientRect().top,

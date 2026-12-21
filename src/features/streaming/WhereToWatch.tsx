@@ -1,3 +1,4 @@
+import { ShortcutTickets } from "../shortcuts/ShortcutTickets";
 import {
   availability,
   deliberate,
@@ -164,11 +165,13 @@ export function WhereToWatch({
   providers,
   progressKeys,
   onOpen,
+  shortcutsOnly = false,
 }: Lookup & {
   title: string;
   episodes?: ReturnType<typeof episodeOptions>;
   progressKeys?: ProgressKeys;
   onOpen?: () => void;
+  shortcutsOnly?: boolean;
   providers?: string | undefined;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
@@ -178,6 +181,7 @@ export function WhereToWatch({
   const scope = season ? title + " · Season " + String(season) : title;
   const [phase, setPhase] = useState<Phase>("closed");
   const open = phase !== "closed";
+  const [visit, setVisit] = useState(0);
   const { setDirectoryOpen, readTarget, loadSeason, reportDirectory } = useViewing();
   const [origin, setOrigin] = useState<DirectoryObserver>();
   const observer = origin?.tmdbId === id ? origin : undefined;
@@ -205,18 +209,38 @@ export function WhereToWatch({
       sheet.close();
       return;
     }
+    // Return focus and the next Escape to the parent immediately. Keep only
+    // the inert painting in the top layer until its reverse fold completes.
     sheet.inert = true;
+    sheet.close();
     motion.onfinish = motion.oncancel = () => {
       if (motion !== fold.current) return;
       sheet.inert = false;
-      sheet.close();
+      setPhase("closed");
     };
     motion.playbackRate = -1.4;
     motion.play();
   }
 
   const key = String(id) + "/" + String(season);
-  function listings(target: ViewingTarget | null) {
+  function listings(target: ViewingTarget | null, hidden = false) {
+    return (
+      <>
+        {open && !hidden && (
+          <ShortcutTickets
+            showId={id}
+            title={title}
+            target={target}
+            active={phase === "open"}
+            shortcutsOnly={shortcutsOnly}
+          />
+        )}
+        {!shortcutsOnly && regionalListings(target)}
+      </>
+    );
+  }
+
+  function regionalListings(target: ViewingTarget | null) {
     const goal = target?.episode?.season ?? season;
     if (!goal || !loadSeason) {
       return (
@@ -253,14 +277,15 @@ export function WhereToWatch({
         aria-haspopup="dialog"
         onClick={(event) => {
           setOrigin(
-            reportDirectory && deliberate(event)
+            !shortcutsOnly && reportDirectory && deliberate(event)
               ? directoryObserver(id, reportDirectory)
               : undefined,
           );
           onOpen?.();
           const sheet = dialog.current;
           if (!sheet) return;
-          // A second Escape can force a native close before the reverse fold ends.
+          // A quick reopen supersedes the previous fold and its episode selection.
+          setVisit((current) => current + 1);
           fold.current?.cancel();
           sheet.inert = false;
           sheet.showModal();
@@ -287,7 +312,7 @@ export function WhereToWatch({
           close();
         }}
         onClose={(event) => {
-          if (!event.currentTarget.open) setPhase("closed");
+          if (!event.currentTarget.open && !event.currentTarget.inert) setPhase("closed");
         }}
       >
         <header>
@@ -298,7 +323,7 @@ export function WhereToWatch({
           ? open && (
               <ViewingProgress
                 active={phase === "open"}
-                key={key}
+                key={key + "/" + String(visit)}
                 id={id}
                 title={title}
                 season={season}
