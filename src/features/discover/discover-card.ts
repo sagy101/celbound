@@ -29,7 +29,7 @@ export function discoverCard(
     services: anime.services,
     genres: anime.genres,
     ...(anime.nudity ? { nudity: true as const } : {}),
-    ...(section === "seasonal" && { themes: animeThemes(anime.genres, anime.safeTags) }),
+    themes: animeThemes(anime.genres, anime.safeTags),
     premiere: premiere(anime.date),
     score: anime.quality || null,
     ...(match?.kind === "candidate" ? { ratingKey: sectionRatingKey(match.key, section) } : {}),

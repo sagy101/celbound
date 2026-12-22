@@ -6,7 +6,7 @@ import { CloseButton, ReloadButton } from "../../ui/primitives/button";
 import { lineupChange } from "./lineup";
 import { flushSync } from "react-dom";
 import { ShelfConfirmation } from "../../ui/primitives/shelf-mark";
-import { SeasonShelf } from "./SeasonShelf";
+import { CategoryEmpty, SeasonShelf } from "./SeasonShelf";
 import { useSeasonShelf } from "./use-season-shelf";
 import { useSeasonMeasurement, useRoster, type OnRoster } from "./measurement/roster";
 import { distinctViews, reportView, type OnView } from "./measurement/observe";
@@ -141,12 +141,13 @@ export function DiscoverPage({
   const hidden = new Set(hiddenHere);
   let releases = data.sequels;
   let seasonPicks = data.picks;
+  let supplements = data.categoryPicks ?? [];
   let archivePicks = archive.all;
   if (eligibility) {
     const tracked = new Set(eligibility.tracked);
     const dropped = new Set(eligibility.dropped);
     for (const id of eligibility.dismissed) hidden.add(id);
-    for (const card of [...data.picks, ...data.upcoming, ...archive.all]) {
+    for (const card of [...data.picks, ...supplements, ...data.upcoming, ...archive.all]) {
       if (tracked.has(card.tmdbId)) hidden.add(card.id);
     }
     const unavailable = (id: number) => !tracked.has(id) || dropped.has(id);
@@ -154,6 +155,7 @@ export function DiscoverPage({
     const credit = (card: DiscoverCard) =>
       card.source && unavailable(card.source.tmdbId) ? withoutFanSource(card) : card;
     seasonPicks = data.picks.map(credit);
+    supplements = supplements.map(credit);
     archivePicks = archive.all.map(credit);
     releases = data.sequels.map((card) => {
       const parent = card.source?.tmdbId;
@@ -167,13 +169,16 @@ export function DiscoverPage({
   const { limit, more, reset } = usePickLimit("upcoming");
   const visible = (cards: DiscoverCard[]) => cards.filter((c) => !hidden.has(c.id));
   const story = usePreview();
-  const season = useSeasonShelf(seasonPicks, hidden, story.id);
+  const season = useSeasonShelf(seasonPicks, hidden, story.id, supplements, archivePicks);
+  const borrowed = season.earlier;
+  const measureEarlier = useSeasonMeasurement(measureArchive, season.theme, 1);
   const measurePicks = useSeasonMeasurement(seasonal?.picks, season.theme, season.page);
   const picks = season.picks,
     sequels = visible(releases),
     upcoming = visible(data.upcoming);
   const localCount = picks.filter((pick) => pick.localFill).length;
-  const earlier = visible(archivePicks);
+  // A borrowed volume has one focus target and one attribution on the page.
+  const earlier = visible(archivePicks).filter((card) => !borrowed.includes(card));
   const printed = earlier.slice(0, archive.limit);
   const services = [...new Set(data.upcoming.flatMap((c) => c.services))].sort();
   const service = services.includes(selected) ? selected : "";
@@ -181,7 +186,7 @@ export function DiscoverPage({
   const shown = filtered.slice(0, limit);
   useRoster(
     onRoster,
-    data.picks.length ? issue : null,
+    data.picks.length || season.theme !== "For You" ? issue : null,
     "picks",
     picks,
     sequels.length === 0,
@@ -200,14 +205,40 @@ export function DiscoverPage({
     limit,
     !!service,
   );
+  useRoster(
+    onRoster,
+    season.theme !== "For You" ? archive.issue : null,
+    "archive",
+    borrowed,
+    false,
+    null,
+    true,
+    season.theme,
+  );
   useRoster(onRoster, archive.issue, "archive", printed, false, archive.limit);
   const [screening, setScreening] = useState<{ id: number; trusted: boolean } | null>(null);
+  // Keep a borrowed volume in the same preview if a pending save hides it.
+  const [borrowedStory, setBorrowedStory] = useState<number | null>(null);
+  const retainEarlier = (id: number) => {
+    setBorrowedStory(borrowed.some((item) => item.id === id) ? id : null);
+  };
   function open(id: number, play?: { trusted: boolean }) {
     setScreening(play ? { id, ...play } : null);
+    retainEarlier(id);
     story.open(id);
   }
   const { card, shelf, dismissed, fallbackFocusId } = previewShelf(story.id, hidden, [
-    { all: seasonPicks, visible: picks, heading: "discover-season" },
+    {
+      all: [
+        ...seasonPicks,
+        ...supplements,
+        ...archivePicks.filter(
+          (item) => borrowed.includes(item) || (item.id === borrowedStory && hidden.has(item.id)),
+        ),
+      ],
+      visible: [...picks, ...borrowed],
+      heading: "discover-season",
+    },
     { all: releases, visible: sequels, heading: "discover-season" },
     { all: archivePicks, visible: printed, heading: "discover-archive" },
     { all: data.upcoming, visible: shown, heading: "discover-upcoming" },
@@ -218,6 +249,7 @@ export function DiscoverPage({
     if (document.visibilityState !== "visible") return;
     for (const [items, feature, measure] of [
       [picks, sequels.length === 0, measurePicks],
+      [borrowed, false, measureEarlier],
       [sequels, true, seasonal?.sequels],
       [shown, false, seasonal?.upcoming],
       [printed, false, measureArchive],
@@ -244,6 +276,7 @@ export function DiscoverPage({
             const target = shelf[destination];
             if (target && target !== card) {
               setScreening(null);
+              retainEarlier(target.id);
               story.turn(target.id);
               if (trusted) readStory(target, "browse");
             }
@@ -350,7 +383,7 @@ export function DiscoverPage({
       <section>
         <header>
           <h2 id="discover-season" tabIndex={-1}>
-            For you this season
+            {season.theme === "For You" ? "For you this season" : "For you by category"}
           </h2>
           <span>{data.season}</span>
         </header>
@@ -367,16 +400,29 @@ export function DiscoverPage({
         {picks.length > 0 && data.ranking === "unavailable" && (
           <p className="ranking-note">Using local picks while Claude is unavailable.</p>
         )}
-        {picks.length ? (
-          <SeasonShelf shelf={season}>
+        <SeasonShelf shelf={season}>
+          {picks.length > 0 && (
             <div className="discover-grid">{cards(picks, sequels.length === 0, measurePicks)}</div>
-          </SeasonShelf>
-        ) : (
-          <p className="discover-empty">No more seasonal picks. Your upcoming lineup is below.</p>
-        )}
+          )}
+          {borrowed.length > 0 && (
+            <div className="category-earlier">
+              <h3>From earlier seasons</h3>
+              <div className="discover-grid">{cards(borrowed, false, measureEarlier)}</div>
+            </div>
+          )}
+          {!picks.length &&
+            !borrowed.length &&
+            (loadArchive && archive.status === "loading" && season.theme !== "For You" ? (
+              <p className="discover-empty" role="status">
+                Checking earlier seasons…
+              </p>
+            ) : (
+              <CategoryEmpty theme={season.theme} />
+            ))}
+        </SeasonShelf>
       </section>
       {loadArchive && (
-        <ArchiveSection archive={archive} visible={earlier}>
+        <ArchiveSection archive={archive} visible={earlier} hasEarlier={borrowed.length > 0}>
           {cards(printed, false, measureArchive)}
         </ArchiveSection>
       )}

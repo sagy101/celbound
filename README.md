@@ -26,7 +26,7 @@ An off-site copy in a private Cloudflare R2 bucket is optional for both Compose 
 
 [![Calendar for December 14–20 highlights Wednesday. Kite Club episode 5 airs Wednesday, Rooftop Post episode 8 Thursday and Beacon Blue episode 4 Saturday.](./docs/media/weekly.png)](./docs/media/weekly.png)
 
-**What should I try next?** With Discover enabled, open **For You** for up to three pages of six seasonal picks. Tap an illustrated bookmark to narrow the selection to a theme such as Isekai, Mystery or Sports. Swipe the artwork or use the arrows to turn pages. The same edition travels with you through these pages without another model request. Upcoming releases and older series have their own sections.
+**What should I try next?** With Discover enabled, open **For You** for up to three pages of six seasonal picks. Tap an illustrated bookmark to explore a category such as Isekai, Mystery or Sports, including titles beyond For You. Swipe the artwork or use the arrows to turn pages. The same edition travels with you through these pages without another model request. Upcoming releases and older series have their own sections.
 
 ## How it works
 
@@ -199,7 +199,9 @@ With AniList enabled, check a Discover card, open a Discover or Search story or 
 
 Swipe the category bookmarks to browse Discover. When the row is too wide, tap the grid at its right edge to open **All categories**. Pick a category from the illustrated index or choose the current one to keep your place.
 
-The **Ecchi** bookmark appears for eligible seasonal picks with that genre or tag. Discover still excludes adult listings. Separately, **18+ · Nudity** on a story or saved season is Celbound’s advisory based on an explicit, spoiler-free catalog tag. It carries no official age classification. A missing warning doesn’t rule out nudity.
+**For You** and all 13 categories stay in the index. If a category has fewer than two picks, Celbound looks for more matches in this season’s eligible titles, then in the archive. These additions use local ranking. Earlier releases appear under **From earlier seasons**. The same anime can fit more than one category. A category can still have just one pick or an illustrated empty page if nothing else qualifies.
+
+**Ecchi** uses the catalog genre or tag. Discover still excludes adult listings. Separately, **18+ · Nudity** on a story or saved season is Celbound’s advisory based on an explicit, spoiler-free catalog tag. It carries no official age classification. A missing warning doesn’t rule out nudity.
 
 ## My shortcuts
 

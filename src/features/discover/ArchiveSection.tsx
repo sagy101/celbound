@@ -12,7 +12,12 @@ type Result = DiscoverCard[] | "loading" | "failed";
 // A late archive response must respect the issue already on screen, including
 // filtered Upcoming titles and cards that have since been dismissed.
 function distinct(cards: DiscoverCard[], data: DiscoverData) {
-  const reserved = [...data.sequels, ...data.picks, ...data.upcoming];
+  const reserved = [
+    ...data.sequels,
+    ...data.picks,
+    ...(data.categoryPicks ?? []),
+    ...data.upcoming,
+  ];
   const ids = new Set(reserved.map((item) => item.id));
   const series = new Set(reserved.map((item) => item.tmdbId));
   return cards.filter(({ id, tmdbId, inLibrary }) => {
@@ -92,10 +97,12 @@ export function useArchive(
 export function ArchiveSection({
   archive,
   visible,
+  hasEarlier,
   children,
 }: {
   archive: ReturnType<typeof useArchive>;
   visible: DiscoverCard[];
+  hasEarlier: boolean;
   children: ReactNode;
 }) {
   const next = visible[archive.limit];
@@ -128,7 +135,11 @@ export function ArchiveSection({
         <div className="discover-grid">{children}</div>
       ) : (
         <p role="status" className="discover-empty">
-          {archive.all.length ? "No more archive picks." : "No earlier matches found."}
+          {hasEarlier
+            ? "Earlier picks are shown above."
+            : archive.all.length
+              ? "No more archive picks."
+              : "No earlier matches found."}
         </p>
       )}
       {next && (

@@ -2,8 +2,9 @@ import { rankingSignals } from "../preview/release";
 import type { ScoreCutoff } from "../preview/ranking-scores";
 import { hiddenPicks, release } from "./release";
 import { discoverCard } from "./discover-card";
-import type { Candidate } from "../../domain/recommend/rank";
+import type { Candidate, RankedPick } from "../../domain/recommend/rank";
 import type { RankingTrace } from "./season-selection";
+import { seasonalSupplements } from "./seasonal-supplements";
 import { seasonLimit } from "./themes";
 import { rankSeason } from "./model-ranking";
 import type { Features } from "../../domain/taste/profile";
@@ -109,7 +110,7 @@ export async function makeEdition(
     });
   }
   const selection = await rankSeason(candidates, weights, mapping, season, trace, seasonLimit);
-  const picks = selection.picks.flatMap((p) => {
+  const publish = (p: RankedPick) => {
     const c = cards.get(p.id);
     if (!c) return [];
     const localFill = selection.retained && !selection.retained.has(p.id);
@@ -120,7 +121,9 @@ export async function makeEdition(
         votes,
       ),
     ];
-  });
+  };
+  const picks = selection.picks.flatMap(publish);
+  const categoryPicks = seasonalSupplements(candidates, weights, cards, picks).flatMap(publish);
   const upcoming = next
     .filter(fresh)
     .toSorted(
@@ -137,6 +140,7 @@ export async function makeEdition(
   return {
     sequels: sequelCards,
     picks,
+    ...(categoryPicks.length && { categoryPicks }),
     upcoming,
     ranking: selection.ranking,
     retained: selection.retained,

@@ -6,6 +6,7 @@ import { EntryMemory } from "../../ui/entry-memory";
 import { Shell } from "../../ui/shell";
 import { DiscoverPage } from "./DiscoverPage";
 import type { DiscoverCard } from "./types";
+import type { OnRoster } from "./measurement/roster";
 import type { OnView } from "./measurement/observe";
 import type { AddPick } from "./usePickActions";
 import "../../ui/tokens.css";
@@ -48,6 +49,8 @@ afterEach(async () => {
 function show(
   loadArchive: () => Promise<DiscoverCard[]>,
   dismiss = vi.fn<(id: number) => Promise<void>>().mockResolvedValue(undefined),
+  supplements: DiscoverCard[] = [],
+  base = data,
 ) {
   const host = document.createElement("div");
   document.body.append(host);
@@ -58,13 +61,16 @@ function show(
   };
   const add = vi.fn<AddPick>().mockResolvedValue({ inserted: true });
   const onView = vi.fn<OnView>();
+  const onRoster = vi.fn<OnRoster>();
   const archiveView = vi.fn<(issue: string, view: Parameters<OnView>[0]) => void>();
   function update(tracked: number[] = [], dismissed: number[] = []) {
     flushSync(() => {
       root.render(
         <Shell path="/discover" date="2026-12-14">
           <DiscoverPage
-            data={data}
+            data={{ ...base, categoryPicks: supplements }}
+            issue="issue"
+            onRoster={onRoster}
             loadArchive={loadArchive}
             add={add}
             dismiss={dismiss}
@@ -77,7 +83,7 @@ function show(
     });
   }
   update();
-  return { add, dismiss, onView, archiveView, update };
+  return { add, dismiss, onView, archiveView, update, onRoster };
 }
 
 it("attributes an opened later archive volume only to its own issue and displayed slot", async () => {
@@ -613,3 +619,108 @@ it.each([
     expect(rect.bottom).toBeLessThanOrEqual(dock.top);
   },
 );
+
+it("tops up a category from earlier seasons without moving For You or counting archive clicks as seasonal", async () => {
+  const bonus: DiscoverCard = { ...pick(80), themes: ["Ecchi"], localFill: true };
+  const older: DiscoverCard = { ...pick(81), themes: ["Ecchi"], archiveIssue: "older" };
+  const load = vi.fn().mockResolvedValue([older, pick(82)]);
+  const { update, onRoster, onView, archiveView } = show(load, undefined, [bonus]);
+  await expect.element(link(81)).toBeInTheDocument();
+  expect(link(80).query()).toBeNull();
+  await page.getByRole("tab", { name: "Ecchi" }).click();
+  const panel = page.getByRole("tabpanel");
+  await expect.element(panel.getByText("From earlier seasons")).toBeVisible();
+  await expect.element(panel.getByRole("link", { name: "Volume 80" })).toBeVisible();
+  expect(document.querySelectorAll("#pick-81")).toHaveLength(1);
+  expect(onRoster).toHaveBeenCalledWith(
+    "older",
+    expect.objectContaining({
+      ids: [81],
+      section: "archive",
+      spread: { theme: "Ecchi", page: 1 },
+      filtered: true,
+      limit: null,
+      lead: false,
+    }),
+  );
+  await link(81).click();
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  expect(archiveView).toHaveBeenCalledWith(
+    "older",
+    expect.objectContaining({
+      id: 81,
+      position: 1,
+      spread: { theme: "Ecchi", page: 1 },
+      lead: false,
+    }),
+  );
+  expect(onView).not.toHaveBeenCalledWith(expect.objectContaining({ id: 81 }));
+  await userEvent.keyboard("{Escape}");
+  await expect.element(page.getByRole("dialog")).not.toBeInTheDocument();
+  update([180], [81]);
+  await expect.element(panel.getByText("No Ecchi picks right now.")).toBeVisible();
+  expect(onRoster).toHaveBeenCalledWith(
+    "older",
+    expect.objectContaining({
+      ids: [],
+      section: "archive",
+      spread: { theme: "Ecchi", page: 1 },
+      kind: "revised",
+    }),
+  );
+  await page.getByRole("tab", { name: "For You" }).click();
+  await expect.element(link(51)).toBeInTheDocument();
+  expect(load).toHaveBeenCalledTimes(1);
+});
+
+it("reserves a supplement's show against archive duplicates and keeps it out of For You", async () => {
+  const bonus: DiscoverCard = { ...pick(91), themes: ["Drama"], localFill: true };
+  show(() => Promise.resolve([{ ...pick(92), tmdbId: bonus.tmdbId }, pick(93)]), undefined, [
+    bonus,
+  ]);
+  await expect.element(link(93)).toBeInTheDocument();
+  expect(link(92).query()).toBeNull();
+  expect(link(91).query()).toBeNull();
+});
+
+it("counts a visited empty category when only upcoming and sequel cards were published", async () => {
+  const { onRoster } = show(() => Promise.resolve([]), undefined, [], { ...data, picks: [] });
+  await page.getByRole("tab", { name: "Sports" }).click();
+  await expect.element(page.getByText("No Sports picks right now.")).toBeVisible();
+  expect(onRoster).toHaveBeenCalledWith(
+    "issue",
+    expect.objectContaining({
+      ids: [],
+      section: "picks",
+      spread: { theme: "Sports", page: 1 },
+    }),
+  );
+});
+
+it("keeps the open earlier release with its category neighbors during a delayed hide", async () => {
+  const bonus: DiscoverCard = { ...pick(80), themes: ["Ecchi"], localFill: true };
+  const older: DiscoverCard = { ...pick(81), themes: ["Ecchi"] };
+  const { update } = show(() => Promise.resolve([older, pick(82)]), undefined, [bonus]);
+  await expect.element(link(81)).toBeInTheDocument();
+  await page.getByRole("tab", { name: "Ecchi" }).click();
+  await link(81).click();
+  await expect.element(page.getByRole("dialog")).toBeVisible();
+  update([], [81]);
+  await expect.element(page.getByText("Hidden from Discover")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(link(80), { timeout: 1200 }).toHaveFocus();
+});
+
+it("keeps the archive heading reachable after every remaining match moves into a category", async () => {
+  const older: DiscoverCard = { ...pick(81), themes: ["Ecchi"] };
+  const { update } = show(() => Promise.resolve([older, pick(82)]));
+  await expect.element(link(81)).toBeInTheDocument();
+  await page.getByRole("tab", { name: "Ecchi" }).click();
+  const heading = region().getByRole("heading", { name: "From the archives" });
+  heading.element().focus();
+  update([], [82]);
+  await expect.element(heading, { timeout: 800 }).toHaveFocus();
+  await expect
+    .element(region().getByRole("status"))
+    .toHaveTextContent("Earlier picks are shown above.");
+});

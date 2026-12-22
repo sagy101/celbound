@@ -22,3 +22,6 @@ export function animeThemes(genres: readonly string[], safeTags: readonly string
   const labels = new Set([...genres, ...safeTags]);
   return themes.filter((theme) => theme !== "For You" && labels.has(theme));
 }
+
+export const categoryTarget = 2;
+export const categoryLimit = categoryTarget * (themes.length - 1);

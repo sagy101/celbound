@@ -57,7 +57,7 @@ function reason(c: Candidate, weights: Features, wild: boolean) {
   if (labels.length) return "Your library favours " + labels.join(" and ");
   return c.quality ? `${String(c.quality)}% on AniList` : "Popular this season";
 }
-function localScore(c: Candidate, weights: Features) {
+export function localScore(c: Candidate, weights: Features) {
   return (
     affinity(weights, c.features) +
     (c.recommendedBy ? 1.5 : 0) +

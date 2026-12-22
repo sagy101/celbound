@@ -25,6 +25,7 @@ interface Delivery {
   publication?: string;
   sequels?: Card[];
   upcoming?: Card[];
+  categoryPicks?: Card[];
 }
 const token = z.string().regex(/^\d{4}-\d\d-\d\d\/[0-9a-f]{64}$/);
 const roster = z.strictObject({
@@ -62,8 +63,18 @@ export function registerIssue(
 ) {
   const archive = ranking === "archive";
   const scope = archive ? "archive" : "seasonal";
+  const extras = delivery?.categoryPicks ?? [];
   const sections = {
-    picks: archive ? [] : slots(picks, ranking === "claude"),
+    picks: archive
+      ? []
+      : [
+          ...slots(picks, ranking === "claude"),
+          ...slots(extras).map((slot) => ({
+            ...slot,
+            categoryOnly: true as const,
+            localFill: true as const,
+          })),
+        ],
     archive: archive ? slots(picks) : [],
     sequels: archive ? [] : slots(delivery?.sequels ?? []),
     upcoming: archive ? [] : slots(delivery?.upcoming ?? []),
@@ -80,7 +91,15 @@ export function registerIssue(
           publication,
           ranking,
           ...sections,
-          ...(!archive && { pickThemes: picks.map((card) => card.themes ?? []) }),
+          ...(archive
+            ? {
+                archiveThemes: picks.map((card) =>
+                  card.categoryEligible === false ? [] : (card.themes ?? []),
+                ),
+              }
+            : {
+                pickThemes: [...picks, ...extras].map((card) => card.themes ?? []),
+              }),
           seen: [],
         }),
       );
@@ -150,15 +169,20 @@ function recordRoster(
   const { issue, section, kind, ids, limit, filtered, lead } = input;
   const list = delivery[section];
   const context = spreadContext(delivery, section, input.spread, ids);
-  const paged = section === "upcoming" || section === "archive";
+  const paged = section === "upcoming" || (section === "archive" && !context.spread);
+  const emptyTheme =
+    section === "picks" &&
+    !ids.length &&
+    context.spread?.theme !== "For You" &&
+    delivery.ranking !== "archive";
   if (
-    !list.length ||
+    (!list.length && !emptyTheme) ||
     (limit !== null) !== paged ||
     (limit !== null && ids.length > limit) ||
     (kind === "revealed" && !paged) ||
     (section !== "upcoming" &&
       filtered !== (!!context.spread && context.spread.theme !== "For You")) ||
-    (lead && (paged || !ids.length))
+    (lead && (section === "archive" || paged || !ids.length))
   )
     throw Error("Invalid printed section");
   const positions = new Map(
@@ -174,7 +198,8 @@ function recordRoster(
   const key = createHash("sha256")
     .update(JSON.stringify([ids, limit, filtered, lead, context.spread]))
     .digest("hex");
-  if (delivery.prints[section] === key) return;
+  const printKey = section === "archive" && context.spread ? "archiveCategory" : section;
+  if (delivery.prints[printKey] === key) return;
   if (
     record(
       section === "archive" ? "archive" : "seasonal",
@@ -188,7 +213,7 @@ function recordRoster(
       db,
     )
   ) {
-    delivery.prints[section] = key;
+    delivery.prints[printKey] = key;
     db.update(kv)
       .set({ value: JSON.stringify(delivery) })
       .where(eq(kv.key, issueKey + issue))

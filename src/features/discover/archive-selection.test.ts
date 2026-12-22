@@ -136,3 +136,23 @@ it("keeps every previously reachable release when extending a short page", () =>
   expect(before.map((p) => p.id)).toContain(7);
   expect(after.map((p) => p.id)).toEqual(expect.arrayContaining(before.map((p) => p.id)));
 });
+
+it("carries supported genres and safe tags into earlier-season category picks", () => {
+  const releases = anime.map((row) => ({
+    ...row,
+    genres: ["Fantasy"],
+    safeTags: ["Isekai", "Fantasy", "Other"],
+  }));
+  const [first] = archiveSelection(releases, mapping, new Map(), {});
+  expect(first?.themes).toEqual(["Isekai", "Fantasy"]);
+  expect(first?.categoryEligible).not.toBe(false);
+});
+
+it("keeps low-quality and conflicting releases in archive order but out of category refills", () => {
+  const releases = anime.map((row) => ({ ...row, quality: row.id === 1 ? 59 : 80 }));
+  const cards = archiveSelection(releases, mapping, new Map(), { "Genre: 2": -50 });
+  expect(cards.map((card) => card.id)).toEqual([3, 1, 2]);
+  expect(cards.filter((card) => card.categoryEligible !== false).map((card) => card.id)).toEqual([
+    3,
+  ]);
+});

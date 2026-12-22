@@ -705,6 +705,8 @@ it.each([320, 1000])(
     );
     await document.fonts.ready;
     const dismiss = page.getByRole("button", { name: "Not interested in Last Train" }).element();
+    // The permanent category strip can put the control below the viewport.
+    dismiss.scrollIntoView({ block: "center", behavior: "instant" });
     const before = dismiss.getBoundingClientRect();
     await page.getByRole("button", { name: "Add Last Train" }).click();
     await expect.element(page.getByRole("link", { name: "Open show · Last Train" })).toBeVisible();

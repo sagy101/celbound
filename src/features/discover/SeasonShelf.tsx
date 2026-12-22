@@ -11,7 +11,7 @@ import { canAnimate, observeMotion } from "../../ui/effects/motion-policy";
 import { CategoryIndex } from "./CategoryIndex";
 import { ThemeArt } from "./ThemeArt";
 import type { Shelf } from "./use-season-shelf";
-import { themes } from "./themes";
+import { themes, type Theme } from "./themes";
 import { useSpreadTurn } from "./use-spread-turn";
 import "./season-shelf.css";
 
@@ -19,7 +19,6 @@ function Bookmarks({ shelf, panel }: { shelf: Shelf; panel: string }) {
   const { choices, select, theme } = shelf;
   const tabs = useRef<HTMLDivElement>(null);
   const index = choices.indexOf(theme);
-  const lineup = choices.join("/");
   const [overflow, setOverflow] = useState(false);
 
   useLayoutEffect(() => {
@@ -40,7 +39,7 @@ function Bookmarks({ shelf, panel }: { shelf: Shelf; panel: string }) {
     return () => {
       observer.disconnect();
     };
-  }, [index, lineup]);
+  }, [index]);
 
   function navigate(e: KeyboardEvent) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
@@ -90,10 +89,18 @@ function Bookmarks({ shelf, panel }: { shelf: Shelf; panel: string }) {
   );
 }
 
+export function CategoryEmpty({ theme }: { theme: Theme }) {
+  return (
+    <div className="season-empty" key={theme} role="status">
+      <p>{theme === "For You" ? "No more seasonal picks." : `No ${theme} picks right now.`}</p>
+    </div>
+  );
+}
+
 export function SeasonShelf({ shelf, children }: { shelf: Shelf; children: ReactNode }) {
   const panel = useId();
   const { page, pages, theme, picks, choices, turn } = shelf;
-  const tabs = choices.length > 1;
+  const count = picks.length + shelf.earlier.length;
   const paged = pages > 1;
   const frame = useRef<HTMLDivElement>(null);
   const prior = useRef({ theme, page });
@@ -142,54 +149,51 @@ export function SeasonShelf({ shelf, children }: { shelf: Shelf; children: React
     };
   }, [theme, page]);
 
-  // Keep the grid mounted when a dismissal removes the last theme control.
   return (
     <div className="season-shelf" data-theme={theme}>
-      {tabs && <Bookmarks shelf={shelf} panel={panel} />}
+      <Bookmarks shelf={shelf} panel={panel} />
       <div
         id={panel}
-        role={tabs ? "tabpanel" : undefined}
-        aria-labelledby={tabs ? panel + "-" + String(choices.indexOf(theme)) : undefined}
+        role="tabpanel"
+        aria-labelledby={panel + "-" + String(choices.indexOf(theme))}
       >
-        {(tabs || paged) && (
-          <div className="season-mast" data-no-swipe="" {...(paged ? surface : {})}>
-            <div className="season-label" aria-live="polite" aria-atomic="true">
-              <b>{theme}</b>
-              {paged ? (
-                <span key={page}>
-                  <strong>{page}</strong> / {pages}
-                </span>
-              ) : (
-                <span>{picks.length === 1 ? "1 pick" : String(picks.length) + " picks"}</span>
-              )}
-            </div>
-            {paged && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Previous spread"
-                  onClick={() => {
-                    rotate(-1);
-                  }}
-                >
-                  <Icon name="previous" />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Next spread"
-                  onClick={() => {
-                    rotate(1);
-                  }}
-                >
-                  <Icon name="next" />
-                </button>
-              </>
+        <div className="season-mast" data-no-swipe="" {...(paged ? surface : {})}>
+          <div className="season-label" aria-live="polite" aria-atomic="true">
+            <b>{theme}</b>
+            {paged ? (
+              <span key={page}>
+                <strong>{page}</strong> / {pages}
+              </span>
+            ) : (
+              <span key={count}>{count === 1 ? "1 pick" : String(count) + " picks"}</span>
             )}
-            <div className="season-print">
-              <ThemeArt theme={theme} />
-            </div>
           </div>
-        )}
+          {paged && (
+            <>
+              <button
+                type="button"
+                aria-label="Previous spread"
+                onClick={() => {
+                  rotate(-1);
+                }}
+              >
+                <Icon name="previous" />
+              </button>
+              <button
+                type="button"
+                aria-label="Next spread"
+                onClick={() => {
+                  rotate(1);
+                }}
+              >
+                <Icon name="next" />
+              </button>
+            </>
+          )}
+          <div className="season-print">
+            <ThemeArt theme={theme} />
+          </div>
+        </div>
         <div ref={frame}>{children}</div>
       </div>
     </div>

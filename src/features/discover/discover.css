@@ -247,6 +247,20 @@
     margin-top: var(--space-4);
   }
 }
+@media (min-width: 640px) {
+  .season-shelf .discover-card:not(.discover-lead):only-child {
+    display: grid;
+    grid-template-columns: min(31%, 16rem) minmax(0, 1fr);
+    .discover-art {
+      border: 0;
+      border-right: 2px solid var(--ink);
+    }
+    .discover-plate {
+      height: 100%;
+      aspect-ratio: auto;
+    }
+  }
+}
 @media (max-width: 639px) {
   .discover-card:not(.discover-lead) {
     display: grid;
@@ -478,5 +492,37 @@
 @container pick-copy (width < 7rem) {
   .discover-card .release-rating[data-lookup="true"] {
     min-height: calc(max(44px, 2lh) + 2lh);
+  }
+}
+
+.discover-grid + .category-earlier {
+  margin-top: var(--space-4);
+}
+.category-earlier > h3 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+  font: 700 var(--caption)/1.4 var(--mono);
+  color: var(--muted);
+}
+.category-earlier > h3::after {
+  content: "";
+  flex: 1;
+  border-top: 3px double currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .category-earlier {
+    animation: archive-insert 220ms ease-out;
+  }
+  @keyframes archive-insert {
+    from {
+      clip-path: inset(0 0 100%);
+      transform: translateY(-6px);
+    }
+    to {
+      clip-path: inset(0);
+      transform: none;
+    }
   }
 }
