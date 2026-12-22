@@ -480,3 +480,46 @@ it.each(["第3話 Third Light", "03. Third Light", "S02E03: Third Light", "Episo
     expect(await matchEpisode(service, target, signal)).toMatchObject({ kind: "episode" });
   },
 );
+
+it("rejects a numbered card whose episode subtitle contradicts the library", async () => {
+  pages.set(search, series);
+  pages.set("/show", title + "<p>Season 2</p>" + link("/view?ep=3", "<h3>03. Daybreak</h3>"));
+  pages.set("/view?ep=3", "<h1>Watch Cloud &amp; Tides Episode 3</h1>");
+  expect(await matchEpisode(service, target, signal)).toMatchObject({ kind: "series" });
+});
+
+it("distinguishes a structured display label on a confirmed edition from a conflicting subtitle", async () => {
+  const name = "Cloud & Tides 02";
+  pages.set(search, link("/series", "Cloud &amp; Tides 02"));
+  pages.set(
+    "/series",
+    "<h1>Cloud &amp; Tides 02</h1><a href='/series'>Season 2</a>" + link("/play", "Play"),
+  );
+  pages.set("/play", link("/play?ep=3", "<h3>03. Third Light</h3>"));
+  const landing = (caption: string) =>
+    "<h1>Watch Cloud &amp; Tides 02 Episode 3</h1>" +
+    ld({ "@type": "TVEpisode", name: caption, episodeNumber: 3, partOfSeries: { name } });
+  pages.set("/play?ep=3", landing(name + " - Episode 3"));
+  expect(await matchEpisode(service, target, signal)).toMatchObject({ kind: "episode" });
+  pages.set("/play?ep=3", landing("Fourth Light"));
+  expect(await matchEpisode(service, target, signal)).toMatchObject({ kind: "series" });
+});
+
+it.each([
+  ["Cloud &amp; Tides", "Clo<em>ud</em><br>&amp;\n Tides"],
+  ["Moon Cove", "ＭＯＯＮ<br/>Co<strong>ve</strong>"],
+  ["Moon Cove", "  Moon\n\tCove "],
+])("matches %s across visible line breaks and inline styling in %s", async (plain, label) => {
+  pages.set(search, link("/episode", label + " S02E03"));
+  pages.set("/episode", "<h1>" + plain + " S02E03: Third<br>Light</h1>");
+  expect(await matchEpisode(service, { ...target, aliases: ["Moon Cove"] }, signal)).toMatchObject({
+    kind: "episode",
+    links: [{ href: origin + "/episode" }],
+  });
+});
+
+it("does not fuse two words across a forced break into another series", async () => {
+  pages.set("/find?q=Mooncove", link("/episode", "Moon<br>Cove S02E03"));
+  pages.set("/episode", "<h1>Moon<br>Cove S02E03</h1>");
+  expect(await matchEpisode(service, { ...target, title: "Mooncove" }, signal)).toBeNull();
+});

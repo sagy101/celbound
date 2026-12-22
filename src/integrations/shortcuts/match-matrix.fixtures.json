@@ -1,0 +1,668 @@
+[
+  {
+    "id": "A",
+    "description": "Nested result card, separately labeled season, default first episode and numbered episode links.",
+    "origin": "https://folded-paper.example",
+    "search": "https://folded-paper.example/search?q={query}",
+    "target": {
+      "title": "Horizon: Paper Stars",
+      "season": 2,
+      "episode": 2,
+      "name": "Ink Across the Tide"
+    },
+    "pages": {
+      "/search?q=Horizon%3A%20Paper%20Stars": "<a href=\"/anime/horizon-paper-stars-t9b2fc\"><span>8.4</span><small>14+</small><strong>10 / 10</strong><h3>Horizon: Paper Stars</h3><span>TV · 24m</span></a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><span>8.4</span><small>14+</small><strong>10 / 10</strong><h3>Horizon: Paper Stars 02</h3><span>TV · 24m</span></a>",
+      "/anime/horizon-paper-stars-t9b2fc": "<h1>Horizon: Paper Stars</h1><a href=\"/anime/horizon-paper-stars-t9b2fc\">Season 1 Horizon: Paper Stars</a>",
+      "/anime/horizon-paper-stars-02-k7m4pq": "<title>Horizon: Paper Stars 02 (2018) | Folded Paper</title><h1>Horizon: Paper Stars 02</h1><a href=\"/watch/horizon-paper-stars-02-k7m4pq\">Watch now</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a>",
+      "/watch/horizon-paper-stars-02-k7m4pq": "<title>Horizon: Paper Stars 02 - Episode 1 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 1</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>",
+      "/watch/horizon-paper-stars-02-k7m4pq?ep=1": "<title>Horizon: Paper Stars 02 - Episode 1 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 1</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>",
+      "/watch/horizon-paper-stars-02-k7m4pq?ep=2": "<title>Horizon: Paper Stars 02 - Episode 2 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 2</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>",
+      "/watch/horizon-paper-stars-02-k7m4pq?ep=3": "<title>Horizon: Paper Stars 02 - Episode 3 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 3</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>"
+    },
+    "cases": [
+      {
+        "id": "A1",
+        "description": "Skip the first release and verify the numbered row against the final heading.",
+        "expect": "episode",
+        "href": "/watch/horizon-paper-stars-02-k7m4pq?ep=2"
+      },
+      {
+        "id": "A2",
+        "description": "Retain a published subtitle selector when it accompanies the numbered link.",
+        "expect": "episode",
+        "href": "/watch/horizon-paper-stars-02-k7m4pq?ep=2&lang=sub",
+        "overrides": {
+          "/watch/horizon-paper-stars-02-k7m4pq": "<title>Horizon: Paper Stars 02 - Episode 1 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 1</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2&amp;lang=sub\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>",
+          "/watch/horizon-paper-stars-02-k7m4pq?ep=2": null,
+          "/watch/horizon-paper-stars-02-k7m4pq?ep=2&lang=sub": "<title>Horizon: Paper Stars 02 - Episode 2 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 2</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2&amp;lang=sub\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>"
+        }
+      },
+      {
+        "id": "A3",
+        "description": "The selector is ignored. Episode 2 appears only in the list and episode 1 remains selected.",
+        "expect": "series",
+        "href": "/anime/horizon-paper-stars-02-k7m4pq",
+        "overrides": {
+          "/watch/horizon-paper-stars-02-k7m4pq?ep=2": "<title>Horizon: Paper Stars 02 - Episode 1 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 1</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>"
+        },
+        "mustRead": ["/watch/horizon-paper-stars-02-k7m4pq?ep=2"]
+      },
+      {
+        "id": "A4",
+        "description": "A numeric title suffix alone cannot establish a season. The self-link explicitly identifies a different season.",
+        "expect": "search",
+        "overrides": {
+          "/search?q=Horizon%3A%20Paper%20Stars": "<a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><span>8.4</span><small>14+</small><strong>10 / 10</strong><h3>Horizon: Paper Stars 02</h3><span>TV · 24m</span></a>",
+          "/anime/horizon-paper-stars-02-k7m4pq": "<title>Horizon: Paper Stars 02 (2018) | Folded Paper</title><h1>Horizon: Paper Stars 02</h1><a href=\"/watch/horizon-paper-stars-02-k7m4pq\">Watch now</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 03</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a>"
+        },
+        "mustRead": ["/anime/horizon-paper-stars-02-k7m4pq"]
+      },
+      {
+        "id": "A5",
+        "description": "A numbered destination opens a different show with the same episode number.",
+        "expect": "series",
+        "href": "/anime/horizon-paper-stars-02-k7m4pq",
+        "overrides": {
+          "/watch/horizon-paper-stars-02-k7m4pq?ep=2": "<title>Copper Daybreak 02 - Episode 2</title><h1>Watch Copper Daybreak 02 Episode 2</h1>"
+        },
+        "mustRead": ["/watch/horizon-paper-stars-02-k7m4pq?ep=2"]
+      },
+      {
+        "id": "A6",
+        "description": "A conflicting second episode selector must be rejected even if a response would claim the requested number.",
+        "expect": "series",
+        "href": "/anime/horizon-paper-stars-02-k7m4pq",
+        "overrides": {
+          "/watch/horizon-paper-stars-02-k7m4pq": "<title>Horizon: Paper Stars 02 - Episode 1 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 1</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2&amp;ep=3\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>",
+          "/watch/horizon-paper-stars-02-k7m4pq?ep=2": null,
+          "/watch/horizon-paper-stars-02-k7m4pq?ep=2&ep=3": "<title>Horizon: Paper Stars 02 - Episode 2 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 2</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>"
+        },
+        "forbid": ["/watch/horizon-paper-stars-02-k7m4pq?ep=2&ep=3"],
+        "mustRead": ["/watch/horizon-paper-stars-02-k7m4pq"]
+      },
+      {
+        "id": "A7",
+        "description": "A missing chapter is not interchangeable with the default episode.",
+        "expect": "series",
+        "href": "/anime/horizon-paper-stars-02-k7m4pq",
+        "target": {
+          "episode": 7,
+          "name": "Lanterns in Reverse"
+        }
+      },
+      {
+        "id": "A8",
+        "description": "A different subtitle choice in a discovered URL is preserved.",
+        "expect": "episode",
+        "href": "/watch/horizon-paper-stars-02-k7m4pq?ep=2&lang=dub",
+        "overrides": {
+          "/watch/horizon-paper-stars-02-k7m4pq": "<title>Horizon: Paper Stars 02 - Episode 1 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 1</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2&amp;lang=dub\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>",
+          "/watch/horizon-paper-stars-02-k7m4pq?ep=2&lang=dub": "<title>Horizon: Paper Stars 02 - Episode 2 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 2</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>",
+          "/search?q=Horizon%3A%20Paper%20Stars%20S02E02": "<p>No titles found</p>"
+        },
+        "mode": "episode"
+      },
+      {
+        "id": "A9",
+        "description": "The selector contains an unknown language value. Leave the series available.",
+        "expect": "series",
+        "forbid": ["/watch/horizon-paper-stars-02-k7m4pq?ep=2&lang=other"],
+        "href": "/anime/horizon-paper-stars-02-k7m4pq",
+        "overrides": {
+          "/watch/horizon-paper-stars-02-k7m4pq": "<title>Horizon: Paper Stars 02 - Episode 1 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 1</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2&amp;lang=other\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>",
+          "/watch/horizon-paper-stars-02-k7m4pq?ep=2&lang=other": "<title>Horizon: Paper Stars 02 - Episode 2 | Folded Paper</title><h1>Watch Horizon: Paper Stars 02 Episode 2</h1><a href=\"/anime/horizon-paper-stars-02-k7m4pq\">Details</a><a href=\"/anime/horizon-paper-stars-02-k7m4pq\"><b>Season 02</b> Horizon: Paper Stars 02 <small>TV · 2018</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=1\"><b>01.</b> <span>Origami Ferry</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=2\"><b>02.</b> <span>Ink Across the Tide</span> <small>Sub Dub</small></a><a href=\"/watch/horizon-paper-stars-02-k7m4pq?ep=3\"><b>03.</b> <span>Twenty Blue Bells</span> <small>Sub Dub</small></a>"
+        },
+        "mustRead": ["/watch/horizon-paper-stars-02-k7m4pq"]
+      }
+    ]
+  },
+  {
+    "id": "B",
+    "description": "Opaque release identifier and audio selector. Search discovery is simulated. Selected episode is separate from the heading.",
+    "origin": "https://loom-sky.example",
+    "search": "https://loom-sky.example/search?q={query}",
+    "target": {
+      "title": "FROSTHARP",
+      "season": 1,
+      "episode": 9
+    },
+    "pages": {
+      "/search?q=FROSTHARP": "<a href=\"/info/-r2x_DawnTide72-lk51_0a/frostharp\">FROSTHARP</a><article><h1><img alt=\"FROSTHARP\"></h1><a href=\"/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=9&amp;audio=sub\">Play episode 9</a></article>",
+      "/": "<article><h1><img alt=\"FROSTHARP\"></h1><a href=\"/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=9&amp;audio=sub\">Play episode 9</a></article>",
+      "/info/-r2x_DawnTide72-lk51_0a/frostharp": "<title>FROSTHARP - Loom Sky</title><h1>FROSTHARP</h1><p>Season 1</p><a href=\"/watch/-r2x_DawnTide72-lk51_0a/frostharp\">Play</a><button>Episodes</button>",
+      "/watch/-r2x_DawnTide72-lk51_0a/frostharp": "<title>Watch FROSTHARP - Loom Sky</title><h1>FROSTHARP</h1><main><span>Episode 1</span></main><a href=\"/info/-r2x_DawnTide72-lk51_0a/frostharp\">FROSTHARP</a>",
+      "/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=9&audio=sub": "<title>Watch FROSTHARP - Loom Sky</title><h1>FROSTHARP</h1><main><span>Episode 9</span></main><a href=\"/info/-r2x_DawnTide72-lk51_0a/frostharp\">FROSTHARP</a>",
+      "/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=8&audio=sub": "<title>Watch FROSTHARP - Loom Sky</title><h1>FROSTHARP</h1><main><span>Episode 8</span></main><a href=\"/info/-r2x_DawnTide72-lk51_0a/frostharp\">FROSTHARP</a>"
+    },
+    "cases": [
+      {
+        "id": "B1",
+        "description": "Validate the published episode and retain the audio selector on the exact release path.",
+        "expect": "episode",
+        "href": "/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=9&audio=sub"
+      },
+      {
+        "id": "B2",
+        "description": "Reuse the observed selector on this release for a neighboring episode and confirm the selected label.",
+        "expect": "episode",
+        "href": "/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=8&audio=sub",
+        "target": {
+          "episode": 8
+        }
+      },
+      {
+        "id": "B3",
+        "description": "A neighboring episode is displayed despite a matching URL.",
+        "expect": "series",
+        "href": "/info/-r2x_DawnTide72-lk51_0a/frostharp",
+        "overrides": {
+          "/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=9&audio=sub": "<title>Watch FROSTHARP - Loom Sky</title><h1>FROSTHARP</h1><main><span>Episode 8</span></main><a href=\"/info/-r2x_DawnTide72-lk51_0a/frostharp\">FROSTHARP</a>"
+        },
+        "mustRead": ["/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=9&audio=sub"]
+      },
+      {
+        "id": "B4",
+        "description": "An episode mentioned only in related content is insufficient.",
+        "expect": "series",
+        "href": "/info/-r2x_DawnTide72-lk51_0a/frostharp",
+        "overrides": {
+          "/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=9&audio=sub": "<h1>FROSTHARP</h1><aside><h2>Related</h2><span>Episode 9</span></aside>"
+        },
+        "mustRead": ["/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=9&audio=sub"]
+      },
+      {
+        "id": "B5",
+        "description": "The configured search page is unreadable. No series, opaque identifier or episode should be guessed.",
+        "expect": "search",
+        "overrides": {
+          "/search?q=FROSTHARP": null
+        }
+      },
+      {
+        "id": "B6",
+        "description": "The selected release is season one. Do not assign its episode to season two.",
+        "expect": "search",
+        "target": {
+          "season": 2
+        },
+        "mustRead": ["/info/-r2x_DawnTide72-lk51_0a/frostharp"]
+      },
+      {
+        "id": "B7",
+        "description": "Do not follow an off-site episode link even if its text and slug match.",
+        "expect": "series",
+        "href": "/info/-r2x_DawnTide72-lk51_0a/frostharp",
+        "overrides": {
+          "/search?q=FROSTHARP": "<a href=\"/info/-r2x_DawnTide72-lk51_0a/frostharp\">FROSTHARP</a><article><h1><img alt=\"FROSTHARP\"></h1><a href=\"https://away.example/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=9&amp;audio=sub\">Play episode 9</a></article>",
+          "/": null,
+          "/watch/-r2x_DawnTide72-lk51_0a/frostharp": null,
+          "/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=9&audio=sub": null
+        },
+        "forbid": ["/watch/-r2x_DawnTide72-lk51_0a/frostharp?ep=9&audio=sub"]
+      },
+      {
+        "id": "B8",
+        "description": "No season evidence survives in a series with ambiguous numbering. Preserve the series.",
+        "expect": "series",
+        "href": "/info/-r2x_DawnTide72-lk51_0a/frostharp",
+        "overrides": {
+          "/info/-r2x_DawnTide72-lk51_0a/frostharp": "<title>FROSTHARP - Loom Sky</title><h1>FROSTHARP</h1><a href=\"/watch/-r2x_DawnTide72-lk51_0a/frostharp\">Play</a><button>Episodes</button>",
+          "/search?q=FROSTHARP": "<a href=\"/info/-r2x_DawnTide72-lk51_0a/frostharp\">FROSTHARP</a>"
+        }
+      }
+    ]
+  },
+  {
+    "id": "C",
+    "description": "Broadcaster with sequels, retail listings and episode names printed on a series page.",
+    "origin": "https://paprika.example",
+    "search": "https://paprika.example/?s={query}",
+    "target": {
+      "title": "Pepper Sky Couriers",
+      "season": 1,
+      "episode": 2,
+      "name": "A Kite for the Lighthouse"
+    },
+    "pages": {
+      "/?s=Pepper%20Sky%20Couriers": "<form method='post' action='/updates'><input type='email'></form><form role='search' method='get' action='/'><input type='search' name='s'></form><a href='/stories/couriers-three'>Pepper Sky Couriers 3</a><a href='/shop/postcard'>Pepper Sky Couriers Festival Postcard</a><a href='/stories/couriers-two'>Pepper Sky Couriers 2</a><a href='/stories/pepper-sky/'><img alt='Pepper Sky Couriers'></a><a href='/stories/pepper-sky/'>Pepper Sky Couriers</a>",
+      "/stories/pepper-sky/": "<title>Pepper Sky Couriers | Ember Bulletin</title><h1>Episodes</h1><p>#1 Wind on Loan</p><p>#2 A Kite for the Lighthouse</p><h1>Characters</h1>",
+      "/stories/couriers-three": "<h1>Pepper Sky Couriers 3</h1>",
+      "/stories/couriers-two": "<h1>Pepper Sky Couriers 2</h1>",
+      "/shop/postcard": "<h1>Pepper Sky Couriers Festival Postcard</h1>"
+    },
+    "cases": [
+      {
+        "id": "C1",
+        "description": "Find the original after sequels and a shop item. Printed episode titles have no links.",
+        "expect": "series",
+        "href": "/stories/pepper-sky/"
+      },
+      {
+        "id": "C2",
+        "description": "Only merchandise appears in search. An unlinked series page must stay undiscovered.",
+        "expect": "search",
+        "overrides": {
+          "/?s=Pepper%20Sky%20Couriers": "<a href='/shop/postcard'>Pepper Sky Couriers Festival Postcard</a>"
+        }
+      },
+      {
+        "id": "C3",
+        "description": "A link names the correct episode but leads to a sign-in prompt. Keep the verified series.",
+        "expect": "series",
+        "href": "/stories/pepper-sky/",
+        "overrides": {
+          "/stories/pepper-sky/": "<title>Pepper Sky Couriers | Ember Bulletin</title><h1>Episodes</h1><a href='/view/915'>S01E02 - A Kite for the Lighthouse</a>",
+          "/view/915": "<title>Sign in</title><p>Members only</p>"
+        },
+        "mustRead": ["/view/915"]
+      }
+    ]
+  },
+  {
+    "id": "D",
+    "description": "Local-language schedule with specials, duplicate links and absolute episode numbering.",
+    "origin": "https://orchardtv.example",
+    "search": "https://orchardtv.example/schedule/find?search={query}",
+    "target": {
+      "title": "The Brass Orchard Line",
+      "aliases": ["真鍮果樹園線"],
+      "season": 3,
+      "episode": 4,
+      "name": "The Copper Conductor"
+    },
+    "pages": {
+      "/schedule/find?search=The%20Brass%20Orchard%20Line": "<h1>No programmes found</h1>",
+      "/schedule/find?search=%E7%9C%9F%E9%8D%AE%E6%9E%9C%E6%A8%B9%E5%9C%92%E7%B7%9A": "<a href='/series/AX7330'>真鍮果樹園線 総集編</a><a href='/series/AX7331'>真鍮果樹園線 番外編</a><a href='/series/AX7332'>真鍮果樹園線 特別編</a><a href='/series/AX5179'><img loading='lazy' alt='真鍮果樹園線'></a><a href='/series/AX5179'><h3>真鍮果樹園線</h3></a><a href='/series/AX5179'><time>8月20日 19:00</time></a>",
+      "/series/AX5179": "<title>真鍮果樹園線 | 宵風放送</title><h1>真鍮果樹園線</h1><time>8月20日 19:00</time><p>第54話 銅の車掌</p>",
+      "/series/AX7330": "<h1>真鍮果樹園線 総集編</h1>",
+      "/series/AX7331": "<h1>真鍮果樹園線 番外編</h1>",
+      "/series/AX7332": "<h1>真鍮果樹園線 特別編</h1>"
+    },
+    "cases": [
+      {
+        "id": "D1",
+        "description": "A trusted alternate title reaches three references to one series. A schedule number alone cannot identify the episode.",
+        "expect": "series",
+        "href": "/series/AX5179"
+      },
+      {
+        "id": "D2",
+        "description": "The same catalogue without a trusted alias cannot resolve a local title.",
+        "expect": "search",
+        "target": {
+          "aliases": []
+        }
+      },
+      {
+        "id": "D3",
+        "description": "Only similarly titled specials remain under the alias.",
+        "expect": "search",
+        "overrides": {
+          "/schedule/find?search=%E7%9C%9F%E9%8D%AE%E6%9E%9C%E6%A8%B9%E5%9C%92%E7%B7%9A": "<a href='/series/AX7330'>真鍮果樹園線 総集編</a><a href='/series/AX7331'>真鍮果樹園線 番外編</a><a href='/series/AX7332'>真鍮果樹園線 特別編</a>"
+        }
+      },
+      {
+        "id": "D4",
+        "description": "Confirm an explicit season and episode under a trusted alias when an episode link exists.",
+        "expect": "episode",
+        "href": "/schedule/on-demand/354",
+        "overrides": {
+          "/series/AX5179": "<h1>真鍮果樹園線</h1><a href=\"/schedule/on-demand/354\">S03E04 - The Copper Conductor</a>",
+          "/schedule/on-demand/354": "<h1>真鍮果樹園線 S03E04 - The Copper Conductor</h1>"
+        }
+      }
+    ]
+  },
+  {
+    "id": "E",
+    "description": "Episode directory with a separate index, a title-only episode anchor and coordinates on the final page.",
+    "origin": "https://lanternindex.example",
+    "search": "https://lanternindex.example/lookup?q={query}",
+    "target": {
+      "title": "Frostglass Dispatch",
+      "season": 2,
+      "episode": 5,
+      "name": "The Moonstone Umbrella"
+    },
+    "pages": {
+      "/lookup?q=Frostglass%20Dispatch": "<a href='/shows/8517/frostglass'>Frostglass Dispatch</a>",
+      "/shows/8517/frostglass": "<h1>Frostglass Dispatch</h1><a href='frostglass/episodes'>Episodes</a>",
+      "/shows/8517/frostglass/episodes": "<h1>Frostglass Dispatch - Episodes</h1><a href='/chapters/51721/frostglass-2x04-postage'>Postage in Spring</a><a href='/chapters/51722/frostglass-2x05-moonstone'>The Moonstone Umbrella</a>",
+      "/chapters/51721/frostglass-2x04-postage": "<title>Postage in Spring - Frostglass Dispatch 2x04 | Lantern Index</title><h1>Postage in Spring</h1>",
+      "/chapters/51722/frostglass-2x05-moonstone": "<title>The Moonstone Umbrella - Frostglass Dispatch 2x05 | Lantern Index</title><h1>The Moonstone Umbrella</h1>"
+    },
+    "cases": [
+      {
+        "id": "E1",
+        "description": "Follow the index and confirm a matching episode title and season on the destination.",
+        "expect": "episode",
+        "href": "/chapters/51722/frostglass-2x05-moonstone"
+      },
+      {
+        "id": "E2",
+        "description": "Two editions share the exact title. Ask for a release rather than opening the first episode.",
+        "expect": "choices",
+        "options": ["/shows/8517/frostglass", "/shows/9524/frostglass"],
+        "overrides": {
+          "/lookup?q=Frostglass%20Dispatch": "<a href='/shows/8517/frostglass'>Frostglass Dispatch</a><a href='/shows/9524/frostglass'>Frostglass Dispatch</a>",
+          "/shows/9524/frostglass": "<h1>Frostglass Dispatch</h1><p>New edition</p>"
+        }
+      },
+      {
+        "id": "E3",
+        "description": "The address and document title match, but the visible heading identifies another episode.",
+        "expect": "series",
+        "href": "/shows/8517/frostglass",
+        "overrides": {
+          "/chapters/51722/frostglass-2x05-moonstone": "<title>The Moonstone Umbrella - Frostglass Dispatch 2x05 | Lantern Index</title><h1>Episode 4 - Postage in Spring</h1>"
+        },
+        "mustRead": ["/chapters/51722/frostglass-2x05-moonstone"]
+      },
+      {
+        "id": "E4",
+        "description": "A distinctive episode name agrees across different numbering systems. Offer the alternate number for review.",
+        "expect": "choices",
+        "options": ["/chapters/51722/moonstone"],
+        "overrides": {
+          "/shows/8517/frostglass/episodes": "<h1>Frostglass Dispatch - Episodes</h1><a href='/chapters/51722/moonstone'>The Moonstone Umbrella</a>",
+          "/chapters/51722/moonstone": "<title>The Moonstone Umbrella - Frostglass Dispatch 1x18 | Lantern Index</title><h1>The Moonstone Umbrella</h1>"
+        }
+      },
+      {
+        "id": "E5",
+        "description": "Switch to the adjacent linked episode and verify its distinct destination.",
+        "expect": "episode",
+        "target": {
+          "episode": 4,
+          "name": "Postage in Spring"
+        },
+        "href": "/chapters/51721/frostglass-2x04-postage"
+      }
+    ]
+  },
+  {
+    "id": "F",
+    "description": "Episode number in a path under a season-specific release.",
+    "origin": "https://ribbon-lake.example",
+    "search": "https://ribbon-lake.example/find?keyword={query}",
+    "target": {
+      "title": "The Tin Koi",
+      "season": 2,
+      "episode": 7,
+      "name": "Keys to the Mill"
+    },
+    "pages": {
+      "/find?keyword=The%20Tin%20Koi": "<a href=\"/series/tin-koi-wk31\">The Tin Koi</a>",
+      "/series/tin-koi-wk31": "<h1>The Tin Koi</h1><h2>Season 2</h2><a href=\"/watch/tin-koi-wk31/ep-7\">Episode 7</a>",
+      "/watch/tin-koi-wk31/ep-7": "<title>The Tin Koi Season 2 Episode 7</title><h1>The Tin Koi</h1><main><strong>Season 2</strong><span>Episode 7</span><h2>Keys to the Mill</h2></main>"
+    },
+    "cases": [
+      {
+        "id": "F1",
+        "description": "Use a published numbered path when season and active episode agree.",
+        "expect": "episode",
+        "href": "/watch/tin-koi-wk31/ep-7"
+      },
+      {
+        "id": "F2",
+        "description": "A recycled address now selects a different season.",
+        "expect": "series",
+        "href": "/series/tin-koi-wk31",
+        "overrides": {
+          "/watch/tin-koi-wk31/ep-7": "<title>The Tin Koi Season 1 Episode 7</title><h1>The Tin Koi</h1><main><strong>Season 1</strong><span>Episode 7</span><h2>Keys to the Mill</h2></main>"
+        },
+        "mustRead": ["/watch/tin-koi-wk31/ep-7"]
+      },
+      {
+        "id": "F3",
+        "description": "The link is absent. Do not create episode addresses from a neighboring slug.",
+        "expect": "series",
+        "forbid": ["/watch/tin-koi-wk31/ep-7"],
+        "href": "/series/tin-koi-wk31",
+        "overrides": {
+          "/series/tin-koi-wk31": "<h1>The Tin Koi</h1><h2>Season 2</h2><a href=\"/watch/tin-koi-wk31/ep-6\">Episode 6</a>"
+        }
+      },
+      {
+        "id": "F4",
+        "description": "No readable search response. Keep search available.",
+        "expect": "search",
+        "overrides": {
+          "/find?keyword=The%20Tin%20Koi": null
+        }
+      }
+    ]
+  },
+  {
+    "id": "G",
+    "description": "Opaque release and episode identifiers.",
+    "origin": "https://coil-library.example",
+    "search": "https://coil-library.example/find?keyword={query}",
+    "target": {
+      "title": "Crane of Brass",
+      "season": 1,
+      "episode": 6,
+      "name": "Kites in the Attic"
+    },
+    "pages": {
+      "/find?keyword=Crane%20of%20Brass": "<a href=\"/catalog/f17b13f2-bd11-4721-a047-8c5724ea92f6\">Crane of Brass</a>",
+      "/catalog/f17b13f2-bd11-4721-a047-8c5724ea92f6": "<h1>Crane of Brass</h1><a href=\"/play/f17b13f2-bd11-4721-a047-8c5724ea92f6/uGFt4vhRzj2L9qiy\">S01E06 - Kites in the Attic</a>",
+      "/play/f17b13f2-bd11-4721-a047-8c5724ea92f6/uGFt4vhRzj2L9qiy": "<h1>Crane of Brass S01E06 - Kites in the Attic</h1>"
+    },
+    "cases": [
+      {
+        "id": "G1",
+        "description": "Follow the episode ID exactly as published.",
+        "expect": "episode",
+        "href": "/play/f17b13f2-bd11-4721-a047-8c5724ea92f6/uGFt4vhRzj2L9qiy"
+      },
+      {
+        "id": "G2",
+        "description": "The desired row is a button without a public destination.",
+        "expect": "series",
+        "forbid": ["/play/f17b13f2-bd11-4721-a047-8c5724ea92f6/uGFt4vhRzj2L9qiy"],
+        "href": "/catalog/f17b13f2-bd11-4721-a047-8c5724ea92f6",
+        "overrides": {
+          "/catalog/f17b13f2-bd11-4721-a047-8c5724ea92f6": "<h1>Crane of Brass</h1><button>S01E06</button>"
+        }
+      },
+      {
+        "id": "G3",
+        "description": "Ignore a link that requires an unapproved query parameter.",
+        "expect": "series",
+        "forbid": ["/play/f17b13f2-bd11-4721-a047-8c5724ea92f6/uGFt4vhRzj2L9qiy?session=fictional"],
+        "href": "/catalog/f17b13f2-bd11-4721-a047-8c5724ea92f6",
+        "overrides": {
+          "/catalog/f17b13f2-bd11-4721-a047-8c5724ea92f6": "<h1>Crane of Brass</h1><a href=\"/play/f17b13f2-bd11-4721-a047-8c5724ea92f6/uGFt4vhRzj2L9qiy?session=fictional\">S01E06 - Kites in the Attic</a>",
+          "/play/f17b13f2-bd11-4721-a047-8c5724ea92f6/uGFt4vhRzj2L9qiy?session=fictional": "<h1>Crane of Brass S01E06 - Kites in the Attic</h1>"
+        }
+      },
+      {
+        "id": "G4",
+        "description": "No readable search response. Keep search available.",
+        "expect": "search",
+        "overrides": {
+          "/find?keyword=Crane%20of%20Brass": null
+        }
+      }
+    ]
+  },
+  {
+    "id": "H",
+    "description": "Discovery catalogue with similar titles, playlists and related entries.",
+    "origin": "https://cedar-index.example",
+    "search": "https://cedar-index.example/find?keyword={query}",
+    "target": {
+      "title": "Northbound Teapot",
+      "season": 1,
+      "episode": 3,
+      "name": "Of Saucers and Snow"
+    },
+    "pages": {
+      "/find?keyword=Northbound%20Teapot": "<a href=\"/catalog/teapot\">Northbound Teapot</a>",
+      "/catalog/teapot": "<h1>Northbound Teapot</h1><button>Save to list</button><aside>Related stories</aside>"
+    },
+    "cases": [
+      {
+        "id": "H1",
+        "description": "A verified series listing is useful even without an episode page.",
+        "expect": "series",
+        "href": "/catalog/teapot"
+      },
+      {
+        "id": "H2",
+        "description": "A search that only renders in a browser must remain a search.",
+        "expect": "search",
+        "overrides": {
+          "/find?keyword=Northbound%20Teapot": "<title>Search</title><main id=\"app\"></main>"
+        }
+      },
+      {
+        "id": "H3",
+        "description": "A playlist title cannot independently verify the requested episode.",
+        "expect": "series",
+        "href": "/catalog/teapot",
+        "overrides": {
+          "/catalog/teapot": "<h1>Northbound Teapot</h1><a href=\"/lists/4\">S01E03</a>",
+          "/lists/4": "<h1>Favourite opening songs</h1>"
+        }
+      },
+      {
+        "id": "H4",
+        "description": "No readable search response. Keep search available.",
+        "expect": "search",
+        "overrides": {
+          "/find?keyword=Northbound%20Teapot": null
+        }
+      }
+    ]
+  },
+  {
+    "id": "I",
+    "description": "Two numeric identifiers with short episode labels.",
+    "origin": "https://gate-of-bells.example",
+    "search": "https://gate-of-bells.example/find?keyword={query}",
+    "target": {
+      "title": "Dawn at Bell Station",
+      "season": 1,
+      "episode": 2,
+      "name": "Platform in the Mist"
+    },
+    "pages": {
+      "/find?keyword=Dawn%20at%20Bell%20Station": "<a href=\"/title/6421\">Dawn at Bell Station</a>",
+      "/title/6421": "<h1>Dawn at Bell Station</h1><h2>Season 1</h2><nav><a href=\"/play/6421/238450\">E1</a><a href=\"/play/6421/835107\">E2</a></nav>",
+      "/play/6421/238450": "<h1>Dawn at Bell Station</h1><p>Season 1 Episode 1</p>",
+      "/play/6421/835107": "<title>Dawn at Bell Station E2 - Platform in the Mist</title><h1>Dawn at Bell Station</h1><main><h2>Season 1</h2><span aria-current=\"page\">E2</span></main>"
+    },
+    "cases": [
+      {
+        "id": "I1",
+        "description": "The second number is an opaque episode ID. Follow the E2 link exactly.",
+        "expect": "episode",
+        "href": "/play/6421/835107"
+      },
+      {
+        "id": "I2",
+        "description": "A different selected episode contradicts the tab title.",
+        "expect": "series",
+        "href": "/title/6421",
+        "overrides": {
+          "/play/6421/835107": "<title>Dawn at Bell Station E2 - Platform in the Mist</title><h1>Dawn at Bell Station</h1><main><h2>Season 1</h2><span aria-current=\"page\">E1</span></main>"
+        },
+        "mustRead": ["/play/6421/835107"]
+      },
+      {
+        "id": "I3",
+        "description": "A different show uses a matching episode name.",
+        "expect": "series",
+        "href": "/title/6421",
+        "overrides": {
+          "/play/6421/835107": "<title>Evening at Bell Station E2 - Platform in the Mist</title><h1>Evening at Bell Station</h1><main><h2>Season 1</h2><span aria-current=\"page\">E2</span></main>"
+        },
+        "mustRead": ["/play/6421/835107"]
+      },
+      {
+        "id": "I4",
+        "description": "A translated label does not make a numeric show ID into an episode selector.",
+        "expect": "series",
+        "forbid": ["/play/6421/835107"],
+        "href": "/title/6421",
+        "overrides": {
+          "/title/6421": "<h1>Dawn at Bell Station</h1><span>第2話</span>"
+        }
+      }
+    ]
+  },
+  {
+    "id": "J",
+    "description": "Episode title in a watch path with a separate season label and audio badges.",
+    "origin": "https://quill-stream.example",
+    "search": "https://quill-stream.example/find?keyword={query}",
+    "target": {
+      "title": "Rooftop Looms",
+      "season": 2,
+      "episode": 2,
+      "name": "A Scarf for Summer"
+    },
+    "pages": {
+      "/find?keyword=Rooftop%20Looms": "<a href=\"/series/K43F/looms\">Rooftop Looms</a>",
+      "/series/K43F/looms": "<h1>Rooftop Looms</h1><section><h2>Season 2</h2><a href=\"/watch/P90K/scarf-for-summer\"><h3>E2 - A Scarf for Summer</h3><small>Subtitled</small></a></section>",
+      "/watch/P90K/scarf-for-summer": "<title>Season 2 A Scarf for Summer | Quill</title><a href=\"/series/K43F/looms\">Rooftop Looms</a><main><h1>E2 - A Scarf for Summer</h1><p>Subtitled</p></main>"
+    },
+    "cases": [
+      {
+        "id": "J1",
+        "description": "Link the episode heading to a verified season through the series backlink.",
+        "expect": "episode",
+        "href": "/watch/P90K/scarf-for-summer"
+      },
+      {
+        "id": "J2",
+        "description": "The episode title belongs to a different release.",
+        "expect": "series",
+        "href": "/series/K43F/looms",
+        "overrides": {
+          "/watch/P90K/scarf-for-summer": "<title>Season 2 A Scarf for Summer | Quill</title><a href=\"/series/R234/looms\">Rooftop Looms</a><main><h1>E2 - A Scarf for Summer</h1><p>Subtitled</p></main>"
+        },
+        "mustRead": ["/watch/P90K/scarf-for-summer"]
+      },
+      {
+        "id": "J3",
+        "description": "The same series and coordinates lead to an explicitly different title.",
+        "expect": "series",
+        "href": "/series/K43F/looms",
+        "overrides": {
+          "/watch/P90K/scarf-for-summer": "<title>Season 2 A Letter for Winter | Quill</title><a href=\"/series/K43F/looms\">Rooftop Looms</a><main><h1>E2 - A Letter for Winter</h1><p>Subtitled</p></main>"
+        },
+        "mustRead": ["/watch/P90K/scarf-for-summer"]
+      },
+      {
+        "id": "J4",
+        "description": "A generic episode title and a different displayed number cannot become a match.",
+        "expect": "series",
+        "target": {
+          "name": "Finale"
+        },
+        "href": "/series/K43F/looms",
+        "overrides": {
+          "/series/K43F/looms": "<h1>Rooftop Looms</h1><section><h2>Season 2</h2><a href=\"/watch/P90K/scarf-for-summer\"><h3>E2 - Finale</h3><small>Subtitled</small></a></section>",
+          "/watch/P90K/scarf-for-summer": "<title>Season 2 Finale | Quill</title><a href=\"/series/K43F/looms\">Rooftop Looms</a><main><h1>E3 - Finale</h1><p>Subtitled</p></main>"
+        },
+        "mustRead": ["/watch/P90K/scarf-for-summer"]
+      },
+      {
+        "id": "J5",
+        "description": "A repeated episode title cannot rescue a wrong number.",
+        "expect": "series",
+        "target": {
+          "repeatedName": true
+        },
+        "href": "/series/K43F/looms",
+        "overrides": {
+          "/watch/P90K/scarf-for-summer": "<title>Season 2 A Scarf for Summer | Quill</title><a href=\"/series/K43F/looms\">Rooftop Looms</a><main><h1>E3 - A Scarf for Summer</h1><p>Subtitled</p></main>"
+        },
+        "mustRead": ["/watch/P90K/scarf-for-summer"]
+      }
+    ]
+  }
+]

@@ -89,6 +89,44 @@ it("offers a scoped episode search and a separate homepage even without a region
   expect(load).not.toHaveBeenCalled();
 });
 
+it("checks featured episodes only on request without disguising a scoped search as a native one", async () => {
+  const shortcut = { ...service, search: undefined };
+  render([shortcut], true);
+  const web = page.getByRole("link", { name: "Search Google for S01E07 on Moon" });
+  resolve.mockResolvedValueOnce({ kind: "search", links: [] }).mockResolvedValueOnce(exact);
+  await open.click();
+  await expect.element(web).toBeVisible();
+  expect(resolve).not.toHaveBeenCalled();
+  expect(find.query()).not.toBeNull();
+  await find.click();
+  await expect.element(page.getByText("No confirmed episode.")).toBeVisible();
+  expect(resolve).toHaveBeenCalledExactlyOnceWith(
+    service.id,
+    expect.objectContaining({ title, season: 1, episode: 7 }),
+    expect.any(AbortSignal),
+    shortcut,
+  );
+  expect(ownSearch.query()).toBeNull();
+  await expect.element(web).toBeVisible();
+  await page.getByRole("button", { name: "Close search on Moon" }).click();
+  await find.click();
+  await expect
+    .element(page.getByRole("link", { name: "Open S01E07 on Moon" }))
+    .toHaveAttribute("href", origin + "/episode/7");
+  await expect.element(web).toBeVisible();
+});
+
+it("keeps only the scoped search and homepage if a shortcut has no template and the episode is disputed", async () => {
+  const { readTarget } = render([{ ...service, search: undefined }], true);
+  readTarget.mockResolvedValue({ ...next, ambiguous: true });
+  await open.click();
+  await expect
+    .element(page.getByRole("link", { name: "Search Google for Paper Moon on Moon" }))
+    .toBeVisible();
+  expect(page.getByRole("button", { name: /Find .* on Moon/ }).query()).toBeNull();
+  expect(resolve).not.toHaveBeenCalled();
+});
+
 it("resolves the named episode only by request, showing a link without navigating", async () => {
   const pending = deferred<Resolution>();
   resolve.mockReturnValue(pending.promise);
@@ -228,12 +266,43 @@ it("keeps search and homepage on the same fitted ticket at phone width", async (
   await expect.element(web).toBeVisible();
   await document.fonts.ready;
   const left = web.element().getBoundingClientRect();
+  expect(find.query()).not.toBeNull();
+  const lookup = find.element().getBoundingClientRect();
+  expect(lookup.width).toBeGreaterThanOrEqual(44);
+  expect(Math.abs(lookup.right - left.left)).toBeLessThan(1);
   const right = home.element().getBoundingClientRect();
   expect(Math.abs(left.right - right.left)).toBeLessThan(1);
   expect(Math.abs(left.top - right.top)).toBeLessThan(1);
   expect(Math.abs(left.bottom - right.bottom)).toBeLessThan(1);
   expect(right.width).toBeGreaterThanOrEqual(44);
   expect(right.right).toBeLessThan(innerWidth);
+});
+
+it("wraps Google and home below the episode lookup when phone text is enlarged", async () => {
+  await page.viewport(360, 800);
+  const previous = document.documentElement.style.fontSize;
+  document.documentElement.style.fontSize = "200%";
+  try {
+    render([{ ...service, search: undefined }], true);
+    await open.click();
+    await expect.element(find).toBeVisible();
+    await document.fonts.ready;
+    const lookup = find.element().getBoundingClientRect();
+    const web = page
+      .getByRole("link", { name: "Search Google for S01E07 on Moon" })
+      .element()
+      .getBoundingClientRect();
+    const home = page
+      .getByRole("link", { name: "Open Moon homepage" })
+      .element()
+      .getBoundingClientRect();
+    expect(web.top).toBeGreaterThanOrEqual(lookup.bottom);
+    expect(web.right).toBeLessThanOrEqual(home.left);
+    expect(home.right).toBeLessThanOrEqual(innerWidth);
+    expect(home.width).toBeGreaterThanOrEqual(44);
+  } finally {
+    document.documentElement.style.fontSize = previous;
+  }
 });
 
 it("withdraws every stale destination if the saved service changed", async () => {

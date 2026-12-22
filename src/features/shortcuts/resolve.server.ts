@@ -18,23 +18,27 @@ export function enrichTarget(target: ShortcutTarget, db = getDatabase()): Shortc
   const original = show.original.trim();
   const aliases = original && original !== target.title && original.length <= 500 ? [original] : [];
   const name = target.name && normalizeEpisodeName(target.name);
+  const rows = db
+    .select({
+      name: episodes.name,
+      season: episodes.seasonNumber,
+      episode: episodes.episodeNumber,
+    })
+    .from(episodes)
+    .where(eq(episodes.showId, target.showId))
+    .all();
+  const singleSeason =
+    target.season === 1 &&
+    rows.some((r) => r.season === 1 && r.episode === target.episode) &&
+    !rows.some((r) => r.season > 1);
   const repeatedName =
     !!name &&
-    db
-      .select({
-        name: episodes.name,
-        season: episodes.seasonNumber,
-        episode: episodes.episodeNumber,
-      })
-      .from(episodes)
-      .where(eq(episodes.showId, target.showId))
-      .all()
-      .some(
-        (r) =>
-          (r.season !== target.season || r.episode !== target.episode) &&
-          normalizeEpisodeName(r.name) === name,
-      );
-  return { ...target, aliases, repeatedName };
+    rows.some(
+      (r) =>
+        (r.season !== target.season || r.episode !== target.episode) &&
+        normalizeEpisodeName(r.name) === name,
+    );
+  return { ...target, aliases, repeatedName, singleSeason };
 }
 
 export async function resolveShortcut(

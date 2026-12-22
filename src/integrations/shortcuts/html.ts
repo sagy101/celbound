@@ -29,6 +29,22 @@ export function text(element: Tree.Element): string {
   const parts: string[] = [];
   for (const node of descendants(element)) {
     if ("value" in node) parts.push(node.value);
+    else if ("tagName" in node && node.tagName === "br") parts.push(" ");
   }
   return parts.join("").replace(/\s+/gu, " ").trim();
+}
+
+export function visible(node: Tree.Element, excludeLinks = false, includeNavigation = false) {
+  let depth = 0;
+  for (let el: Tree.ParentNode | null = node; el && "tagName" in el; el = el.parentNode) {
+    if (
+      ++depth > 64 ||
+      (excludeLinks && (el.tagName === "a" || el.tagName === "button")) ||
+      el.attrs.some((a) => a.name === "hidden") ||
+      attr(el, "aria-hidden") === "true" ||
+      (!includeNavigation && ["aside", "footer", "nav"].includes(el.tagName))
+    )
+      return false;
+  }
+  return true;
 }

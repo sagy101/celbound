@@ -69,7 +69,8 @@ function Ticket({
 }) {
   const { trigger, panel, result, find, cancel } = useTicketSearch(service, goal, active);
   const { name, origin, search } = service;
-  const subject = goal.season && goal.episode ? episodeCode(goal.season, goal.episode) : goal.title;
+  const episode = goal.season && goal.episode ? episodeCode(goal.season, goal.episode) : null;
+  const subject = episode ?? goal.title;
   const badge = (
     <>
       <ServiceMark service={service} />
@@ -91,7 +92,7 @@ function Ticket({
   return (
     <div className="shortcut-ticket" ref={restoreViewingFocus}>
       <div className="shortcut-ticket-strip">
-        {search ? (
+        {(!!search || !!episode) && (
           <button
             type="button"
             ref={trigger}
@@ -103,17 +104,16 @@ function Ticket({
             {badge}
             <Icon name={collapse ? "close" : result === "failed" ? "retry" : "search"} />
           </button>
-        ) : (
+        )}
+        {!search && (
           <a
             href={searchLink(service, goal)}
             target="_blank"
             rel="noreferrer"
             aria-label={"Search Google for " + subject + " on " + name}
           >
-            {badge}
-            <strong>
-              Google <Icon name="search" />
-            </strong>
+            {!episode && badge}
+            <strong>Google {!episode && <Icon name="search" />}</strong>
           </a>
         )}
         <a
@@ -178,7 +178,7 @@ function TicketLinks({
             <bdi>{action ?? label}</bdi> ↗
           </a>
         ))}
-      {kind !== "episode" && (
+      {service.search && kind !== "episode" && (
         <a href={searchLink(service, goal)} target="_blank" rel="noreferrer">
           <Icon name="search" /> Search {service.name} ↗
         </a>

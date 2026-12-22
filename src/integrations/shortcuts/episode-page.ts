@@ -1,7 +1,18 @@
 import { hasEpisodePrefix, plainEpisodeName } from "./episode-name";
+import {
+  cardHeading,
+  selectionConflict,
+  recordSelection,
+  releaseIdentity,
+  edition,
+  releaseLink,
+  selectedEpisode,
+  type Evidence,
+  type Release,
+} from "./release-page";
 import { parse } from "parse5";
 import type { ShortcutTarget } from "../../lib/shortcut";
-import { attr, elements, text } from "./html";
+import { attr, elements, text, visible } from "./html";
 import { jsonLd } from "./json-ld";
 import { structuredListings } from "./structured-listings";
 import {
@@ -82,22 +93,42 @@ function episodePath(path: string, target: ShortcutTarget) {
   );
 }
 
-function readDocument(bytes: Uint8Array) {
+function readDocument(bytes: Uint8Array, target: ShortcutTarget) {
   const document = parse(new TextDecoder().decode(bytes));
-  const anchors: { label: string; url: string }[] = [];
+  const evidence: Evidence = { anchors: [], seasons: new Set(), selected: [], markers: [] };
   const records: ReturnType<typeof jsonLd> = [];
   const titles: string[] = [];
   const headings: string[] = [];
   for (const el of elements(document)) {
     if (el.tagName === "script") for (const row of jsonLd(el)) records.push(row);
     if (el.tagName === "title") titles.push(text(el));
-    if (el.tagName === "h1") headings.push(text(el));
+    if (el.tagName === "h1" && visible(el)) headings.push(text(el));
+    recordSelection(el, evidence);
     if (el.tagName !== "a") continue;
     const url = attr(el, "href");
     const label = text(el) || attr(el, "aria-label") || attr(el, "title");
-    if (url && label && label.length <= 500 && url.length <= 1024) anchors.push({ label, url });
+    if (!url || url.length > 1024) continue;
+    const heading = cardHeading(el);
+    const card = el.parentNode;
+    const example =
+      /^play episode \d+$/i.test(label) &&
+      card &&
+      "tagName" in card &&
+      card.tagName === "article" &&
+      [...elements(card)].some(
+        (child) =>
+          child.tagName === "img" &&
+          trustedTitles(target).some((t) => normalized(t) === normalized(attr(child, "alt"))),
+      );
+    if (label || heading)
+      evidence.anchors.push({
+        label: label.length <= 500 ? label : "",
+        url,
+        ...(example && { example: true }),
+        ...(heading && heading.length <= 500 && { heading }),
+      });
   }
-  return { anchors, records, titles, headings };
+  return { ...evidence, records, titles, headings };
 }
 
 function supportsEpisode(label: string, target: ShortcutTarget, primary: Listing) {
@@ -135,13 +166,46 @@ function identity(doc: ReturnType<typeof readDocument>, self: Listing[], target:
   return primary;
 }
 
-export function episodePage(bytes: Uint8Array, target: ShortcutTarget, page: string) {
-  const doc = readDocument(bytes);
-  const { self, children, conflict } = structuredListings(doc.records, target, page);
-  const primary = conflict ? undefined : identity(doc, self, target);
+export function episodePage(
+  bytes: Uint8Array,
+  target: ShortcutTarget,
+  page: string,
+  parent?: Release,
+  search = false,
+) {
+  const doc = readDocument(bytes, target);
+  const release = releaseIdentity(doc, target, page);
+  const verified = parent ?? release;
+  const context = verified ? { ...target, title: verified.title } : target;
+  const { self, children, conflict } = structuredListings(doc.records, context, page);
+  const rejected = conflict || release === null;
+  const landing = parent && !rejected ? selectedEpisode(doc, target, page, parent) : null;
+  const direct = identity(doc, self, context);
+  const explicit = direct?.kind === "episode" || direct?.kind === "choice";
+  const primary: Listing | undefined =
+    rejected || ((parent || direct?.kind === "episode") && selectionConflict(doc, target))
+      ? undefined
+      : explicit
+        ? direct
+        : parent
+          ? (landing ?? undefined)
+          : release
+            ? { kind: "series", label: release.title }
+            : direct;
+  const index = release ?? parent;
+  const examples: string[] = [];
   const links: Listing[] = [...children];
   for (const link of doc.anchors) {
-    const listing = classify(link.label, target, primary?.kind);
+    if (search && link.example) examples.push(link.url);
+    const card = link.heading ?? link.label;
+    if (search && (link.heading || / 0\d+$/.test(card)) && edition(card, target)) {
+      links.push({ kind: "season", label: card, url: link.url });
+      continue;
+    }
+    const listing =
+      classify(link.label, target, primary?.kind) ??
+      (search && link.heading ? classify(link.heading, target) : null) ??
+      (index && !rejected ? releaseLink(link, target, page) : null);
     if (listing) links.push({ ...listing, url: link.url });
     else if (primary && episodePath(link.url.split(/[?#]/)[0] ?? "", target))
       links.push({ ...link, kind: "episode" });
@@ -150,6 +214,8 @@ export function episodePage(bytes: Uint8Array, target: ShortcutTarget, page: str
   const alternatives = new Set(links.filter((row) => row.kind === "choice").map((row) => row.url));
   return {
     primary,
+    release: rejected ? undefined : index,
+    examples,
     links: alternatives.size > 1 ? links.filter((row) => row.kind !== "choice") : links,
   };
 }

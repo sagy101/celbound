@@ -3,6 +3,7 @@ import { z } from "zod";
 import { learnSearch } from "../../lib/shortcut-input";
 import { attr, elements } from "./html";
 import { jsonLd } from "./json-ld";
+import { linkedSearch } from "./search-links";
 
 const actionSchema = z.object({
   "@type": z.literal("SearchAction"),
@@ -95,6 +96,11 @@ export function searchForms(page: Tree.Element[], base: URL, documentUrl: string
         add(sample, "type=structured role=search path=other subject=general key=other");
     }
     if (options.size > 6) return [];
+  }
+  if (!options.size) {
+    const target = linkedSearch(page, base);
+    if (target)
+      options.set(target, "type=structured role=search path=other subject=general key=other");
   }
   return Array.from(options);
 }
