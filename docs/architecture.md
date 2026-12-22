@@ -64,7 +64,11 @@ Your server asks GitHub for up to 100 public releases. GitHub sees the server’
 
 ### Local reports
 
-[Feedback](./using-celbound.md#local-reports) text stays in the tab until you download a copy or close the form. Celbound checks for matching incidents on your server using the issue type. It rechecks selected diagnostics and [research summaries](./recommendation-research.md#research-summary) there before download. Preparing reports never enables collection or extends retention. There’s no upload to the maintainer. Clearing research leaves downloaded files intact.
+[Feedback](./using-celbound.md#local-reports) drafts stay in the tab. Celbound uses the issue type to find matching incidents on your server. It rechecks selected diagnostics and [research summaries](./recommendation-research.md#research-summary) there before download or sending. Preparing reports never enables collection or extends retention.
+
+Your browser sends a report to the displayed inbox only after your final confirmation. Celbound checks the address format but cannot verify who operates the receiver or how they handle data. Send only if you trust the host. It can see your IP address, browser details and your Celbound site’s origin.
+
+In the standard Celbound inbox, only the signed-in owner can read and delete reports through the interface. The inbox stores readable JSON. Reports expire after 30 days. The host controls access to storage, logs and snapshots, which can outlive that period. Clearing local research leaves delivered reports and downloads intact.
 
 ### Location and streaming services
 

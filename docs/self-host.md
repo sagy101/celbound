@@ -98,6 +98,8 @@ Set **all four R2 values together** or leave them all unset. A partial set preve
 
 [Recommendation research](recommendation-research.md) requires owner opt-in under **Settings → Recommendation research**. Shortcut diagnostics require separate consent. Leave private measurement and evaluation options unset. Old measurement and pilot variables no longer start recording.
 
+[Private inbox](./inbox.md) delivery is optional. Leave `VITE_FEEDBACK_ORIGIN` unset for local previews and downloads only. To offer sending, set it when building the web client. Choose a host you trust with the reports, logs and snapshots. Use the inbox’s HTTPS origin with a lowercase public hostname and no port, path, trailing slash or query. The value is public, so keep credentials out of it. Changing it requires a rebuild.
+
 ## Provider costs
 
 **Monthly examples in USD, 22 December 2026.** These are illustrative inputs before taxes. Check actual usage, plan limits and current rates before enabling a service.

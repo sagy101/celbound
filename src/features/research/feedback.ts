@@ -96,7 +96,7 @@ export function feedbackRisk(draft: FeedbackDraft) {
   return sensitive.test(text) ? "sensitive" : null;
 }
 
-const report = z
+export const feedbackReport = z
   .strictObject({
     version: z.literal(1),
     message,
@@ -114,7 +114,7 @@ export function feedbackPreview(
   includeVersion: boolean,
 ) {
   if (feedbackRisk(draft) === "credential") throw Error("Remove likely credentials before review.");
-  const data = report.parse({
+  const data = feedbackReport.parse({
     version: 1,
     message: draft,
     ...(selected && { diagnostics: incident.parse(selected).diagnostics }),

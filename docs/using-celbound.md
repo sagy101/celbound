@@ -134,8 +134,16 @@ A bookmark on the Settings gear signals a newer release. Choose **Review release
 
 ## Local reports
 
-Open **Settings → Local reports → Prepare feedback**. Choose an **Issue type**, fill in **Expected result** and **Actual result**, and optionally add a comment. Text alone works even with research off. For recognized releases you can choose **Include app version**. [**Include diagnostics**](./recommendation-research.md#feedback-diagnostics) is a separate choice. Both start unchecked.
+In **Settings**, choose **Prepare feedback** under **Local reports** (or **Reports** with a private inbox). Select an **Issue type**, fill in **Expected result** and **Actual result**, and optionally add a comment. Text alone works even with research off. For recognized releases you can choose **Include app version**. [**Include diagnostics**](./recommendation-research.md#feedback-diagnostics) is a separate choice. Both start unchecked.
 
 Leave out personal details and private links. Celbound blocks likely credentials and warns about possible contact details. Choose **Preview feedback → Show exact data** to inspect the file. **Edit** lets you revise the message and clears any incident selection. **Download feedback** saves the reviewed file as `celbound-feedback.json`. **Cancel** discards the draft.
 
-**Preview research summary** is a [separate report](./recommendation-research.md#research-summary). Both reports are local downloads. There’s no approved private submission channel, and Celbound sends neither file to the maintainer. The **open a public GitHub issue** link opens a blank form. Anyone can see your GitHub name and post. Use text only and keep report files and diagnostics private.
+**Preview research summary** is a [separate report](./recommendation-research.md#research-summary). You can preview and download either report locally. Celbound never sends reports in the background.
+
+If **Review private send** is available, check the destination and exact data. Send only if you trust the [inbox host](./architecture.md#local-reports). It can see your IP address and browser details. Reports in the standard Celbound inbox expire after 30 days. The host’s logs and snapshots can last longer. Choose **Send feedback** or **Send summary** to confirm.
+
+**Report received** confirms delivery. If delivery is unconfirmed, **Retry send** reuses the same reference in this review. Withdrawing research permission blocks retries that need it.
+
+Save the full reference before editing or closing, even if delivery is unconfirmed or you’ve withdrawn permission. To request deletion, share it privately with the inbox owner. It matches the **Receipt** in their view. Canceling or clearing local research can’t recall a delivered report.
+
+The **open a public GitHub issue** link opens a blank form. Anyone can see your GitHub name and post. Use text only and keep report files and diagnostics private.

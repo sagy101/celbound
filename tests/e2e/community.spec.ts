@@ -55,6 +55,7 @@ test("feedback stays local, cancellation discards it and download matches the ex
       expect.soft(false, "Draft leaked into a request").toBe(true);
   });
 
+  await expect(page.getByRole("heading", { name: "Local reports" })).toBeVisible();
   await open.click();
   await expected.fill(marker);
   await actual.fill("passphrase=fictional");
@@ -62,6 +63,8 @@ test("feedback stays local, cancellation discards it and download matches the ex
   await expect(preview).toBeDisabled();
   await actual.fill("Cancelled");
   await preview.click();
+  await expect(feedback.getByRole("button", { name: "Download feedback" })).toBeVisible();
+  await expect(feedback.getByRole("button", { name: "Review private send" })).toHaveCount(0);
   await feedback.getByRole("button", { name: "Cancel" }).click();
   await expect(feedback).toHaveCount(0);
   expect(downloads).toEqual([]);

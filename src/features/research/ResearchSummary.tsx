@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { Button } from "../../ui/primitives/button";
 import { previewContribution, downloadContribution } from "./contribution";
 import { ReportReview } from "./ReportReview";
@@ -18,7 +18,10 @@ export function ResearchSummary({ close }: { close: () => void }) {
   const [preview, setPreview] = useState<
     Awaited<ReturnType<typeof previewContribution>> | "pending" | "error" | "changed"
   >("pending");
-  useEffect(() => {
+  // Once mounted, ReportReview handles consent changes without losing a delivery reference.
+  const pending = preview === "pending";
+  useLayoutEffect(() => {
+    if (!pending) return;
     let active = true;
     const unsubscribe = onResearchChange(() => {
       active = false;
@@ -36,7 +39,7 @@ export function ResearchSummary({ close }: { close: () => void }) {
       active = false;
       unsubscribe();
     };
-  }, []);
+  }, [pending]);
   if (typeof preview === "string")
     return (
       <div className="report-flow">

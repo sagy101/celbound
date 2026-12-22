@@ -67,7 +67,7 @@ Your phone and desktop share one server with a persistent SQLite library. To add
 
 ## Your library, your choices
 
-Research starts off. If you opt in, the records live in your library and can travel with backups and exports. Celbound sends no research reports to its developers. Catalogs, artwork and link lookups can still contact outside services.
+Research starts off. If you opt in, the records live in your library and can travel with backups and exports. Feedback and research summaries stay local by default. Sending a report requires a configured private inbox and your confirmation each time. Catalogs, artwork and link lookups can still contact outside services.
 
 [Check for updates](./docs/using-celbound.md#updates) · [Preview a local report](./docs/using-celbound.md#local-reports)
 

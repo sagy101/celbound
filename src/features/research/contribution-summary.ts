@@ -1,6 +1,27 @@
+import { z } from "zod";
 import { analyzeResearch } from "./analysis";
 import { day } from "./analysis-pace";
 import type { ResearchEvent } from "./events";
+
+const group = z.enum(["10-24", "25-49", "50-99", "100+"]).nullable();
+export const contributionReport = z.strictObject({
+  version: z.literal(1),
+  period: z.literal("first 60 days"),
+  distinctSeries: z
+    .strictObject({
+      eligibleViewsUnder14Days: group,
+      eligibleViews14To29Days: group,
+      eligibleViews30DaysOrMore: group,
+      firstMarkWithin14Days: group,
+      secondMarkWithin30Days: group,
+      added: group,
+      dismissed: group,
+      verifiedEpisodePage: group,
+      verifiedSeriesPage: group,
+      searchPage: group,
+    })
+    .refine((groups) => Object.values(groups).some((value) => value !== null)),
+});
 
 export function contributionCutoff(since: number) {
   return since + 60 * day;
@@ -63,5 +84,5 @@ export function contributionSummary(
     ...actionCounts(period),
   };
   if (Object.values(distinctSeries).every((count) => count === null)) return null;
-  return { version: 1, period: "first 60 days", distinctSeries };
+  return contributionReport.parse({ version: 1, period: "first 60 days", distinctSeries });
 }

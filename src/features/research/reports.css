@@ -85,10 +85,25 @@
   padding: var(--space-3);
   user-select: text;
 }
-.report-flow code {
+.report-flow :is(code, .report-receipt) {
   font: 500 var(--caption)/1.5 var(--mono);
 }
 .report-public {
   border-top: 1px dashed;
   padding-top: var(--space-3);
+}
+.report-flow .report-receipt {
+  display: block;
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  background: var(--pulp);
+  user-select: all;
+}
+.report-actions:has(> button:nth-child(4)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.report-actions:has(> button:nth-child(4)) button {
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
 }

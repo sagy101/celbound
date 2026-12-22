@@ -24,6 +24,7 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 # which the image does not need. Prepare the native SQLite module explicitly.
 RUN pnpm install --frozen-lockfile --ignore-scripts && pnpm rebuild better-sqlite3
 COPY . .
+ARG VITE_FEEDBACK_ORIGIN
 RUN pnpm build && node scripts/build-operator.ts
 
 FROM ${NODE_IMAGE} AS runtime

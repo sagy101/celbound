@@ -1,4 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
+import { configuredInbox } from "../../integrations/send-report";
 import { Button } from "../../ui/primitives/button";
 import { Icon } from "../../ui/primitives/icon";
 import { FeedbackForm } from "./FeedbackForm";
@@ -40,11 +41,16 @@ function ReportDialog({ mode, close }: { mode: Mode; close: () => void }) {
 }
 
 export function ReportSettings() {
+  const origin = configuredInbox();
   const [mode, setMode] = useState<Mode | null>(null);
   return (
     <div className="viewing-settings report-settings">
-      <h3>Local reports</h3>
-      <p>Review and download a file. Nothing goes to the maintainer.</p>
+      <h3>{origin ? "Reports" : "Local reports"}</h3>
+      <p>
+        {origin
+          ? `Review and download a file, or choose to send it to ${new URL(origin).hostname}. Nothing is sent automatically.`
+          : "Review and download a file. Nothing goes to the maintainer."}
+      </p>
       <Button
         type="button"
         aria-haspopup="dialog"
