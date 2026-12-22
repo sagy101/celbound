@@ -49,7 +49,7 @@ void test("uploads only a clean tagged git archive, excluding private untracked 
   const root = temporary(t);
   const git = (...args: string[]) =>
     execFileSync("git", ["--no-pager", ...args], { cwd: root, timeout: 15000, encoding: "utf8" });
-  git("clone", "--quiet", "--local", "--no-tags", process.cwd(), ".");
+  git("clone", "--quiet", "--no-hardlinks", "--no-tags", process.cwd(), ".");
   assert.throws(() => identify(root));
   git("tag", "v1.0.0-rc.10");
   const release = identify(root);
