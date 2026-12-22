@@ -18,7 +18,7 @@ import {
   type Providers,
 } from "./local.ts";
 import { checkTarget, configure, createResource, deploy, stage, type Railway } from "./railway.ts";
-import { setupR2, verifyEmptyR2 } from "./r2.ts";
+import { r2Schema, setupR2, verifyEmptyR2 } from "./r2.ts";
 
 export interface Setup {
   mode: "preview" | "install" | "upgrade" | "backup";
@@ -251,13 +251,23 @@ async function waitForDeployment(run: Railway, state: Installation) {
   );
 }
 
+function backupStatus(variables: { name: string }[], recorded: boolean) {
+  const names = variables.map((v) => v.name).filter((name) => name.startsWith("R2_"));
+  if (!recorded && !names.length)
+    return "No R2 variables on Railway. Run backup later and verify a restore.";
+  const missing = Object.keys(r2Schema.shape).filter((name) => !names.includes(name));
+  if (missing.length)
+    return `Missing ${missing.join(", ")} on Railway. Review R2 settings before relying on backups.`;
+  const local = recorded ? "R2 configured through guided setup." : "No local R2 settings recorded.";
+  return `Railway lists all required R2 variables. ${local} Replication and isolated restore still need verification.`;
+}
+
 async function verify(setup: Setup, state: Installation, options: Providers) {
   const url = "https://" + hostname.parse(state.domain);
   await waitForDeployment(setup.railway, state);
-  if (
-    !(await setup.health(url + "/health", state.version)) ||
-    checkTarget(setup.railway, state).status !== "SUCCESS"
-  )
+  const healthy = await setup.health(url + "/health", state.version);
+  const target = healthy && checkTarget(setup.railway, state);
+  if (!target || target.status !== "SUCCESS")
     throw Error(
       "Deployment or HTTPS health failed. Inspect the build and volume. Rerun to recheck without redeploying. See docs/railway.md before rollback.",
     );
@@ -267,7 +277,7 @@ async function verify(setup: Setup, state: Installation, options: Providers) {
     .log(`Verified HTTPS health and release ${state.version}. Unlock ${url}/login with your local passphrase.
 Check Library before editing. Expect an empty first install or your known progress after an upgrade.
 Follow docs/railway.md to mark one episode, restart and verify persistence. Reload older tabs.
-${options.r2 ? "R2 configured. Replication and isolated restore still need verification." : "R2 skipped. Run backup later and verify a restore."}
+${backupStatus(target.variables, Boolean(options.r2))}
 For updates, review a new release, verify a backup and run its railway-setup.ts upgrade.`);
 }
 

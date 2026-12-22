@@ -75,6 +75,8 @@ run "pnpm check" x pnpm check
 run "Storybook visual tests" x pnpm storybook:test
 run "pnpm test:coverage" x pnpm test:coverage
 run "pnpm build" x pnpm build
+run "pnpm build:inbox" x pnpm build:inbox
+run "Standalone inbox smoke" timeout --kill-after=5s 45s "$mise_bin" exec -- node scripts/inbox/smoke.ts
 
 run "pnpm test:startup" x pnpm test:startup
 run "Login browser tests" x pnpm test:e2e

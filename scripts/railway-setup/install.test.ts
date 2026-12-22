@@ -355,6 +355,29 @@ void test("reconcile a lost volume receipt only with the exact ID", async (t) =>
   assert.equal(calls.filter((call) => call === "up").length, 1);
 });
 
+void test("upgrade reports R2 variables added manually after skipping guided backup", async (t) => {
+  const { setup, remote, logs } = fixture(t);
+  await runSetup(setup);
+  assert.match(logs.at(-1) ?? "", /Run backup later/);
+  for (const name of Object.keys(config)) remote.variables.add(name);
+  const upgrade: Setup = {
+    ...setup,
+    mode: "upgrade",
+    release: { version: "v1.0.0", source: "b".repeat(40) },
+  };
+  await runSetup(upgrade);
+  const summary = logs.at(-1) ?? "";
+  assert.doesNotMatch(summary, /R2 skipped|Run backup later/);
+  assert.match(summary, /Railway lists all required R2 variables/);
+  assert.match(summary, /No local R2 settings/);
+  assert.match(summary, /Replication and isolated restore still need verification/);
+
+  remote.variables.delete("R2_BUCKET");
+  await runSetup(upgrade);
+  assert.match(logs.at(-1) ?? "", /Missing R2_BUCKET/);
+  assert.doesNotMatch(logs.at(-1) ?? "", /R2 configured|Run backup later/);
+});
+
 void test("backup refuses existing provider settings before changing the installation record", async (t) => {
   const { setup, remote, directory, staged } = fixture(t);
   await runSetup(setup);
@@ -403,6 +426,11 @@ void test("interrupted backup needs a fresh successful deployment before reporti
   await runSetup(backup);
   assert.ok(logs.some((message) => message.includes("R2 configured")));
   assert.equal(calls.filter((op) => op === "up").length, 1);
+
+  for (const name of Object.keys(config)) remote.variables.delete(name);
+  await runSetup(backup);
+  assert.match(logs.at(-1) ?? "", /Missing .*R2_BUCKET/);
+  assert.doesNotMatch(logs.at(-1) ?? "", /R2 configured|Run backup later/);
 });
 
 void test("upgrade permits a custom domain on the same target and still checks the original hostname", async (t) => {
