@@ -1,6 +1,12 @@
 import { expect } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
+// Sliding sheets can round a 44px rect down by a fraction of a pixel in transit.
+// Wait for the sheet itself, leaving any looping animations inside it alone.
+export async function waitForSheetMotion(sheet: Element) {
+  await Promise.all(sheet.getAnimations().map((motion) => motion.finished));
+}
+
 export function expectCompactTargets(...names: string[]) {
   for (const name of names) {
     const button = page.getByRole("button", { name, exact: true }).element();

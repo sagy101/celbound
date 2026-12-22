@@ -12,6 +12,11 @@ const back = vi.hoisted(() => vi.fn());
 vi.mock("@tanstack/react-router", () => ({
   useRouter: () => ({ history: { back, block: () => vi.fn() } }),
 }));
+vi.mock("../updates/commands", () => ({
+  readServerVersion: () => Promise.resolve(appVersion),
+}));
+vi.mock("../research/feedback-commands", () => ({}));
+vi.mock("../research/contribution", () => ({}));
 vi.mock("./commands", () => ({ readPreferences: vi.fn(), savePreferences: vi.fn() }));
 vi.mock("../shortcuts/commands", () => ({ inspectSite: vi.fn() }));
 vi.mock("../streaming/commands", () => ({
@@ -70,8 +75,11 @@ it("keeps the loaded version readable through opening, failure and retry with do
     expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
     expect(label.scrollHeight).toBeLessThanOrEqual(label.clientHeight);
     expect(sheet.element().scrollWidth).toBeLessThanOrEqual(sheet.element().clientWidth);
+    expect(sheet.getByRole("button", { name: "Prepare feedback" }).element()).toBeVisible();
+    expect(sheet.getByRole("button", { name: "Preview research summary" }).element()).toBeVisible();
+    expect(sheet.getByRole("link", { name: "Compare releases" }).element()).toBeVisible();
     const targets = sheet.element().querySelectorAll<HTMLElement>("*");
-    expect([...targets].filter((el) => el.tabIndex >= 0 && el.checkVisibility())).toHaveLength(5);
+    expect([...targets].filter((el) => el.tabIndex >= 0 && el.checkVisibility())).toHaveLength(8);
     await userEvent.tab();
     const add = sheet.getByRole("button", { name: "Add service" });
     await expect.element(add).toHaveFocus();

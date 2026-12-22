@@ -1,7 +1,7 @@
 import { ViewingContext } from "../settings/viewing";
 import { market } from "../streaming/viewing-fixture";
 import { Shell } from "../../ui/shell";
-import { expectCompactTargets } from "../../tests/compact-target";
+import { expectCompactTargets, waitForSheetMotion } from "../../tests/compact-target";
 import { afterEach, expect, it, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { mount } from "../show/components/catalog-fixture";
@@ -85,6 +85,7 @@ it.each([
     await provider.click();
     await expect.element(page.getByRole("dialog")).toBeVisible();
     expect(lookup).toHaveBeenCalledExactlyOnceWith(20);
+    await waitForSheetMotion(page.getByRole("dialog").element());
     expectCompactTargets("Close");
     await page.getByRole("button", { name: "Close", exact: true }).click();
     await expect.element(provider).toHaveFocus();

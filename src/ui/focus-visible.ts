@@ -63,6 +63,8 @@ export function cancelOnInput(
   return stop;
 }
 
+export const fontRevealEvent = "celbound:font-reveal";
+
 // A late heading can wrap and push the focused action beneath the tabs.
 // Allow two pixels of layout rounding, but respect the reader's next move.
 export function revealAfterFonts(target: HTMLElement) {
@@ -76,6 +78,7 @@ export function revealAfterFonts(target: HTMLElement) {
     stop();
     if (!waiting || document.activeElement !== target || Math.abs(window.scrollY - top) > 2) return;
     target.scrollIntoView({ block: "nearest", behavior: "instant" });
+    target.dispatchEvent(new Event(fontRevealEvent));
   });
 }
 

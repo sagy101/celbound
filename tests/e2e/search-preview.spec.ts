@@ -210,7 +210,7 @@ test("Where to watch returns from country setup to the same open story", async (
   const settings = page.getByRole("dialog", { name: "Settings", exact: true });
   await expect(settings).toBeVisible();
   await expect(page.locator("dialog[open]")).toHaveCount(3);
-  await settings.getByRole("button", { name: "Back" }).click();
+  await settings.getByRole("button", { name: "Back", exact: true }).click();
   await expect(
     page.locator("dialog[open]").last().getByRole("button", { name: "Close", exact: true }),
   ).toBeFocused();

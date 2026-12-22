@@ -39,7 +39,30 @@ Lookup and research are independent. Even with all research off, opening Where t
 
 Private readiness reports count historical lookups under `shortcutLookups`. The private export includes decisions and results in `events.jsonl`. In `analysis.json`, `shortcutDiagnostics` separates episode requests from series-only lookups and counts destinations and reasons. These results do not enter ranking inputs.
 
-Series IDs and timestamps can reveal your interests and routines. Research excludes search text, passwords, raw prompts, screenshots and streaming playback. Opening **Where to watch** can count as navigation, but names, addresses, templates, icons, page content and clicks on [personal shortcuts](../README.md#my-shortcuts) stay out of research. Research triggers no extra provider requests, paid experiments or automatic exports. Normal [provider requests and optional ranking](../README.md#privacy) still follow your installation settings.
+Series IDs and timestamps can reveal your interests and routines. Research excludes search text, passwords, raw prompts, screenshots and streaming playback. Opening **Where to watch** can count as navigation, but names, addresses, templates, icons, page content and clicks on [personal shortcuts](./using-celbound.md#my-shortcuts) stay out of research. Research triggers no extra provider requests, paid experiments or automatic exports. Normal [provider requests and optional ranking](./architecture.md#privacy) still follow your installation settings.
+
+## Feedback diagnostics
+
+In [Prepare feedback](./using-celbound.md#local-reports), **Include diagnostics** appears only when Celbound can distinguish a matching event in the active, unexpired research period. Select one under **Choose your incident**. Times are in UTC and stay out of the file. If you’re unsure, leave diagnostics off. General comments and feature ideas have no diagnostics.
+
+| Issue type                    | What the selected incident can include                                                                                                              |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Incorrect custom episode link | Search method, alias and selector checks, series and episode matches, destination and reason. Requires the current shortcut diagnostics permission. |
+| Missing regional listing      | Series or season, listing result and whether any subscription matched. Requires navigation and media permission.                                    |
+| Unexpected recommendation     | Ranking mode and fallback, or whether a category or local pick filled a gap. Archive events require archive permission.                             |
+| Missing progress or Undo      | Operation and whether watch marks were added, removed, unchanged or a mix.                                                                          |
+
+Celbound checks the selected incident before preview and again before you download or send the report. If permission changes or the event disappears, make a new preview or continue with text alone. Generated diagnostics omit titles, IDs, episode numbers, sites, links and timestamps. Your own words can still identify you.
+
+## Research summary
+
+After 60 days of uninterrupted collection, open **Settings** and choose **Preview research summary** under **Local reports** or **Reports**. The summary covers the first 60 days of the current active period. Stopped or expired periods, detected gaps and a missing starting library record prevent a summary.
+
+Each group counts distinct series. The summary groups eligible first views by how much follow-up was possible within the 60 days. The groups cover under 14 days, 14–29 days and at least 30 days. Watch outcomes require full follow-up for the [first mark within 14 days and second distinct episode within 30 days](#read-the-results). Other groups count additions, dismissals and, with shortcut permission, verified episode pages, verified series pages and searches. A page match cannot establish playback.
+
+**Show exact data** displays ranges of 10–24, 25–49, 50–99 or 100+. Smaller groups appear as `null`. If every group is hidden, there’s no file. **Download summary** rechecks the preview and saves `celbound-summary.json` locally. The file omits titles, IDs and exact dates. Someone familiar with your viewing could still recognize the pattern. Keep downloaded files private and delete them separately.
+
+Collecting research never authorizes sending. Each [report](./using-celbound.md#local-reports) needs separate confirmation. Withdrawing permission blocks retries that rely on it. Clearing local research cannot delete a delivered copy. To request deletion, share the full reference privately with the inbox owner.
 
 ## Replaying seasonal rankings
 
@@ -63,6 +86,18 @@ Restore the database alone to a fresh data directory. Celbound clears research w
 A Discover card counts as viewed when at least half stays visible in the foreground for one second or you use a card control. A deliberate action can count as a view even with optional interaction details off.
 
 Analysis starts at the first recorded view per series in each period. It looks for an individual watch mark within 14 days and a second distinct episode within 30 days of that view. Prior library membership, conflicting evidence, gaps or too little follow-up can leave a result unknown. Stopping ends follow-up. Watch marks cannot establish playback, enjoyment or what caused a choice.
+
+### Try Discover with fictional data
+
+With Node.js 24.24.0 and pnpm 12.29.0, run `pnpm install --frozen-lockfile --ignore-scripts` in the source directory. Installation may download packages. After that, you can replay recommendations, compare ranking policies and score a simulated trial offline.
+
+```sh
+pnpm eval:discover --offline
+pnpm eval:discover --simulate
+pnpm eval:discover --trial-synthetic
+```
+
+Each report should show `"apiCalls": 0` and `"costUsd": 0`. You can run these examples without starting Celbound, connecting a library or providing an API key.
 
 ## Private reports for the installation owner
 

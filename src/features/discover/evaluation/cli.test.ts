@@ -13,7 +13,7 @@ import {
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { digest, freeze, readFrozen } from "./snapshot";
 import { sample, sampleOutcomes } from "./synthetic";
 
@@ -407,42 +407,57 @@ it.each(["--audience-preview", "--audience", "--replay", "--inputs"])(
   },
 );
 
-it("compares repeated inputs from separate private files even when local case numbers overlap", () => {
+function repeatedInputs() {
   const root = mkdtempSync(join(tmpdir(), "private-coverage-"));
-  try {
-    const s = sample();
-    const first = join(root, "earlier.json");
-    const second = join(root, "later.json");
-    writeFileSync(first, JSON.stringify(freeze([s])), { mode: 0o600 });
-    writeFileSync(second, JSON.stringify(freeze([{ ...s, cutoff: s.cutoff + 1 }])), {
-      mode: 0o600,
-    });
-    rejectLinked(second, "--inputs", first, second);
-    const result = run("--inputs", first, second);
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).not.toMatch(/private-coverage|Quiet|[a-f0-9]{32}/);
-    expect(JSON.parse(result.stdout)).toMatchObject({
-      apiCalls: 0,
-      costUsd: 0,
-      ballots: 2,
-      distinctRequests: { deployed: 1 },
-      cases: [{ current: { slots: 12 } }, { current: { slots: 12 } }],
-    });
-    writeFileSync(second, JSON.stringify({ ...freeze([s]), sha256: "0".repeat(64) }));
-    const invalid = run("--inputs", first, second);
-    expect(invalid.status).toBe(1);
-    expect(invalid.stdout).toBe("");
-    expect(invalid.stderr).not.toContain("later.json");
-    // A correctly hashed legacy snapshot can still contain an inverted dismissal.
-    const { version, cases, slots } = freeze([s]);
-    for (const c of cases) for (const event of c.events) event.source = "dismiss";
-    const legacy = { version, cases, slots };
-    writeFileSync(second, JSON.stringify({ ...legacy, sha256: digest(legacy) }));
-    const feedback = run("--inputs", first, second);
-    expect(feedback.status).toBe(1);
-    expect(feedback.stdout).toBe("");
-    expect(feedback.stderr.trim()).toBe("Invalid feedback direction");
-  } finally {
+  onTestFinished(() => {
     rmSync(root, { recursive: true, force: true });
-  }
+  });
+  const s = sample();
+  const first = join(root, "earlier.json");
+  const second = join(root, "later.json");
+  writeFileSync(first, JSON.stringify(freeze([s])), { mode: 0o600 });
+  writeFileSync(second, JSON.stringify(freeze([{ ...s, cutoff: s.cutoff + 1 }])), {
+    mode: 0o600,
+  });
+  return { s, first, second };
+}
+
+it("rejects a linked second file for repeated inputs", () => {
+  const { first, second } = repeatedInputs();
+  rejectLinked(second, "--inputs", first, second);
+});
+
+it("compares repeated inputs from separate private files even when local case numbers overlap", () => {
+  const { first, second } = repeatedInputs();
+  const result = run("--inputs", first, second);
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stdout).not.toMatch(/private-coverage|Quiet|[a-f0-9]{32}/);
+  expect(JSON.parse(result.stdout)).toMatchObject({
+    apiCalls: 0,
+    costUsd: 0,
+    ballots: 2,
+    distinctRequests: { deployed: 1 },
+    cases: [{ current: { slots: 12 } }, { current: { slots: 12 } }],
+  });
+});
+
+it("rejects a mismatched digest in repeated inputs without exposing the file name", () => {
+  const { s, first, second } = repeatedInputs();
+  writeFileSync(second, JSON.stringify({ ...freeze([s]), sha256: "0".repeat(64) }));
+  const invalid = run("--inputs", first, second);
+  expect(invalid.status).toBe(1);
+  expect(invalid.stdout).toBe("");
+  expect(invalid.stderr).not.toContain("later.json");
+});
+
+it("rejects inverted dismissals in correctly hashed legacy snapshots for repeated inputs", () => {
+  const { s, first, second } = repeatedInputs();
+  const { version, cases, slots } = freeze([s]);
+  for (const c of cases) for (const event of c.events) event.source = "dismiss";
+  const legacy = { version, cases, slots };
+  writeFileSync(second, JSON.stringify({ ...legacy, sha256: digest(legacy) }));
+  const feedback = run("--inputs", first, second);
+  expect(feedback.status).toBe(1);
+  expect(feedback.stdout).toBe("");
+  expect(feedback.stderr.trim()).toBe("Invalid feedback direction");
 });

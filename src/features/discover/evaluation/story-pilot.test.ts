@@ -396,12 +396,17 @@ it.each(["reservation.json", "recording.json", "summary.json", "partial.jsonl"])
   },
 );
 
-it("replays both orders and controls offline, refusing altered or exposed evidence privately", async () => {
+async function storyReplay() {
   const { args, out, send } = setup(500, (i) => {
     if (i === 0) throw new DOMException("timeout", "TimeoutError");
     return first;
   });
   const report = await runStoryPilot(args, "fictional", send);
+  return { out, report };
+}
+
+it("replays both orders and controls offline", async () => {
+  const { out, report } = await storyReplay();
   const replay = verify(out);
   expect(replay.status, replay.stderr).toBe(0);
   expect(JSON.parse(replay.stdout)).toMatchObject({
@@ -415,22 +420,27 @@ it("replays both orders and controls offline, refusing altered or exposed eviden
     fingerprint: report.fingerprint,
   });
   expect(replay.stdout).not.toMatch(/chargedNanoUsd|elapsedMs|clerk|history/);
-  const summary = join(out, "summary.json");
-  report.cells.reverse();
-  writeFileSync(summary, JSON.stringify(report));
-  expect(verify(out).status).toBe(1);
-  report.cells.reverse();
-  writeFileSync(summary, JSON.stringify(report));
-  const forged = { ...report, chargedNanoUsd: 111 * 57500 + 100 };
-  writeFileSync(summary, JSON.stringify(forged));
-  expect(verify(out).status).toBe(1);
-  writeFileSync(summary, JSON.stringify(report));
-  chmodSync(summary, 0o644);
-  const denied = verify(out);
-  expect(denied.status).toBe(1);
-  expect(denied.stdout).toBe("");
-  expect(denied.stderr).not.toContain(out);
 });
+
+it.each(["reordered", "mispriced", "public"])(
+  "refuses %s story evidence privately",
+  async (change) => {
+    const { out, report } = await storyReplay();
+    const summary = join(out, "summary.json");
+    if (change === "public") chmodSync(summary, 0o644);
+    else if (change === "reordered") {
+      report.cells.reverse();
+      writeFileSync(summary, JSON.stringify(report));
+    } else {
+      const forged = { ...report, chargedNanoUsd: 111 * 57500 + 100 };
+      writeFileSync(summary, JSON.stringify(forged));
+    }
+    const denied = verify(out);
+    expect(denied.status).toBe(1);
+    expect(denied.stdout).toBe("");
+    expect(denied.stderr).not.toContain(out);
+  },
+);
 
 it("binds recorded votes to the fixed experiment, reservation, failure totals and usage", async () => {
   const { args, out, read, send } = setup();

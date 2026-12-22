@@ -1,3 +1,4 @@
+import { UpdateProvider, UpdateBookmark } from "../features/updates/UpdateSettings";
 import { useRouter } from "@tanstack/react-router";
 import {
   resolveSeries,
@@ -137,32 +138,35 @@ function RootComponent() {
   return (
     <RootDocument appVersion={appVersion}>
       <ViewingContext value={viewing}>
-        <Shell
-          {...(standalone ? {} : { openSettings })}
-          path={path}
-          date={date}
-          shortcuts={<Navigation notice={notice} />}
-        >
-          {path !== "/login" && !standalone && !opened && (
-            <ResearchNotice
-              review={() => {
-                showSettings(true);
-              }}
-            />
-          )}
-          <WatchFeedback chapter={path}>
-            <EntryMemory entry={visit ?? entry}>
-              <AddFeedback entry={entry}>
-                <Outlet />
-              </AddFeedback>
-            </EntryMemory>
-          </WatchFeedback>
-          {path !== "/login" && (standalone || opened) && (
-            <ShortcutReviewContext value={reviewing}>
-              <SettingsSheet account={account} standalone={standalone} appVersion={appVersion} />
-            </ShortcutReviewContext>
-          )}
-        </Shell>
+        <UpdateProvider appVersion={appVersion} active={path !== "/login"}>
+          <Shell
+            settingsBadge={<UpdateBookmark />}
+            {...(standalone ? {} : { openSettings })}
+            path={path}
+            date={date}
+            shortcuts={<Navigation notice={notice} />}
+          >
+            {path !== "/login" && !standalone && !opened && (
+              <ResearchNotice
+                review={() => {
+                  showSettings(true);
+                }}
+              />
+            )}
+            <WatchFeedback chapter={path}>
+              <EntryMemory entry={visit ?? entry}>
+                <AddFeedback entry={entry}>
+                  <Outlet />
+                </AddFeedback>
+              </EntryMemory>
+            </WatchFeedback>
+            {path !== "/login" && (standalone || opened) && (
+              <ShortcutReviewContext value={reviewing}>
+                <SettingsSheet account={account} standalone={standalone} appVersion={appVersion} />
+              </ShortcutReviewContext>
+            )}
+          </Shell>
+        </UpdateProvider>
       </ViewingContext>
     </RootDocument>
   );

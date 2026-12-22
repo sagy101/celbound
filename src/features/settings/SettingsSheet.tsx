@@ -1,3 +1,5 @@
+import { ReportSettings } from "../research/ReportSettings";
+import { UpdateSettings } from "../updates/UpdateSettings";
 import { useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 import { Button } from "../../ui/primitives/button";
@@ -107,6 +109,8 @@ export function SettingsSheet({
             onSaving={setSaving}
           />
         )}
+        {ready && <ReportSettings />}
+        <UpdateSettings appVersion={appVersion} editing={dirty || saving} />
         {appVersion && <p className="settings-version">Loaded version {appVersion}</p>}
       </div>
       <dialog

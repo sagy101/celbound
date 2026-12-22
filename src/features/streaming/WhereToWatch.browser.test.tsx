@@ -1,5 +1,9 @@
 import { deferred } from "../../tests/deferred";
-import { expectCompactTargets, expectFocusedLink } from "../../tests/compact-target";
+import {
+  expectCompactTargets,
+  expectFocusedLink,
+  waitForSheetMotion,
+} from "../../tests/compact-target";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
 import { afterEach, expect, it, vi } from "vitest";
@@ -70,8 +74,9 @@ it("loads on demand once, retains focus, discloses attribution and separates cou
   await open.click();
   await expect.element(page.getByRole("status")).toHaveTextContent("Checking streaming services…");
   const close = page.getByRole("button", { name: "Close" }).element();
-  expectCompactTargets("Close");
   const dialog = page.getByRole("dialog");
+  await waitForSheetMotion(dialog.element());
+  expectCompactTargets("Close");
   expect(dialog.getByRole("button").all()).toHaveLength(1);
   expect(dialog.element().textContent).not.toContain("Israel");
   const words = document.createRange();
@@ -472,6 +477,7 @@ it("offers a scoped episode search alongside a verified series link and separate
   await expect
     .element(page.getByText("Season listings by JustWatch", { exact: true }))
     .toBeVisible();
+  await waitForSheetMotion(dialog);
   expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth);
   expect(search.element().getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
   const previous = search.element();
@@ -793,7 +799,7 @@ it.each(["progress", "listings"])(
     const label =
       pending === "listings" ? "Checking streaming services…" : "Checking your progress…";
     await expect.element(page.getByRole("status")).toHaveTextContent(label);
-    await Promise.all(sheet.getAnimations().map((motion) => motion.finished));
+    await waitForSheetMotion(sheet);
     await userEvent.keyboard("{Escape}");
     expect(sheet.textContent).toContain(label);
     document.dispatchEvent(new Event("visibilitychange"));
@@ -810,9 +816,9 @@ it("keeps a reopened sheet active after two rapid Escapes", async () => {
   render(() => Promise.resolve(offers));
   await open.click();
   const sheet = page.getByRole("dialog").element();
-  await Promise.all(sheet.getAnimations().map((motion) => motion.finished));
+  await waitForSheetMotion(sheet);
   await userEvent.keyboard("{Escape}{Escape}{Enter}");
   await expect.element(closeButton).toHaveFocus();
-  await Promise.all(sheet.getAnimations().map((motion) => motion.finished));
+  await waitForSheetMotion(sheet);
   await expect.element(closeButton).toHaveFocus();
 });

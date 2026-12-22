@@ -1,0 +1,109 @@
+.report-settings,
+.report-flow,
+.report-flow > fieldset {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.report-settings {
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 2px solid;
+  gap: var(--space-2);
+}
+.report-settings > button {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 22px;
+  text-align: left;
+  font-weight: 900;
+  padding-inline: var(--space-3);
+  border-radius: var(--radius-sm);
+}
+.report-dialog > header h2 {
+  font-size: var(--subhead);
+}
+.report-dialog .report-flow > fieldset {
+  justify-items: stretch;
+}
+.report-flow label {
+  font-weight: 700;
+}
+.report-flow :is(select, textarea) {
+  display: block;
+  margin-top: var(--space-1);
+}
+.report-flow textarea {
+  resize: vertical;
+  width: 100%;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid;
+  border-radius: var(--radius-sm);
+  padding: var(--space-2) var(--space-3);
+  font: 500 var(--body)/1.4 var(--ui);
+}
+.report-flow .research-choices fieldset {
+  display: grid;
+  max-height: 35svh;
+  padding-inline: var(--space-2);
+  overflow-y: auto;
+  scroll-padding-block: var(--space-2);
+  margin-top: var(--space-3);
+  gap: var(--space-2);
+}
+.report-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.report-actions button:first-child:not(:only-child, :hover, :disabled) {
+  background: var(--ink);
+  color: var(--paper);
+}
+.report-actions button:disabled {
+  color: var(--line);
+  background: var(--pulp);
+  border-style: dashed;
+}
+.report-flow summary {
+  line-height: 44px;
+  cursor: pointer;
+  min-height: 44px;
+  font-weight: 900;
+}
+.report-flow :is(a, summary) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.report-flow :is(a, summary):hover {
+  background-color: var(--canary);
+}
+.report-flow pre {
+  margin: 0;
+  white-space: pre-wrap;
+  background: var(--pulp);
+  padding: var(--space-3);
+  user-select: text;
+}
+.report-flow :is(code, .report-receipt) {
+  font: 500 var(--caption)/1.5 var(--mono);
+}
+.report-public {
+  border-top: 1px dashed;
+  padding-top: var(--space-3);
+}
+.report-flow .report-receipt {
+  display: block;
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  background: var(--pulp);
+  user-select: all;
+}
+.report-actions:has(> button:nth-child(4)) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.report-actions:has(> button:nth-child(4)) button {
+  padding: var(--space-2);
+  border-radius: var(--radius-sm);
+}
