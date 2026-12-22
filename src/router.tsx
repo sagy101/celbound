@@ -1,6 +1,7 @@
 import { ReloadButton } from "./ui/primitives/button";
 import { createRouter, useRouterState } from "@tanstack/react-router";
 import { routeTree } from "./routeTree.gen";
+import { fontRevealEvent } from "./ui/focus-visible";
 import { Icon } from "./ui/primitives/icon";
 
 const missingModule =
@@ -82,7 +83,12 @@ function trackRetryScroll(button: HTMLButtonElement, signal: AbortSignal) {
     else checkTouch();
     return top !== undefined;
   }
+  // Record the font correction before its queued scroll can look like a reader pan.
+  function afterFontReveal() {
+    if (top !== undefined) remember();
+  }
   button.addEventListener("focus", remember, { signal });
+  button.addEventListener(fontRevealEvent, afterFontReveal, { signal });
   window.addEventListener("scroll", checkScroll, { signal });
   return { remember, canReveal };
 }

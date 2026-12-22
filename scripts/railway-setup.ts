@@ -6,6 +6,9 @@ import { createInterface } from "node:readline/promises";
 import { Writable } from "node:stream";
 import pkg from "../package.json" with { type: "json" };
 
+const notice = `Guided Railway setup is in alpha, including upgrade and backup.
+A full live installation and restore from a newly configured R2 bucket still need testing.
+For your main library, use the manual instructions in docs/railway.md.`;
 const usage = `node scripts/railway-setup.ts [preview|install|upgrade|backup]
 Run from a reviewed Git tag. Preview creates no cloud resources.
 Run install again to resume. For upgrade, use the new tag's script after verifying a backup.
@@ -104,6 +107,7 @@ async function signIn() {
 async function main() {
   const [mode = "preview", ...extra] = process.argv.slice(2);
   if (mode === "--help") {
+    console.log(notice);
     console.log(usage);
     return;
   }
@@ -112,6 +116,7 @@ async function main() {
     !(mode === "preview" || mode === "install" || mode === "upgrade" || mode === "backup")
   )
     throw Error(usage);
+  console.warn(notice);
   await bootstrap();
   const { healthy, identify, withRelease } = await import("./railway-setup/release.ts");
   const release = identify(root);

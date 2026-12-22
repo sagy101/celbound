@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { testPassphrase, unlockHome } from "./app-fixture";
 
 test("a failed chapter read keeps navigation and can be retried after reconnecting", async ({
@@ -127,9 +127,19 @@ for (const extension of ["css", "js"]) {
 test.describe("mobile chapter reload", () => {
   test.use({ isMobile: true, hasTouch: true, viewport: { width: 360, height: 800 } });
 
-  test("Tab to Reload app keeps its focus ring visible through rotation at double text", async ({
-    page,
-  }) => {
+  async function holdRecoveryFont(page: Page) {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route("**/assets/zen-kaku-gothic-new-latin-700-*.woff2", async (route) => {
+      await held;
+      await route.continue();
+    });
+    return release;
+  }
+
+  async function checkRotation(page: Page, delayFont: boolean) {
     await unlockHome(page, testPassphrase());
     await expect(page.locator(".key-guide:enabled")).toBeAttached();
     await page.evaluate(() => {
@@ -139,6 +149,7 @@ test.describe("mobile chapter reload", () => {
       route.fulfill({ status: 404, body: "Old build removed" }),
     );
     const search = page.getByRole("link", { name: "Search", exact: true });
+    const releaseFont = delayFont ? await holdRecoveryFont(page) : undefined;
     await search.press("Enter");
     const reload = page.getByRole("button", { name: "Reload app" });
     await expect(reload).toBeVisible();
@@ -154,6 +165,22 @@ test.describe("mobile chapter reload", () => {
           : -1;
       });
     await page.keyboard.press("Tab");
+    if (releaseFont) {
+      // Separate native Tab scrolling from the font correction. Let both scroll
+      // events reach the page in portrait before rotating.
+      const before = await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        return { status: document.fonts.status, top: window.scrollY };
+      });
+      releaseFont();
+      expect(before.status).toBe("loading");
+      const after = await page.evaluate(async () => {
+        await document.fonts.ready;
+        await new Promise(requestAnimationFrame);
+        return window.scrollY;
+      });
+      expect(after).toBeGreaterThan(before.top);
+    }
     await expect.poll(clearance, { timeout: 1000 }).toBeGreaterThanOrEqual(0);
     await page.setViewportSize({ width: 800, height: 360 });
     await expect.poll(clearance, { timeout: 1000 }).toBeGreaterThanOrEqual(0);
@@ -165,5 +192,12 @@ test.describe("mobile chapter reload", () => {
     await page.evaluate(() => new Promise(requestAnimationFrame));
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
     await expect(reload).toBeFocused();
-  });
+  }
+
+  test("Tab to Reload app keeps its focus ring visible through rotation at double text", ({
+    page,
+  }) => checkRotation(page, false));
+
+  test("Tab to Reload app at double text survives rotation after a late font scroll", ({ page }) =>
+    checkRotation(page, true));
 });

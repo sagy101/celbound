@@ -61,7 +61,9 @@ Your phone and desktop share one server with a persistent SQLite library. To add
 | [Railway](./docs/railway.md)                         | [Hobby starts at $5](https://docs.railway.com/pricing) with $5 of usage included.                                                                                                                                 |
 | Optional extras                                      | [R2 backups](https://developers.cloudflare.com/r2/pricing/) can fit the free allowance. [Claude](https://platform.claude.com/docs/en/about-claude/pricing) bills by usage. Ordinary episode matching needs no AI. |
 
-[Guided Railway setup](./docs/railway.md#guided-install) · [Clean install](./docs/self-host.md#quick-start) · [Variables and secrets](./docs/self-host.md#variables-and-secrets) · [Cost examples](./docs/self-host.md#provider-costs)
+For Railway, we recommend [manual setup](./docs/railway.md#manual-install). The [guided installer](./docs/railway.md#guided-install) is in **alpha**.
+
+[Clean install](./docs/self-host.md#quick-start) · [Variables and secrets](./docs/self-host.md#variables-and-secrets) · [Cost examples](./docs/self-host.md#provider-costs)
 
 <a name="how-it-works"></a><a name="privacy"></a><a name="backups-and-recovery"></a>
 

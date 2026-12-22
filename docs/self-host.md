@@ -7,14 +7,14 @@ Choose one host for your library. Your phone and laptop connect to the same serv
 | Host                         | What you need                                                                                            | How you connect                                                                                 |
 | ---------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
 | [Docker Compose](compose.md) | A computer with a local Docker engine, BuildKit enabled and Compose 2.30 or newer                        | Localhost on that computer. For a phone, add a trusted HTTPS proxy and private access controls. |
-| [Railway](railway.md)        | A Railway account and hosting budget. Guided setup uses Git and pnpm. Manual setup uses the Railway CLI. | Railway provides an HTTPS domain. Guided setup creates the service and volume.                  |
+| [Railway](railway.md)        | A Railway account and budget. Manual setup uses the Railway CLI. The alpha installer uses Git and pnpm.  | Railway provides an HTTPS domain. The installer can create the service and volume.              |
 
 Both routes build from source. Use Bash and Node.js 24.24.0 on your computer. The first build downloads dependencies. Review [monthly costs](#provider-costs) before deploying.
 
 To add shows, get your own [TMDB API Read Access Token](#connect-the-catalog) and allow the server to reach the anime ID map on GitHub. You can unlock an empty library without catalog accounts.
 
-- **[Guided Railway setup](railway.md#guided-install).** Start in a clean checkout of a verified Git tag. The installer prepares the upload.
-- **[Compose](compose.md) or [manual Railway setup](railway.md#manual-install).** [Unpack the source](#unpack-the-source) and record its identity before building or uploading.
+- **Recommended for your library.** Choose [Compose](compose.md) or [manual Railway setup](railway.md#manual-install). [Unpack the source](#unpack-the-source) and record its identity before building or uploading.
+- **[Guided Railway setup](railway.md#guided-install) (alpha).** Try it on a disposable project from a verified Git tag. The installer still needs a full live installation and R2 restore test.
 - **Existing library.** Review [backups and recovery](#backups-and-recovery) before an upgrade.
 
 **Other Docker hosts are untested.** The first-install script supports Compose only. On another host, use the [local credential helper](railway.md#set-up-sign-in) to generate a fresh sign-in pair. Keep the default start command, persistent `/data` and one writer. Use a trusted HTTPS proxy forwarding to the container’s HTTP port 3000. Preserve the public host and request origin.
@@ -75,7 +75,7 @@ Use the generated `instance.env` for Compose or **Service → Variables** for Ra
 | --------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
 | Required sign-in pair | `APP_PASSPHRASE_HASH`, `SESSION_SECRET`                 | **Private.** Generate a fresh pair per install. Compose first install does this for you. Railway uses the local credential helper.    |
 | Container             | `DATA_DIR`, `PORT`                                      | Compose supplies `/data` and `3000`. Set both on Railway and mount the volume at `/data`.                                             |
-| Release               | `APP_VERSION`                                           | Guided Railway sets the verified tag. For a manual upload, update the label with each release. See [version labels](#version-labels). |
+| Release               | `APP_VERSION`                                           | Set the label on each manual upload. The alpha installer uses the verified tag. See [version labels](#version-labels).                |
 | Compose shell only    | `CELBOUND_ENV`, `COMPOSE_PROJECT_NAME`, `CELBOUND_PORT` | Absolute path to the private file, unique project name and unused host port. The default example uses `celbound` and `3000`.          |
 | Required to add shows | `TMDB_API_TOKEN`                                        | **Private.** Your TMDB read token enables remote search, adding shows and metadata updates. The anime ID map needs no key.            |
 

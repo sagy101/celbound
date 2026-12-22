@@ -14,7 +14,7 @@ function temporary(t: TestContext) {
   return dir;
 }
 
-void test("help and missing CLI work before any project dependency is installed", (t) => {
+void test("help and guided commands disclose alpha status before installing dependencies", (t) => {
   const root = temporary(t);
   for (const file of [
     "package.json",
@@ -35,9 +35,13 @@ void test("help and missing CLI work before any project dependency is installed"
   const help = run("--help");
   assert.equal(help.status, 0, help.stderr);
   assert.match(help.stdout, /preview/);
-  const missing = run("install");
-  assert.equal(missing.status, 1);
-  assert.match(missing.stderr, /interactive terminal|clean Git/);
+  assert.match(help.stdout, /alpha/i);
+  assert.match(help.stdout, /manual/i);
+  for (const mode of ["preview", "install", "upgrade", "backup"]) {
+    const missing = run(mode);
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /alpha[\s\S]*interactive terminal/i);
+  }
   assert.ok(!existsSync(join(root, "node_modules")));
 });
 

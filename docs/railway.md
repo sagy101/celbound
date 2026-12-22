@@ -1,12 +1,14 @@
 # Run Celbound on Railway
 
-Choose **[guided install](#guided-install)** for a new private project from a tagged release, or **[manual install](#manual-install)** for dashboard setup from an archive or clean export. Already running Celbound? [Upgrade the existing library](#upgrade-an-existing-library).
+We recommend **[manual install](#manual-install)** for your library. To try the **[guided installer](#guided-install) (alpha)**, start with a disposable project. Already running Celbound? [Upgrade the existing library](#upgrade-an-existing-library).
 
 You need a Railway account, Bash and Node.js 24.24.0 on your computer. Railway hosts a single writer and its persistent storage. The generated HTTPS domain is publicly reachable. Keep the passphrase private.
 
 **Before deploying**, set a budget for compute, network traffic, storage and backups. Review [current prices](https://docs.railway.com/pricing/plans) and the [monthly example](self-host.md#provider-costs). Optional providers can charge separately. Confirm your workspace offers [manual backups and schedules](#protect-the-library) before relying on them. Railway may require a Pro workspace. To add a show, you need permission to use TMDB and the [public anime ID map](https://github.com/Fribb/anime-lists), plus your own TMDB API Read Access Token.
 
 ## Guided install
+
+**Alpha.** The installer and its `upgrade` and `backup` commands still need a full live trial, including a restore from a newly configured R2 bucket. Keep your existing project and backups separate. Use a fresh test bucket if you try guided R2 setup.
 
 Use an interactive terminal on a POSIX system with Git, tar and pnpm 12.29.0. For R2 you also need curl 7.75 or newer with AWS SigV4 support. The installer needs permission to create and configure projects, services, volumes, variables, domains and deployments in your workspace.
 
@@ -137,7 +139,7 @@ Tracking works without any of these services. For AniList, MyAnimeList, Wikidata
 
 Choose a version and read the migration notes on [GitHub Releases](https://github.com/sagy101/celbound/releases). From RC10, [Settings → Updates](using-celbound.md#updates) can also show new releases. Finish edits and pause use. Record the current release, service, volume, a recent mark and the time of a verified pre-upgrade backup. Keep the old release and private settings. Check rollback compatibility and stop if you cannot verify recovery. Expect brief downtime.
 
-**Guided installation.** [Check the recorded installation](#before-a-guided-upgrade-or-backup) and [verify a newer tag](#verify-the-tag) in a fresh checkout. Run the new release’s commands.
+**Guided upgrade (alpha).** [Check the recorded installation](#before-a-guided-upgrade-or-backup) and [verify a newer tag](#verify-the-tag) in a fresh checkout. Run the new release’s commands.
 
 ```sh
 node scripts/railway-setup.ts preview &&
@@ -163,7 +165,7 @@ If an upgrade fails, stop edits. [Deployment rollback](https://docs.railway.com/
 
 Litestream can replicate SQLite changes to a dedicated private R2 bucket. Review [R2 costs](https://developers.cloudflare.com/r2/pricing/) and use a [bucket-scoped Object Read & Write key](https://developers.cloudflare.com/r2/api/tokens/). In Cloudflare, create a new empty bucket for this installation alone. Keep public access off. Restrict the key to this bucket and save both S3 credentials privately. Never supply a management token or account-wide key.
 
-**Guided setup.** Choose R2 at the install prompt. If you skipped it, [check the recorded installation](#before-a-guided-upgrade-or-backup) and run the following from a clean checkout of the currently deployed tag and commit.
+**Guided R2 setup (alpha).** Choose R2 at the install prompt. If you skipped it, [check the recorded installation](#before-a-guided-upgrade-or-backup) and run the following from a clean checkout of the currently deployed tag and commit.
 
 ```sh
 node scripts/railway-setup.ts backup
