@@ -36,7 +36,7 @@ function check(cases: Snapshot[], families?: typeof unrelated, training = develo
   );
 }
 
-it("prints only aggregates and rejects extra labels, a mismatched sample and public mappings", async () => {
+function splitFixture() {
   const confirmation = freeze([late]);
   const dir = mkdtempSync(join(tmpdir(), "split-check-"));
   onTestFinished(() => {
@@ -70,23 +70,32 @@ it("prints only aggregates and rejects extra labels, a mismatched sample and pub
     confirmation: confirmation.sha256,
     families: unrelated,
   };
-  const path = save("map", mapping);
+  return { run, save, mapping, path: save("map", mapping) };
+}
+
+it("prints only aggregates for a private split mapping", async () => {
+  const { run, path } = splitFixture();
   const result = run(path);
   expect(result.status, result.stderr).toBe(0);
   expect(result.stdout).not.toMatch(/Quiet|first|tmdbId|cutoff|events|501/);
   expect(z.json().parse(JSON.parse(result.stdout))).toEqual(await check([late], unrelated));
-  chmodSync(path, 0o644);
-  for (const file of [
-    path,
-    save("labels", { ...mapping, outcomes: [] }),
-    save("other", { ...mapping, confirmation: development.sha256 }),
-  ]) {
+});
+
+it.each(["public mapping", "extra labels", "mismatched sample"])(
+  "rejects an invalid split mapping (%s)",
+  (fault) => {
+    const { run, save, mapping, path } = splitFixture();
+    let file = path;
+    if (fault === "public mapping") chmodSync(path, 0o644);
+    if (fault === "extra labels") file = save("labels", { ...mapping, outcomes: [] });
+    if (fault === "mismatched sample")
+      file = save("other", { ...mapping, confirmation: development.sha256 });
     const failure = run(file);
     expect(failure.status).toBe(1);
     expect(failure.stderr).not.toMatch(/split-check-|Quiet|first|tmdbId/);
     expect(failure.stdout).toBe("");
-  }
-});
+  },
+);
 
 it("only reports separation after independent family coverage and a full development window", async () => {
   expect(await check([late])).toMatchObject({ status: "unresolved", missingFamilies: 24 });

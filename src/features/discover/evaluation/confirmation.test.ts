@@ -392,22 +392,23 @@ it("rejects a claim of future follow-up even after all editions have matured", a
   expect(result.stderr).not.toMatch(/private-confirmation|Quiet|tmdbId/);
 });
 
-it("rejects a capture before publication or finishing after the scoring clock", async () => {
-  const { run, map, families, capture, file, dir } = fixture(2);
-  const summary = await capture();
-  for (const started of [Date.UTC(2023, 0, 16), Date.now() - 1000]) {
+it.each(["before publication", "after the scoring clock", "missing labels", "missing actions"])(
+  "rejects an invalid capture time before reading outcomes (%s)",
+  async (fault) => {
+    const { run, map, families, capture, file, dir, outcomes } = fixture(2);
+    const summary = await capture();
+    const started = fault === "before publication" ? Date.UTC(2023, 0, 16) : Date.now() - 1000;
     file("draws/summary.json", { ...summary, started, elapsedMs: 86400000 });
-    const result = run(map(families));
+    let source: string | string[] = outcomes;
+    if (fault === "missing labels") source = join(dir, "missing");
+    if (fault === "missing actions") source = ["--actions", join(dir, "missing")];
+    const result = run(map(families), "--confirm-json", source);
     expect(result.status).toBe(1);
     expect(result.stdout).toBe("");
     expect(result.stderr).toContain("Capture");
     expect(result.stderr).not.toMatch(/private-confirmation|Quiet|tmdbId/);
-  }
-  const blocked = run(map(families), "--confirm-json", join(dir, "missing"));
-  expect(blocked.stderr).toContain("Capture");
-  const actions = run(map(families), "--confirm-json", ["--actions", join(dir, "missing")]);
-  expect(actions.stderr).toContain("Capture");
-});
+  },
+);
 
 it("includes skipped publications and accepts equality at every confirmation boundary", () => {
   const first = sample();
