@@ -1,8 +1,8 @@
 # Run Celbound on Railway
 
-Start with the self-hosting release, a Railway account, the [Railway CLI](https://docs.railway.com/cli) and Node.js 24.24.0. Use Bash for the shell commands. This guide sets up one private library behind an HTTPS sign-in. Railway hosts the service and its storage. Review [current prices](https://docs.railway.com/pricing/plans) for compute, network traffic and storage, including backups. Set a budget before deploying. For the first watch, you also need permission to use TMDB and the public anime ID map, plus your own TMDB API Read Access Token. Optional providers can charge separately.
+[Unpack and verify the source](self-host.md#unpack-the-source). Keep your source ID, installation label and clean release directory for recovery. You’ll also need a Railway account, the [Railway CLI](https://docs.railway.com/cli), Bash and Node.js 24.24.0. Railway hosts the service and its persistent storage behind an HTTPS sign-in.
 
-**Before you deploy**, check [backup availability](#protect-the-library) for your workspace. Railway may require a Pro workspace for manual backups and schedules.
+**Before deploying**, set a budget for compute, network traffic, storage and backups. Review [current prices](https://docs.railway.com/pricing/plans) and the [monthly example](self-host.md#provider-costs). Optional providers can charge separately. Confirm your workspace offers [manual backups and schedules](#protect-the-library) before relying on them. Railway may require a Pro workspace. To add a show, you need permission to use TMDB and the [public anime ID map](https://github.com/Fribb/anime-lists), plus your own TMDB API Read Access Token.
 
 ## Prepare the service
 
@@ -10,18 +10,18 @@ Start with the self-hosting release, a Railway account, the [Railway CLI](https:
 2. On the project canvas, right-click to add a [volume](https://docs.railway.com/volumes). Attach a new empty volume to this service at `/data`. Use one instance in one region. SQLite needs a single writer. Expect brief downtime during deployments.
 3. Use the following service settings. New services cannot opt into [legacy configuration files](https://docs.railway.com/config-as-code). Leave the config file path empty.
 
-| Setting | Value |
-| --- | --- |
-| Source root | Keep the default upload root. Leave the local folder name out of this setting. |
-| Build | Use the detected Dockerfile. Leave custom build, start and pre-deploy commands empty. |
-| [Health check](https://docs.railway.com/deployments/healthchecks) | `/health` with a 60-second timeout |
-| [Restart policy](https://docs.railway.com/deployments/restart-policy) | On Failure, maximum 5 retries |
+| Setting                                                               | Value                                                                                 |
+| --------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Source root                                                           | Keep the default upload root. Leave the local folder name out of this setting.        |
+| Build                                                                 | Use the detected Dockerfile. Leave custom build, start and pre-deploy commands empty. |
+| [Health check](https://docs.railway.com/deployments/healthchecks)     | `/health` with a 60-second timeout                                                    |
+| [Restart policy](https://docs.railway.com/deployments/restart-policy) | On Failure, maximum 5 retries                                                         |
 
 The supplied entrypoint sets volume ownership and starts the app as the `node` user. Migrations run on startup. The volume is unavailable during build and pre-deploy. A custom start command can bypass Litestream even if it launches the same app.
 
 ## Set up sign-in
 
-From the release root on your computer, choose a fresh private path outside the upload directory and any Git repository.
+From the release root on your computer, choose a fresh private path outside the upload directory and any Git repository. If its directory or any parent contains a `.git` entry or a `Dockerfile`, setup refuses the path.
 
 ```sh
 export CELBOUND_ENV="$HOME/.config/celbound/railway.env"
@@ -32,14 +32,12 @@ Wait for the helper to confirm that it created the instance file. **Stop on any 
 
 Read the file with a private editor. Never source it in a shell. In the service’s [Variables](https://docs.railway.com/variables) tab, add each value individually. Preserve every literal `$` in the hash. Seal sensitive values after saving a secure recovery copy. Railway cannot reveal sealed values later.
 
-| Variable | Value |
-| --- | --- |
-| `APP_PASSPHRASE_HASH`, `SESSION_SECRET` | Exact values from the generated file. Keep the sign-in passphrase off Railway. |
-| `DATA_DIR` | `/data` |
-| `PORT` | `3000` |
-| `APP_VERSION` | The publisher’s version or the installation label below. Update it with every upload. |
-
-If the publisher supplied no version, use your [source ID](../README.md#unpack-the-source) as the installation label. For a Git clone, upload a clean export and record its full commit hash. For a downloaded archive, use its full SHA-256 digest. Run `sha256sum source.tar` on your computer in the download directory, substituting the archive’s filename. Copy the 64 hexadecimal characters only. Compare with the publisher’s digest when available and stop on a mismatch. A local digest does not authenticate the publisher. Keep the label and matching source for recovery.
+| Variable                                | Value                                                                                                        |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `APP_PASSPHRASE_HASH`, `SESSION_SECRET` | Exact values from the generated file. Keep the sign-in passphrase off Railway.                               |
+| `DATA_DIR`                              | `/data`                                                                                                      |
+| `PORT`                                  | `3000`                                                                                                       |
+| `APP_VERSION`                           | The publisher’s version, or your recorded source ID if no version was supplied. Update it with every upload. |
 
 ## Deploy and verify
 
@@ -53,40 +51,31 @@ railway up --project "${PROJECT_ID:?}" --environment "${ENVIRONMENT:?}" --servic
 
 Cancel if the CLI offers to create a different project or service. Check the build log for Dockerfile detection. Under **Settings → Networking → Public Networking**, [generate a domain](https://docs.railway.com/networking/public-networking) targeting port 3000. Open its HTTPS address with `/health` appended. Expect HTTP 200, `status` equal to `ok` and the version you set. Health checks signal startup readiness. They cannot confirm persistent storage or detect a mislabeled upload.
 
-Open `/login` in a fresh browser profile. Enter your saved passphrase and choose **Unlock**. Open **Library** and confirm it is empty. If you see unfamiliar data, stop before making changes and inspect the service and volume.
+Use the same HTTPS address on your laptop and phone. Open `/login` in a fresh browser profile. Enter your saved passphrase and choose **Unlock**. Open **Library** and confirm it is empty. If you see unfamiliar data, stop before making changes and inspect the service and volume.
 
 ## Save a first episode
 
 The app starts without provider keys. Search and Add need outbound HTTPS access to TMDB at `api.themoviedb.org` and the public anime ID map at `raw.githubusercontent.com`. If the map is unavailable, the app may be unable to verify a series even with a valid token. You can leave AniList off.
 
-Set `TMDB_API_TOKEN` to your own [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application). Paste the token alone, without `Bearer`. Keep a secure recovery copy, seal the variable and deploy the change.
+Open **API** in your TMDB account settings and request access if needed. In **Service → Variables**, set `TMDB_API_TOKEN` to your own [TMDB API Read Access Token](https://developer.themoviedb.org/docs/authentication-application). Paste the token alone without quotes or `Bearer`. Keep a secure recovery copy, seal the variable and deploy the change. Check health and sign in again.
 
-In **Search**, choose **Add** beside a show whose first two regular episodes have already aired. Select **Nothing watched**, then **Add to library**. Open the show under **Library → Plan to watch**. After watching episode one, select the checkmark on the show page only if **Next episode** shows **S01E01**.
+In **Search**, type at least two characters. Choose **Add** beside a show whose first two regular episodes have already aired. Select **Nothing watched**, then **Add to library**. Open the show under **Library → Plan to watch**. After watching episode one, select the checkmark on the show page only if **Next episode** shows **S01E01**.
 
-If the watch button is missing or shows another episode, open the show’s **Episode guide**. Under **Season 1**, use the checkmark for episode **01** (**Mark S01E01 watched**).
-
-- If episode 1 isn’t listed, leave the other episodes unchanged and try another title.
-- If episode 1 says **Air date TBA**, verify the checkmark there. With only that mark, the show stays in **Plan to watch** and out of the **Up Next** queue.
+If the button is missing, shows another episode or the air date is unknown, [check the episode guide](self-host.md#check-your-first-watch) before marking anything.
 
 Refresh, then [restart the deployment](https://docs.railway.com/deployments/deployment-actions). Reopen **Episode guide** and confirm that episode 1 of **Season 1** is still checked.
 
-If **Search** says **No shows found**, try another spelling or title. Use **Retry search** if the catalog is unavailable.
+If **Search** says **No shows found**, try another spelling or title. If the catalog is unavailable, check the token and both outbound connections, then choose **Retry search**.
 
 ### Optional integrations
 
-Leave private measurement and evaluation options unset on a normal installation. See [variables and secrets](../README.md#variables-and-secrets).
+Tracking works without any of these services. For AniList, MyAnimeList, Wikidata and Claude, check the [optional variables and permissions](self-host.md#optional-connections) and [data shared](architecture.md#privacy). Add only the settings you need to **Service → Variables**, keep private copies, seal secrets and deploy together. [Paid shortcut setup](self-host.md#provider-costs) can incur charges even with Discover off. Leave private measurement and evaluation options unset.
 
-Review each provider’s terms and data use before enabling it. Existing watch tracking works without these integrations.
-
-- **AniList** is off by default. Only set `ANILIST_ENABLED=1` after confirming permission to use AniList for Discover recommendations and airing times.
-- **MyAnimeList** uses `MAL_CLIENT_ID` with AniList enabled. Set the app’s client ID alone, then check [scores](../README.md#scores-and-content-labels) on a visible Discover card and a saved season.
-- **Claude** uses `Claude_API_KEY` for Discover ranking and optional shortcut setup help. Setup requests can incur [separate charges](../README.md#provider-costs) even with Discover off.
-- **[My shortcuts](../README.md#my-shortcuts)** requires no new service variables. Add your links in Settings without redeploying. Opening Where to watch checks saved sites automatically by default. Disable **Look up shortcuts automatically** in Settings and save to make lookups manual. Shortcut diagnostics require separate opt-in.
-- **Direct series links** require a dedicated public HTTPS project contact in `WIKIDATA_CONTACT_URL`. See [Wikidata setup](wikidata.md). Without it, regional guides and supported episode searches remain available.
+[My shortcuts](using-celbound.md#my-shortcuts) requires no variables or redeployment. Add links in Settings. Opening **Where to watch** checks saved sites automatically by default. Disable **Look up shortcuts automatically** in Settings and save to check manually. Shortcut diagnostics require separate opt-in.
 
 ## Protect the library
 
-**Check your plan.** On Hobby, confirm that you can create and restore a snapshot before relying on it. If snapshots are unavailable, test an independent backup before upgrading. For a new installation, [local Docker Compose](../README.md#quick-start) supports [SQLite checkpoints](recovery.md#save-a-checkpoint). The Compose helper cannot back up a Railway volume.
+**Check your plan.** On Hobby, confirm that you can create and restore a snapshot before relying on it. If snapshots are unavailable, test an independent backup before upgrading. For a new installation, [local Docker Compose](compose.md) supports [SQLite checkpoints](recovery.md#save-a-checkpoint). The Compose helper cannot back up a Railway volume.
 
 - **Back up.** If available, enable a schedule in **Backups** and create a manual snapshot after the first mark. Confirm it completed and check its timestamp. [Railway backups](https://docs.railway.com/volumes/backups) restore within the same project and environment. Wiping the volume removes its backups.
 - **Upgrade.** Finish edits. Record the current release, volume, service, a recent mark and the time of a verified pre-upgrade backup. Keep the volume and sign-in values. Upload the clean new release to the same target with its version label. Reload open tabs, check the build and health, then verify the mark and any saved shortcuts after a restart.
@@ -102,7 +91,7 @@ If an upgrade fails, stop edits. [Deployment rollback](https://docs.railway.com/
 
 ### Optional off-site copy
 
-The image also supports Litestream replication to a dedicated private R2 bucket. Review [R2 costs](https://developers.cloudflare.com/r2/pricing/) and use a [bucket-scoped Object Read & Write key](https://developers.cloudflare.com/r2/api/tokens/). Start with an empty bucket. Set `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` together. Use the [R2 S3 endpoint](https://developers.cloudflare.com/r2/get-started/s3/) with no bucket suffix. A partial set prevents startup.
+The image also supports Litestream replication to a dedicated private R2 bucket. Review [R2 costs](https://developers.cloudflare.com/r2/pricing/) and use a [bucket-scoped Object Read & Write key](https://developers.cloudflare.com/r2/api/tokens/). Start with an empty bucket for this installation only. Set `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` together. Use the [R2 S3 endpoint](https://developers.cloudflare.com/r2/get-started/s3/) with no bucket suffix. A partial set prevents startup.
 
 After deploying those settings together, check the logs for Litestream errors. After a known change, confirm fresh objects under `tracktv/` in the intended bucket. A healthy app alone cannot confirm uploads. Keep a separately tested backup and treat replication as unverified until you see new objects. Only a restore can verify the backup contents.
 

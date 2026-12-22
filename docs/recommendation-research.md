@@ -39,7 +39,7 @@ Lookup and research are independent. Even with all research off, opening Where t
 
 Private readiness reports count historical lookups under `shortcutLookups`. The private export includes decisions and results in `events.jsonl`. In `analysis.json`, `shortcutDiagnostics` separates episode requests from series-only lookups and counts destinations and reasons. These results do not enter ranking inputs.
 
-Series IDs and timestamps can reveal your interests and routines. Research excludes search text, passwords, raw prompts, screenshots and streaming playback. Opening **Where to watch** can count as navigation, but names, addresses, templates, icons, page content and clicks on [personal shortcuts](../README.md#my-shortcuts) stay out of research. Research triggers no extra provider requests, paid experiments or automatic exports. Normal [provider requests and optional ranking](../README.md#privacy) still follow your installation settings.
+Series IDs and timestamps can reveal your interests and routines. Research excludes search text, passwords, raw prompts, screenshots and streaming playback. Opening **Where to watch** can count as navigation, but names, addresses, templates, icons, page content and clicks on [personal shortcuts](./using-celbound.md#my-shortcuts) stay out of research. Research triggers no extra provider requests, paid experiments or automatic exports. Normal [provider requests and optional ranking](./architecture.md#privacy) still follow your installation settings.
 
 ## Replaying seasonal rankings
 
@@ -63,6 +63,18 @@ Restore the database alone to a fresh data directory. Celbound clears research w
 A Discover card counts as viewed when at least half stays visible in the foreground for one second or you use a card control. A deliberate action can count as a view even with optional interaction details off.
 
 Analysis starts at the first recorded view per series in each period. It looks for an individual watch mark within 14 days and a second distinct episode within 30 days of that view. Prior library membership, conflicting evidence, gaps or too little follow-up can leave a result unknown. Stopping ends follow-up. Watch marks cannot establish playback, enjoyment or what caused a choice.
+
+### Try Discover with fictional data
+
+With Node.js 24.24.0 and pnpm 12.29.0, run `pnpm install --frozen-lockfile --ignore-scripts` in the source directory. Installation may download packages. After that, you can replay recommendations, compare ranking policies and score a simulated trial offline.
+
+```sh
+pnpm eval:discover --offline
+pnpm eval:discover --simulate
+pnpm eval:discover --trial-synthetic
+```
+
+Each report should show `"apiCalls": 0` and `"costUsd": 0`. You can run these examples without starting Celbound, connecting a library or providing an API key.
 
 ## Private reports for the installation owner
 
