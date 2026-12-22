@@ -4,7 +4,7 @@ Compare Discover picks with what you later added or marked watched. **Research s
 
 ## Upgrading a research library
 
-Existing choices carry over. Keep a verified backup before upgrading. **Use RC6 or later to read new records.** RC5 cannot read a seasonal ranking that used a verified MyAnimeList (MAL) score, even with provider details off. RC4 also lacks support for expanded rankings, themed pages and newer provider records. If you roll back the app, preserve your data and use a compatible reader on an isolated copy before exporting or analyzing it.
+Existing choices carry over. Keep a verified backup before upgrading. **Use RC9 or later to export shortcut decisions and results.** RC8 can preserve those records during rollback but cannot export them. Category supplements require RC8 or later. RC5 cannot read a seasonal ranking that used a verified MyAnimeList (MAL) score, even with provider details off. RC4 also lacks support for expanded rankings, themed pages and newer provider records. If you roll back the app, preserve your data and use a compatible reader on an isolated copy before exporting or analyzing it.
 
 ## How scores affect picks
 
@@ -31,7 +31,15 @@ Open **Settings → Recommendation research**. Choose **90 days** or **180 days*
 - **Include navigation and media** adds details such as preview and trailer choices, selected search result positions, availability results and which kinds of streaming links you selected. A trailer frame loading, timing out or reopening describes the embedded player. A frame can load an error page. Archive interactions require both options.
 - **Include provider details** can add titles, summaries, scores, vote counts and popularity from configured catalogs. For eligible seasonal picks it also saves the selection inputs, including genres, named traits, dated preferences and series mappings. A new ranking may use preferences from before enrollment, including after research deletion. Earlier preferences never count as new viewing activity. Seasonal and archive records can include a premiere date (sometimes just a year or month), explicit animation style tags and main studio IDs. Seasonal records may include staff IDs for original authors, series composition and scripts from the first 12 relevance-sorted credits. Missing credits or tags are unknown. Compare the premiere with the time of a view to measure age at exposure. These extra fields do not change the model request or taste weights. Archive details also require archive picks. Keep provider material private and follow the providers’ terms.
 
-Series IDs and timestamps can reveal your interests and routines. Research excludes search text, passwords, raw prompts, screenshots and streaming playback. Opening **Where to watch** can count as navigation, but [personal shortcuts](../README.md#my-shortcuts) and their clicks stay out of research. Research triggers no extra provider requests, paid experiments or automatic exports. Normal [provider requests and optional ranking](../README.md#privacy) still follow your installation settings.
+- **Include shortcut diagnostics** is a separate, initially unchecked choice. Each eligible lookup can record the series ID, season and episode when known, search method, number of pages requested, evidence flags, destination type and fallback reason. It measures the link found, never whether you opened it or watched anything.
+
+Existing participants see **Research options changed** until they make a choice. **Review changes** opens Settings without granting permission. **Keep current settings** dismisses the notice and leaves diagnostics off. Change **Shortcut diagnostics** later in Settings. Neither decision extends collection or changes other permissions. Turning it off stops new records, including lookups still running. Earlier records follow the existing expiry and erasure rules.
+
+Lookup and research are independent. Even with all research off, opening Where to watch can share a title and episode details with saved sites. Disable **Look up shortcuts automatically** in Settings and save to check only on request.
+
+Private readiness reports count historical lookups under `shortcutLookups`. The private export includes decisions and results in `events.jsonl`. In `analysis.json`, `shortcutDiagnostics` separates episode requests from series-only lookups and counts destinations and reasons. These results do not enter ranking inputs.
+
+Series IDs and timestamps can reveal your interests and routines. Research excludes search text, passwords, raw prompts, screenshots and streaming playback. Opening **Where to watch** can count as navigation, but names, addresses, templates, icons, page content and clicks on [personal shortcuts](../README.md#my-shortcuts) stay out of research. Research triggers no extra provider requests, paid experiments or automatic exports. Normal [provider requests and optional ranking](../README.md#privacy) still follow your installation settings.
 
 ## Replaying seasonal rankings
 

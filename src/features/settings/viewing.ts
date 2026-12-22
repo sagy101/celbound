@@ -18,6 +18,7 @@ interface Viewing {
   resolveSeries?: (id: number) => Promise<Partial<Record<number, string>>>;
   services: number[];
   shortcuts?: Shortcut[] | undefined;
+  autoLookup?: boolean | undefined;
   hasShortcuts?: boolean | undefined;
   shortcutRevision?: number;
   shortcutsLoading?: boolean;

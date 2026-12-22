@@ -4,7 +4,12 @@ import { randomInt, randomUUID } from "node:crypto";
 import { dirname } from "node:path";
 import { getDatabase } from "../../db/client";
 import { bindingPath, matchesBinding, rotateBinding } from "./binding";
-import { checkRatingConsent, researchEvent, type Payload } from "./events";
+import {
+  clearShortcutDecision,
+  saveShortcutDecision,
+  shortcutDecision,
+} from "./shortcut-consent.server";
+import { checkRatingConsent, researchEvent, type ResearchEvent, type Payload } from "./events";
 import {
   researchControl,
   researchChange,
@@ -15,6 +20,7 @@ import {
 } from "./model";
 
 type DB = ReturnType<typeof getDatabase>;
+type Period = ResearchControl["intervals"][number];
 const key = "research/control";
 const day = 86400000;
 const diagnostic =
@@ -91,6 +97,7 @@ export function sweepResearch(db = getDatabase()) {
       }
       const now = Date.now();
       if (!state) {
+        clearShortcutDecision(db);
         if (existsSync(bindingPath(dirname(db.$client.name)))) {
           resetRestored(db);
         } else if (
@@ -120,6 +127,7 @@ export function sweepResearch(db = getDatabase()) {
         state.intervals = state.intervals.filter((p) => p.expiresAt > now);
         rotate(db, state);
       }
+      clearShortcutDecision(db, state.intervals.find((p) => p.until === null)?.id);
       purgeUnbound(db, state);
     })
     .immediate();
@@ -150,11 +158,14 @@ function status(db: DB, state: ResearchControl | null): ResearchStatus {
     )
     .get(now - 14 * day, now - 30 * day, current?.id ?? null, now);
   if (!stats) throw Error("Missing research summary");
+  const decision = current && shortcutDecision(db, current);
   const expected = intervals.reduce((n, p) => n + p.count, 0);
   return {
     ...stats,
     revision: state?.revision ?? 0,
     active: !!current,
+    shortcutDiagnostics: !!decision,
+    shortcutReviewPending: decision === null,
     archive: current?.archive ?? false,
     interactions: current?.interactions ?? false,
     providers: current?.providers ?? false,
@@ -164,6 +175,18 @@ function status(db: DB, state: ResearchControl | null): ResearchStatus {
     gaps: intervals.reduce((n, p) => n + p.gaps, Math.abs(expected - stats.count)),
   };
 }
+export function pendingShortcutReview(db = getDatabase()): number | null | "unavailable" {
+  try {
+    const state = load(db);
+    if (!state || !bound(db, state)) return null;
+    const current = allowed(state, "library");
+    return current && shortcutDecision(db, current) === null ? state.revision : null;
+  } catch (error) {
+    console.error("Shortcut review unavailable. Check private storage.");
+    return error instanceof SyntaxError || error instanceof ZodError ? null : "unavailable";
+  }
+}
+
 export function researchStatus(db = getDatabase()) {
   return db.$client
     .transaction(() => {
@@ -186,15 +209,20 @@ export function changeResearch(input: ResearchChange, db = getDatabase()) {
       if (
         state.revision !== data.revision ||
         (data.action === "start" && current) ||
-        (data.action === "stop" && !current)
+        ((data.action === "stop" || data.action === "shortcuts") && !current)
       )
         throw Error("Research settings changed. Reload and try again.");
       const now = Date.now();
       if (data.action === "delete") erase(db, state);
-      else {
+      else if (data.action === "shortcuts" && current) {
+        if (now < current.since || now >= current.expiresAt)
+          throw Error("Research settings changed. Reload and try again.");
+        decideShortcut(db, state, current, data.shortcutDiagnostics, now);
+        rotate(db, state);
+      } else {
         clearDiagnostics(db);
         if (data.action === "start") {
-          state.intervals.push({
+          const period: Period = {
             id: randomUUID(),
             since: now,
             until: null,
@@ -211,8 +239,14 @@ export function changeResearch(input: ResearchChange, db = getDatabase()) {
             count: 0,
             bytes: 0,
             gaps: 0,
-          });
-        } else if (current) current.until = Math.max(current.since, now);
+          };
+          state.intervals.push(period);
+          if (data.shortcutDiagnostics !== undefined)
+            decideShortcut(db, state, period, data.shortcutDiagnostics, now);
+        } else if (current) {
+          current.until = Math.max(current.since, now);
+          clearShortcutDecision(db);
+        }
         rotate(db, state);
       }
       return status(db, state);
@@ -263,11 +297,56 @@ export function researchGap(db = getDatabase()) {
   }
 }
 
+function append(db: DB, state: ResearchControl, period: Period, event: ResearchEvent) {
+  const value = JSON.stringify(event);
+  const bytes = Buffer.byteLength(value);
+  const retained = state.intervals.reduce((n, p) => n + (p.bytes ?? 0), 0);
+  if (bytes > 2 * 1024 * 1024 || retained + bytes > 128 * 1024 * 1024 || period.count >= 50000) {
+    // Keep withdrawal available even if its audit event no longer fits.
+    if (event.payload.kind === "shortcut-consent" && !event.payload.enabled) {
+      period.gaps++;
+      return;
+    }
+    throw Error("Research storage limit");
+  }
+  db.$client
+    .prepare("INSERT INTO kv(key,value) VALUES(?,?)")
+    .run("research/event/" + event.id, value);
+  period.count++;
+  period.bytes = (period.bytes ?? 0) + bytes;
+}
+
+function decideShortcut(
+  db: DB,
+  state: ResearchControl,
+  period: Period,
+  enabled: boolean,
+  at: number,
+) {
+  const previous = shortcutDecision(db, period);
+  if (enabled === !!previous && previous !== null) return;
+  // The initial decline is private settings state. Only a grant and its
+  // withdrawal need ordered boundaries for a future export.
+  let id: string | undefined;
+  if (enabled || previous) {
+    id = randomUUID();
+    append(db, state, period, {
+      version: 1,
+      id,
+      at,
+      interval: period.id,
+      scope: "library",
+      payload: { kind: "shortcut-consent", enabled },
+    });
+  }
+  saveShortcutDecision(db, period.id, enabled ? id : undefined);
+}
+
 // Isolate optional observations in a savepoint when the caller owns the transaction.
 export function record(
   scope: Scope,
   make: () => Payload | null,
-  expected?: string | null,
+  expected?: string | null | { shortcutGrant: string },
   db = getDatabase(),
 ) {
   if (expected === null) return;
@@ -277,9 +356,16 @@ export function record(
         const state = load(db);
         if (!state || !bound(db, state)) return;
         const period = allowed(state, scope);
-        if (!period || (expected !== undefined && period.id !== expected)) return;
+        if (!period || (typeof expected === "string" && period.id !== expected)) return;
         const payload = make();
-        if (!payload) return;
+        if (!payload || payload.kind === "shortcut-consent") return;
+        if (
+          payload.kind === "shortcut" &&
+          (typeof expected !== "object" ||
+            !expected.shortcutGrant ||
+            expected.shortcutGrant !== shortcutDecision(db, period))
+        )
+          return;
         if ("section" in payload && payload.section === "archive" && !period.archive) return;
         const event = researchEvent.parse({
           version: 1,
@@ -291,20 +377,7 @@ export function record(
         });
         if (event.at < period.since || event.at >= period.expiresAt) return;
         checkRatingConsent(event, period.since);
-        const value = JSON.stringify(event);
-        const bytes = Buffer.byteLength(value);
-        const retained = state.intervals.reduce((n, p) => n + (p.bytes ?? 0), 0);
-        if (
-          bytes > 2 * 1024 * 1024 ||
-          retained + bytes > 128 * 1024 * 1024 ||
-          period.count >= 50000
-        )
-          throw Error("Research storage limit");
-        db.$client
-          .prepare("INSERT INTO kv(key,value) VALUES(?,?)")
-          .run("research/event/" + event.id, value);
-        period.count++;
-        period.bytes = (period.bytes ?? 0) + bytes;
+        append(db, state, period, event);
         save(db, state);
         return true;
       })

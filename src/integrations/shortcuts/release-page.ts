@@ -5,6 +5,7 @@ import { normalized, trustedTitles, identifyEpisode, type Listing } from "./epis
 import { conflictingSelector, safeLink, episodeSelector } from "./episode-url";
 
 export interface Release {
+  original?: true;
   href: string;
   title: string;
 }
@@ -13,6 +14,8 @@ export interface Anchor {
   url: string;
   heading?: string;
   example?: boolean;
+  hidden?: boolean;
+  active?: boolean;
 }
 export interface Evidence {
   anchors: Anchor[];

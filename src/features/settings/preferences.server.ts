@@ -7,8 +7,11 @@ import { emptyPreferences, preferencesSchema, type Preferences } from "./prefere
 
 const key = "settings.viewing";
 const shortcutKey = "settings.shortcuts";
-// Older releases strictly parse the viewing record. Keep its shape unchanged.
-const stored = preferencesSchema.omit({ shortcuts: true }).extend({ revision: z.int().positive() });
+const lookupKey = "settings.autoLookup";
+// Older releases strictly parse both the viewing and shortcut records.
+const stored = preferencesSchema
+  .omit({ shortcuts: true, autoLookup: true })
+  .extend({ revision: z.int().positive() });
 const privateRecord = z.strictObject({ version: z.literal(1), shortcuts: shortcutsSchema });
 type Reader = Pick<ReturnType<typeof getDatabase>, "select">;
 
@@ -30,16 +33,18 @@ export function shortcutStatus(db: Reader = getDatabase()) {
 }
 
 export function getPreferences(db: Reader = getDatabase()): Preferences {
-  // One snapshot for both records, even during a save on another device.
+  // One snapshot for all records, even during a save on another device.
   const rows = db
     .select()
     .from(kv)
-    .where(inArray(kv.key, [key, shortcutKey]))
+    .where(inArray(kv.key, [key, shortcutKey, lookupKey]))
     .all();
   if (!rows.length) return { ...emptyPreferences, services: [] };
   const row = rows.find((entry) => entry.key === key);
   if (!row) throw Error("Missing viewing revision");
-  const viewing = stored.parse(JSON.parse(row.value));
+  const viewing: Preferences = stored.parse(JSON.parse(row.value));
+  const setting = rows.find((entry) => entry.key === lookupKey);
+  if (setting) viewing.autoLookup = z.boolean().parse(JSON.parse(setting.value));
   const record = rows.find((entry) => entry.key === shortcutKey);
   if (!record) return viewing;
   try {
@@ -57,7 +62,7 @@ export function setPreferences(next: Preferences, db = getDatabase()) {
       if (next.revision !== current.revision) return { saved: false, preferences: current };
 
       // Even clearing all choices must invalidate open editors on other devices.
-      const { shortcuts, ...regional } = next;
+      const { shortcuts, autoLookup, ...regional } = next;
       const viewing = stored.parse({ ...regional, revision: current.revision + 1 });
       function put(key: string, value: string) {
         tx.insert(kv)
@@ -66,7 +71,8 @@ export function setPreferences(next: Preferences, db = getDatabase()) {
           .run();
       }
       put(key, JSON.stringify(viewing));
-      // A legacy client may omit shortcuts. Only an explicit empty list clears them.
+      // Legacy clients omit newer fields. Preserve the saved choices on omission.
+      if (autoLookup !== undefined) put(lookupKey, JSON.stringify(z.boolean().parse(autoLookup)));
       if (shortcuts !== undefined) {
         const record = privateRecord.parse({ version: 1, shortcuts });
         if (record.shortcuts.length) put(shortcutKey, JSON.stringify(record));

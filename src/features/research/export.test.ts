@@ -497,3 +497,141 @@ it("keeps provider text private and requires an explicit provider grant on both 
   expect(summary.stdout + summary.stderr + result.stdout + result.stderr).not.toMatch(privateText);
   expect(readFileSync(join(output, "events.jsonl"), "utf8")).toContain(synopsis);
 });
+
+const consent = { kind: "shortcut-consent", enabled: true } as const;
+const declined = { ...consent, enabled: false };
+const lookup = {
+  kind: "shortcut",
+  showId: 798346,
+  season: 2,
+  episode: 14,
+  destination: "series",
+  evidence: {
+    method: "title",
+    reads: 3,
+    aliasTried: false,
+    episodeLink: true,
+    selectorTried: true,
+    seriesConfirmed: true,
+    episodeConfirmed: false,
+    reason: "unverified-episode",
+  },
+} as const;
+
+function shortcuts(...entries: { payload: object; offset?: number; scope?: string }[]) {
+  const context = observed();
+  const { db, period, second } = context;
+  db.prepare(
+    "UPDATE kv SET value=json_set(value,'$.intervals[0].count',?) WHERE key='research/control'",
+  ).run(period.count + entries.length);
+  const insert = db.prepare("INSERT INTO kv VALUES(?,?)");
+  for (const [index, { payload, offset, scope }] of entries.entries()) {
+    const id = randomUUID();
+    const at = period.since + (offset ?? index + 2);
+    const event = { ...second, id, payload, at, scope: scope ?? "library" };
+    insert.run("research/event/" + id, JSON.stringify(event));
+  }
+  return context;
+}
+
+it("keeps shortcut results private and counts episode fallbacks separately from series lookups", () => {
+  const { root, output } = shortcuts(
+    { payload: consent },
+    { payload: lookup },
+    { payload: declined },
+    { payload: consent },
+    {
+      payload: {
+        ...lookup,
+        destination: "episode",
+        evidence: { ...lookup.evidence, reason: "episode", episodeConfirmed: true },
+      },
+    },
+    {
+      payload: {
+        kind: "shortcut",
+        showId: lookup.showId,
+        destination: "series",
+        evidence: {
+          ...lookup.evidence,
+          reason: "series",
+          episodeLink: false,
+          selectorTried: false,
+        },
+      },
+    },
+    { payload: declined },
+  );
+  const summary = run("readiness", root);
+  expect(summary.status, summary.stderr).toBe(0);
+  expect(JSON.parse(summary.stdout)).toMatchObject({ intervals: [{ shortcutLookups: 3 }] });
+  const result = run("export", root, output);
+  expect(result.status, result.stderr).toBe(0);
+  expect(summary.stdout + result.stdout).not.toMatch(/"showId"|unverified-episode/);
+  const rows = readFileSync(join(output, "events.jsonl"), "utf8").trim().split("\n");
+  expect(JSON.parse(rows[3] ?? "")).toMatchObject({ payload: lookup });
+  expect(JSON.parse(readFileSync(join(output, "analysis.json"), "utf8"))).toMatchObject([
+    {
+      shortcutDiagnostics: {
+        episodes: {
+          destinations: { series: 1, episode: 1 },
+          reasons: { "unverified-episode": 1, episode: 1 },
+        },
+        series: { destinations: { series: 1 }, reasons: { series: 1 } },
+      },
+    },
+  ]);
+});
+
+it.each([
+  ["no decision", [{ payload: lookup }]],
+  [
+    "later opt-in at the same time",
+    [
+      { payload: lookup, offset: 2 },
+      { payload: consent, offset: 2 },
+    ],
+  ],
+  ["withdrawn opt-in", [{ payload: consent }, { payload: declined }, { payload: lookup }]],
+  ["backdated result", [{ payload: consent, offset: 5 }, { payload: lookup }]],
+  ["wrong consent scope", [{ payload: consent, scope: "interactions" }, { payload: lookup }]],
+  ["wrong result scope", [{ payload: consent }, { payload: lookup, scope: "interactions" }]],
+  ["malformed decision", [{ payload: { ...consent, enabled: "yes" } }, { payload: lookup }]],
+] as const)("rejects shortcut diagnostics with %s before readiness and export", (_, entries) => {
+  const { root, output } = shortcuts(...entries);
+  expect(run("readiness", root).status).toBe(1);
+  expect(run("export", root, output).status).toBe(1);
+  expect(existsSync(output)).toBe(false);
+});
+
+it("keeps shortcut permission within its own research period", () => {
+  const { root, output, period, db, binding, second } = shortcuts({ payload: consent });
+  const since = period.since + 20 * 86400000;
+  const next = {
+    ...period,
+    since,
+    id: randomUUID(),
+    count: 1,
+    until: null,
+    expiresAt: since + 90 * 86400000,
+  };
+  const event = { ...second, id: randomUUID(), at: since, interval: next.id, payload: lookup };
+  db.prepare("UPDATE kv SET value=? WHERE key='research/control'").run(
+    JSON.stringify({ revision: 3, binding, intervals: [{ ...period, count: 3 }, next] }),
+  );
+  db.prepare("INSERT INTO kv VALUES(?,?)").run("research/event/" + event.id, JSON.stringify(event));
+  expect(run("readiness", root).status).toBe(1);
+  expect(run("export", root, output).status).toBe(1);
+  expect(existsSync(output)).toBe(false);
+});
+
+it("rejects shortcut details outside the closed export schema without echoing them", () => {
+  const { root, output } = shortcuts(
+    { payload: consent },
+    { payload: { ...lookup, site: "private-site-value" } },
+  );
+  const result = run("export", root, output);
+  expect(result.status).toBe(1);
+  expect(result.stdout + result.stderr).not.toContain("private-site-value");
+  expect(existsSync(output)).toBe(false);
+});

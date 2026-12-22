@@ -18,6 +18,7 @@ it.each([
   { services: [8, 8] },
   { services: [3.5] },
   { services: ["8"] },
+  { autoLookup: "false" },
   { revision: -1 },
   { revision: Number.MAX_SAFE_INTEGER + 1 },
   { latitude: 35, longitude: 139 },

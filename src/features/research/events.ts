@@ -1,5 +1,6 @@
 import { replayEvent } from "./replay-event.ts";
 import { providerEvent } from "./provider-event.ts";
+import { shortcutConsent, shortcutEvent } from "./shortcut-event.ts";
 import { searchEvent } from "./search-event.ts";
 import { streamingEvent } from "./streaming-event.ts";
 import { z } from "zod";
@@ -14,6 +15,8 @@ const payload = z.union([
   actionsEvent,
   exposureEvent,
   rankingEvent,
+  shortcutConsent,
+  shortcutEvent,
   searchEvent,
   streamingEvent,
   providerEvent,
@@ -42,6 +45,8 @@ export function acceptsScope({
       return scope === "interactions";
     case "ranking":
       return scope === "seasonal";
+    case "shortcut":
+    case "shortcut-consent":
     case "tracking":
       return scope === "library";
     case "actions":

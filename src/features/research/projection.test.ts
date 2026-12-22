@@ -270,6 +270,8 @@ it("freezes the first twenty distinct ordered inputs without opening outcomes or
   for (const row of rows.toReversed()) add(row, row !== rows.at(-1));
   add(await edition(1, 5.5));
   // An invalid outcome must be invisible to projection, including its validation path.
+  write({ kind: "shortcut-consent", enabled: true }, start + 225, "library");
+  write({ kind: "shortcut", private: "withheld outcome" }, start + 230, "library");
   write({ kind: "actions", private: "withheld outcome" }, start + 250, "library");
   write({ kind: "exposure", section: "picks", observation: { type: 17 } }, start + 300, "seasonal");
   const result = run(start, true);

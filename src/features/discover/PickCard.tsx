@@ -2,6 +2,7 @@ import { isNavigationClick } from "../../ui/navigation-click";
 import { ShelfMark } from "../../ui/primitives/shelf-mark";
 import { Icon } from "../../ui/primitives/icon";
 import { PickNote } from "./PickNote";
+import { NudityNotice } from "../preview/NudityNotice";
 import { ReleaseRating, type ReadRating, type SubscribeRating } from "../preview/ReleaseRating";
 import { previewHref } from "../preview/use-preview";
 import { observe, type OnView } from "./measurement/observe";
@@ -204,15 +205,18 @@ export function PickCard({
         </h3>
         {!card.wildcard && note}
         {facts && <p className="discover-facts">{facts}</p>}
-        <ReleaseRating
-          card
-          animeId={card.id}
-          tmdbId={card.tmdbId}
-          ratingKey={card.ratingKey}
-          read={rate}
-          subscribe={subscribe}
-          score={card.score}
-        />
+        <div className="discover-rating">
+          <ReleaseRating
+            card
+            animeId={card.id}
+            tmdbId={card.tmdbId}
+            ratingKey={card.ratingKey}
+            read={rate}
+            subscribe={subscribe}
+            score={card.score}
+          />
+          {card.nudity && <NudityNotice />}
+        </div>
         {lookup ? (
           <WhereToWatch id={card.tmdbId} title={card.title} load={lookup} providers={providers} />
         ) : (

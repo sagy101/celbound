@@ -1,4 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
+import { matchEpisode } from "./match";
 import { featuredEpisode } from "./featured";
 import { readPublic } from "./http";
 
@@ -116,8 +117,6 @@ it.each([
   [address, detail.replace("Brass Fern", "Brass Fern II")],
   [address, detail.replace(play, "/other")],
   [address, detail + '<a href="https://www.themoviedb.org/tv/99">TMDB</a>'],
-  [previous, active(5)],
-  [previous, active(4).replace(address, "/other")],
 ])("requires release and selection evidence at every step (%#)", async (path, html) => {
   responses.set(path, html);
   expect(await featuredEpisode(service, { ...target, episode: 4 }, signal)).toBeNull();
@@ -141,3 +140,67 @@ it("keeps a published selector verbatim when the requested episode is already se
   expect(result?.links[0]?.href).toBe(origin + padded);
   expect(requests()).toContain(result?.links[0]?.href);
 });
+
+it.each([active(5), active(4).replace(address, "/other"), undefined])(
+  "keeps only the confirmed series when the adjacent episode is unverified (%#)",
+  async (html) => {
+    if (html) responses.set(previous, html);
+    else responses.delete(previous);
+    const observe = vi.fn();
+    expect(await matchEpisode(service, { ...target, episode: 4 }, signal, observe)).toEqual({
+      kind: "series",
+      links: [{ href: origin + address, label: target.title }],
+    });
+    expect(requests()).toEqual(["/", watch, address, previous].map((path) => origin + path));
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(observe).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: "featured",
+        reads: 4,
+        selectorTried: true,
+        seriesConfirmed: true,
+        episodeConfirmed: false,
+        reason: html ? "unverified-episode" : "no-response",
+      }),
+    );
+  },
+);
+
+it.each(["timeout", "cancel"])(
+  "handles %s while checking the adjacent episode after verifying its series",
+  async (reason) => {
+    const caller = new AbortController();
+    const deadline = new AbortController();
+    const read = vi.mocked(readPublic).getMockImplementation();
+    if (!read) throw Error("Missing fixture reader");
+    vi.mocked(readPublic).mockImplementation((url, signal, kind) => {
+      if (url === origin + previous) (reason === "cancel" ? caller : deadline).abort();
+      // Even a valid response arriving after the deadline must be discarded.
+      return read(url, signal, kind);
+    });
+    const observe = vi.fn();
+    const timer = vi.spyOn(AbortSignal, "timeout").mockReturnValue(deadline.signal);
+    try {
+      const result = await matchEpisode(service, { ...target, episode: 4 }, caller.signal, observe);
+      expect(requests()).toEqual(["/", watch, address, previous].map((path) => origin + path));
+      if (reason === "cancel") {
+        expect(result).toBeNull();
+        expect(observe).not.toHaveBeenCalled();
+      } else {
+        expect(result).toEqual({
+          kind: "series",
+          links: [{ href: origin + address, label: target.title }],
+        });
+        expect(observe).toHaveBeenCalledWith(
+          expect.objectContaining({
+            seriesConfirmed: true,
+            episodeConfirmed: false,
+            reason: "timeout",
+          }),
+        );
+      }
+    } finally {
+      timer.mockRestore();
+    }
+  },
+);

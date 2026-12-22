@@ -25,6 +25,13 @@ vi.mock("../features/show/show-edition-command", () => ({ readShowEdition: vi.fn
 vi.mock("../features/show/undo-tab", () => ({ undoHeaders: vi.fn() }));
 vi.mock("../features/streaming/commands", () => ({ whereToWatch: vi.fn() }));
 
+const findEpisode = vi.hoisted(() =>
+  vi
+    .fn<typeof import("../features/shortcuts/commands").findEpisode>()
+    .mockResolvedValue({ kind: "search", links: [] }),
+);
+vi.mock("../features/shortcuts/commands", () => ({ findEpisode }));
+
 const sheet = page.getByRole("dialog");
 const search = sheet.getByRole("link", { name: /Search Google/ });
 const title = "River Station";
@@ -36,6 +43,7 @@ let cleanup: () => void;
 afterEach(() => {
   cleanup();
   vi.mocked(readShowEdition).mockReset();
+  findEpisode.mockClear();
 });
 
 function visit(catalogConfigured = true, shortcutRevision = 1, editionEnabled = false) {
@@ -344,10 +352,11 @@ it("keeps shortcuts in Show and its seasons without querying an unconfigured cat
   refresh(guide);
   await expect.element(showButton).toBeVisible();
   await seasonButton.click();
-  await expect.element(sheet.getByRole("link", { name: "Open Moon homepage" })).toBeVisible();
   await expect.element(search).toHaveAccessibleName("Search Google for S01E01 on Moon");
   await picker.selectOptions("3");
   await expect.element(search).toHaveAccessibleName("Search Google for S01E03 on Moon");
+  expect(sheet.getByRole("link").elements()).toHaveLength(1);
+  expect(findEpisode.mock.calls.map(([, target]) => target.episode)).toEqual([1, 3]);
   expect(new URL(search.element().getAttribute("href") ?? "").searchParams.get("q")).toContain(
     '"season 1" "episode 3"',
   );

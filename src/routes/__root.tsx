@@ -6,6 +6,8 @@ import {
   whereToWatchSeason,
 } from "../features/streaming/commands";
 import { useDirectoryActivity, ViewingContext } from "../features/settings/viewing";
+import { ResearchNotice } from "../features/settings/ResearchNotice";
+import { ShortcutReviewContext } from "../features/settings/shortcut-review";
 import { SettingsSheet } from "../features/settings/SettingsSheet";
 import { useViewingPreferences } from "../features/settings/use-viewing-preferences";
 import { AddFeedback } from "../features/search/add-feedback";
@@ -30,6 +32,7 @@ import stylesheet from "../ui/tokens.css?url";
 declare module "@tanstack/react-router" {
   interface HistoryState {
     viewingSettings?: string;
+    reviewShortcuts?: boolean;
   }
 }
 export const Route = createRootRoute({
@@ -73,12 +76,18 @@ function RootComponent() {
   });
   const viewingActive = path !== "/login" && (directory || standalone || opened);
   const account = useViewingPreferences(viewingActive);
+  const reviewing = useRouterState({
+    select: ({ location }) => location.state.reviewShortcuts === true,
+  });
   function openSettings() {
+    showSettings(false);
+  }
+  function showSettings(reviewShortcuts: boolean) {
     if (opened || standalone) return;
     // One history entry above the chapter. Preserve the story hash and mounted sheet.
     void router.navigate({
       href: router.history.location.href,
-      state: { viewingSettings: entry },
+      state: { viewingSettings: entry, reviewShortcuts },
       resetScroll: false,
       hashScrollIntoView: false,
     });
@@ -93,6 +102,7 @@ function RootComponent() {
     country: account.preferences.country ?? account.deviceCountry,
     services: account.preferences.services,
     shortcuts: account.preferences.shortcuts,
+    autoLookup: account.preferences.autoLookup,
     shortcutRevision: account.preferences.revision,
     shortcutsLoading: account.shortcutsLoading,
     hasShortcuts: account.preferences.revision
@@ -133,6 +143,13 @@ function RootComponent() {
           date={date}
           shortcuts={<Navigation notice={notice} />}
         >
+          {path !== "/login" && !standalone && !opened && (
+            <ResearchNotice
+              review={() => {
+                showSettings(true);
+              }}
+            />
+          )}
           <WatchFeedback chapter={path}>
             <EntryMemory entry={visit ?? entry}>
               <AddFeedback entry={entry}>
@@ -141,7 +158,9 @@ function RootComponent() {
             </EntryMemory>
           </WatchFeedback>
           {path !== "/login" && (standalone || opened) && (
-            <SettingsSheet account={account} standalone={standalone} appVersion={appVersion} />
+            <ShortcutReviewContext value={reviewing}>
+              <SettingsSheet account={account} standalone={standalone} appVersion={appVersion} />
+            </ShortcutReviewContext>
           )}
         </Shell>
       </ViewingContext>

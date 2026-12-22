@@ -13,6 +13,7 @@ import {
   researchEvent,
   type ResearchEvent,
 } from "../src/features/research/events.ts";
+import { shortcutConsent } from "../src/features/research/shortcut-event.ts";
 import { analyzeResearch } from "../src/features/research/analysis.ts";
 
 type Interval = ResearchControl["intervals"][number];
@@ -36,12 +37,33 @@ const metadata = z.strictObject({
     "ranking",
     "search",
     "streaming",
+    "shortcut-consent",
+    "shortcut",
     "provider",
     "replay",
   ]),
+  decision: z.string().nullable(),
   edition: z.hash("sha256").nullable(),
   observation: z.string().nullable(),
 });
+
+// Consent can change during one period. Use insertion order even when timestamps tie.
+function countShortcutLookups(events: z.infer<typeof metadata>[]) {
+  let count = 0;
+  let decision: { enabled: boolean; at: number } | undefined;
+  for (const event of events) {
+    if (event.kind === "shortcut-consent") {
+      if (!event.decision) throw Error("Missing shortcut consent");
+      const payload = shortcutConsent.parse(JSON.parse(event.decision));
+      if (JSON.stringify(payload) !== event.decision) throw Error("Noncanonical decision");
+      decision = { enabled: payload.enabled, at: event.at };
+    } else if (event.kind === "shortcut") {
+      if (!decision?.enabled || decision.at > event.at) throw Error("Outside shortcut consent");
+      count++;
+    }
+  }
+  return decision && count;
+}
 
 function summarize(interval: Interval, events: z.infer<typeof metadata>[], now: number) {
   const { since, until, expiresAt, gaps, archive, interactions, count } = interval;
@@ -94,6 +116,7 @@ function summarize(interval: Interval, events: z.infer<typeof metadata>[], now: 
     archive,
     interactions,
     providers: interval.providers ?? false,
+    shortcutLookups: countShortcutLookups(events),
     gaps,
     count,
     firstAt: count ? firstAt : null,
@@ -117,6 +140,7 @@ function readiness(db: DatabaseSync, intervals: Interval[], now: number, project
     value ->> '$.payload.section' AS section, value ->> '$.version' AS version,
     value ->> '$.id' AS id, value ->> '$.at' AS at, value ->> '$.interval' AS interval,
     value ->> '$.scope' AS scope, value ->> '$.payload.kind' AS kind,
+    CASE WHEN value ->> '$.payload.kind' = 'shortcut-consent' THEN value -> '$.payload' END AS decision,
     CASE WHEN ? THEN NULL ELSE value ->> '$.payload.edition' END AS edition,
     CASE WHEN ? THEN NULL ELSE value ->> '$.payload.observation.type' END AS observation` + rows,
   );

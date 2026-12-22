@@ -21,11 +21,10 @@
   border: 2px solid;
   background: var(--pulp);
 }
-.shortcut-ticket-strip {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 46px;
+.shortcut-ticket-body {
+  overflow: clip;
 }
-.shortcut-ticket .shortcut-ticket-strip > :is(button, a) {
+.shortcut-ticket .shortcut-ticket-strip {
   margin: 0;
   width: 100%;
   display: flex;
@@ -33,59 +32,61 @@
   gap: var(--space-2);
   border: none;
   text-align: left;
-  min-height: 50px;
-  padding: var(--space-2);
+  min-height: 52px;
+  padding: 0 0 0 var(--space-2);
   font: 900 var(--body)/1.15 var(--ui);
   color: var(--ink);
   background: var(--paper);
-  cursor: pointer;
 }
-.shortcut-ticket-strip:has(> :nth-child(3)) {
-  grid-template-columns: minmax(0, 1fr) auto 46px;
-}
-.shortcut-ticket .shortcut-ticket-strip > a:not(:first-child) {
-  border-left: 2px dashed;
-  justify-content: center;
-}
-@container (width < 17rem) {
-  .shortcut-ticket-strip:has(> :nth-child(3)) {
-    grid-template-columns: minmax(0, 1fr) 46px;
-  }
-  .shortcut-ticket .shortcut-ticket-strip > button:has(+ a + a) {
-    grid-column: 1 / -1;
-    border-bottom: 2px dashed;
-  }
-  .shortcut-ticket .shortcut-ticket-strip > button + a:not(:last-child) {
-    border-left: none;
-  }
-}
-.shortcut-ticket .shortcut-ticket-strip > :last-child {
-  font-size: 1.4rem;
-  background: var(--stock, var(--canary));
-}
-.shortcut-ticket-strip > :first-child > span:nth-child(2) {
+.shortcut-ticket-strip > span:nth-child(2) {
   flex: 1;
   min-width: 0;
+  padding-block: var(--space-2);
   overflow-wrap: anywhere;
 }
-.shortcut-ticket-strip > :first-child small {
+.shortcut-ticket-strip small,
+.shortcut-ticket .shortcut-print small {
   margin: var(--space-1) 0 0;
   font: 500 var(--caption)/1.2 var(--mono);
 }
 .shortcut-ticket-strip strong {
-  font: 500 var(--caption)/1 var(--mono);
   display: flex;
+  align-self: stretch;
+  min-width: 6rem;
+  justify-content: center;
   align-items: center;
   gap: var(--space-1);
+  padding: var(--space-2);
+  border-left: 2px dashed;
+  background: var(--stock, var(--canary));
+  font: 700 var(--body)/1.15 var(--mono);
 }
-.shortcut-ticket-strip svg {
-  flex-shrink: 0;
+[data-result="episode"] .shortcut-ticket-strip strong {
+  color: var(--paper);
+  background: var(--ink);
 }
-.shortcut-ticket .shortcut-ticket-strip > :is([aria-expanded="true"], :hover, :focus-visible) {
+@container (width < 15rem) {
+  .shortcut-ticket .shortcut-ticket-strip {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    row-gap: 0;
+    padding: 0;
+  }
+  .shortcut-ticket-strip .shortcut-mark {
+    margin-left: var(--space-2);
+  }
+  .shortcut-ticket-strip > span:nth-child(2) {
+    padding-right: var(--space-2);
+  }
+  .shortcut-ticket-strip strong {
+    grid-column: 1 / -1;
+    border-left: none;
+    border-top: 2px dashed;
+  }
+}
+.shortcut-ticket
+  :is(button, a).shortcut-ticket-strip:is([aria-expanded="true"], :hover, :focus-visible) {
   background: var(--canary);
-}
-.shortcut-ticket-body {
-  overflow: clip;
 }
 .shortcut-ticket-links {
   padding: var(--space-2);
@@ -103,27 +104,53 @@
   background: var(--paper);
   font-size: 0.9375rem;
 }
-.shortcut-ticket .shortcut-ticket-links a > svg {
-  flex-shrink: 0;
-}
 .shortcut-ticket .shortcut-print {
   margin: 0;
   border: 0;
-  border-top: 1px dashed;
   box-shadow: none;
+  min-height: 52px;
+  flex-wrap: nowrap;
+}
+.shortcut-ticket .shortcut-print > svg {
+  order: 1;
+  width: 54px;
+}
+.shortcut-ticket .shortcut-print button {
+  display: grid;
+  place-items: center;
+  order: 2;
+  min-width: 44px;
+  border: 0;
+  border-radius: 50%;
+}
+@container (width < 15rem) {
+  .shortcut-ticket .shortcut-print {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .shortcut-ticket .shortcut-print > svg {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    justify-self: center;
+    width: 76px;
+  }
+  .shortcut-ticket .shortcut-print button {
+    grid-column: 2;
+    grid-row: 2;
+  }
 }
 .shortcut-ticket :focus-visible {
   outline-offset: -4px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .shortcut-ticket-strip > * {
+  .shortcut-ticket-strip {
     transition: background-color 125ms;
   }
-  .shortcut-ticket-strip > :active > svg,
-  .shortcut-ticket-strip > :active > .shortcut-mark {
+  .shortcut-ticket-strip:active > .shortcut-mark {
     transform: rotate(-6deg) scale(0.9);
   }
   .shortcut-ticket-links,
+  .shortcut-ticket-body:not([data-result="choices"]) .shortcut-ticket-strip,
   .shortcut-ticket {
     animation: ticket-print 180ms cubic-bezier(0.16, 1, 0.3, 1);
   }

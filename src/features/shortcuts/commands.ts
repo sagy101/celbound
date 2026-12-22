@@ -2,6 +2,7 @@ import { createMiddleware, createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { shortcutSchema, type ShortcutTarget, type Shortcut } from "../../lib/shortcut";
 import { detectSite } from "../../integrations/shortcuts/detect";
+import { getDatabase } from "../../db/client";
 import { resolveShortcut } from "./resolve.server";
 
 const lookup = createMiddleware().server(({ request, next }) =>
@@ -21,6 +22,7 @@ export function inspectSite(origin: string, assist: boolean, signal: AbortSignal
 const positive = z.int().positive();
 const request = z.strictObject({
   id: z.uuid(),
+  automatic: z.boolean().optional(),
   expected: z.strictObject({
     origin: shortcutSchema.shape.origin,
     search: shortcutSchema.shape.search,
@@ -40,13 +42,21 @@ const find = createServerFn({ method: "POST" })
   .middleware([lookup])
   .validator(request)
   .handler(({ data, context }) =>
-    resolveShortcut(data.id, data.target, data.expected, context.lookupSignal),
+    resolveShortcut(
+      data.id,
+      data.target,
+      data.expected,
+      context.lookupSignal,
+      getDatabase(),
+      data.automatic,
+    ),
   );
 export function findEpisode(
   id: string,
   target: ShortcutTarget,
   signal: AbortSignal,
   { origin, search, mode }: Pick<Shortcut, "origin" | "search" | "mode">,
+  automatic: boolean,
 ) {
-  return find({ data: { id, target, expected: { origin, search, mode } }, signal });
+  return find({ data: { id, target, automatic, expected: { origin, search, mode } }, signal });
 }

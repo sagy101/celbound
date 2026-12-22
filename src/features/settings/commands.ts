@@ -2,7 +2,7 @@ import { tmdbAvailability } from "../../integrations/tmdb/client";
 import { createServerFn } from "@tanstack/react-start";
 import { measurementStatus } from "../discover/measurement/status.server";
 import { researchChange, type ResearchChange } from "../research/model";
-import { changeResearch, researchStatus } from "../research/store.server";
+import { changeResearch, researchStatus, pendingShortcutReview } from "../research/store.server";
 import { preferencesSchema, type Preferences } from "./preferences";
 import { getPreferences, setPreferences } from "./preferences.server";
 
@@ -22,6 +22,10 @@ const save = createServerFn({ method: "POST" })
 export function savePreferences(next: Preferences) {
   return save({ data: next });
 }
+
+export const readShortcutReview = createServerFn({ method: "GET" }).handler(() =>
+  pendingShortcutReview(),
+);
 
 export const readResearchStatus = createServerFn({ method: "GET" }).handler(() => researchStatus());
 

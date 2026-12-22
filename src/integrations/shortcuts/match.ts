@@ -1,13 +1,17 @@
 import type { Destination, Resolution, Shortcut, ShortcutTarget } from "../../lib/shortcut";
+import type { ShortcutObservation } from "../../lib/shortcut-observation";
 import { queryURL, searchLink } from "../../lib/shortcut-url";
-import { readPublic } from "./http";
+import { readMatchPage, startObservation } from "./match-observation";
 import { episodePage } from "./episode-page";
 import { trustedTitles, type ListingKind } from "./episode-evidence";
 
-import { conflictingSelector, safeLink, episodeSelector } from "./episode-url";
+import { addMatch, resolve, type Matches } from "./match-result";
+import { safeLink, episodeSelector } from "./episode-url";
 import { observedEpisode, type Release } from "./release-page";
 import { featuredEpisode } from "./featured";
 interface Step {
+  alias?: boolean;
+  selector?: boolean;
   release?: Release | undefined;
   examples?: string[] | undefined;
   href: string;
@@ -15,20 +19,6 @@ interface Step {
 }
 const priority = { episode: 0, choice: 1, season: 2, index: 3, series: 4, search: 5 };
 const maxRequests = 6;
-
-function destinations(rows: Map<string, Destination>) {
-  const options = Array.from(rows.values()).slice(0, 3);
-  const hints = options.map((row) =>
-    new URL(row.href).pathname.split("/").find((part) => /^\d{1,8}$/.test(part)),
-  );
-  const distinct =
-    hints.every((hint) => hint !== undefined) && new Set(hints).size === options.length;
-  return options.map((row, index) => {
-    if (!options.some((other) => other !== row && other.label === row.label)) return row;
-    const id = distinct ? hints[index] : undefined;
-    return { ...row, label: row.label + " · #" + (id ?? String(index + 1)) };
-  });
-}
 
 function entries(
   base: string,
@@ -44,11 +34,14 @@ function entries(
     if (!link.url || (step.kind !== "search" && link.kind === "series")) continue;
     const raw = safeLink(link.url, base);
     const observed =
-      raw && release && link.kind === "index" ? observedEpisode(raw, examples, target) : undefined;
+      raw && release && !release.original && link.kind === "index"
+        ? observedEpisode(raw, examples, target)
+        : undefined;
     const href = observed ?? raw;
     if (href && !seen.has(href) && !list.some((row) => row.href === href))
       list.push({
         kind: observed ? "episode" : link.kind,
+        selector: !!observed,
         href,
         release: link.kind === "series" ? undefined : release,
         examples,
@@ -66,56 +59,80 @@ function searches(service: Shortcut, target: ShortcutTarget) {
       searchLink(service, { ...target, title }),
       queryURL(service.search, title),
     ]))
-      pending.push({ href, kind: "search" });
+      pending.push({ href, kind: "search", alias: title !== target.title });
   }
   return pending;
 }
 
-interface Matches {
-  shows: Map<string, Destination>;
-  episodes: Map<string, Destination>;
-  alternatives: Map<string, Destination>;
-}
-
-function resolve(
-  { shows, episodes, alternatives }: Matches,
-  editions: boolean,
-  competingEpisodes: boolean,
-): Resolution | null {
-  if (competingEpisodes && episodes.size < 2)
-    return shows.size ? { kind: "series", links: destinations(shows) } : null;
-  if (editions) return shows.size > 1 ? { kind: "choices", links: destinations(shows) } : null;
-  if (alternatives.size === 1 && !episodes.size)
-    return { kind: "choices", links: destinations(alternatives) };
-  const options = episodes.size ? episodes : shows;
-  if (!options.size) return null;
-  const links = destinations(options);
-  if (links.length > 1) return { kind: "choices", links };
-  return { kind: episodes.size ? "episode" : "series", links };
+// An alias may surface an explicit episode after a series-only search.
+// Require the original release and reject a competing edition before following it.
+function sameRelease(
+  links: ReturnType<typeof episodePage>["links"],
+  page: string,
+  shows: Map<string, Destination>,
+) {
+  const parents = links.filter((link) => link.kind === "series" || link.kind === "season");
+  return (
+    parents.length > 0 &&
+    parents.every((link) => {
+      const href = link.url && safeLink(link.url, page);
+      return href && shows.has(href);
+    })
+  );
 }
 
 export async function matchEpisode(
   service: Shortcut,
   target: ShortcutTarget,
   signal: AbortSignal,
+  observe?: (summary: ShortcutObservation) => void,
+): Promise<Resolution | null> {
+  const evidence = startObservation(service, target);
+  const timeout = AbortSignal.any([signal, AbortSignal.timeout(14000)]);
+  const result = service.search
+    ? await matchSearch(service, target, timeout, evidence)
+    : await featuredEpisode(service, target, timeout, evidence);
+  if (signal.aborted) return null;
+  if (result?.kind === "episode") {
+    evidence.episodeConfirmed = true;
+    evidence.reason = "episode";
+  } else if (timeout.aborted) evidence.reason = "timeout";
+  observe?.(evidence);
+  return result;
+}
+
+async function matchSearch(
+  service: Shortcut,
+  target: ShortcutTarget,
+  timeout: AbortSignal,
+  evidence: ShortcutObservation,
 ): Promise<Resolution | null> {
   const pending = searches(service, target);
   const seen = new Set<string>();
   const matches: Matches = { shows: new Map(), episodes: new Map(), alternatives: new Map() };
   const { shows, episodes, alternatives } = matches;
   let competingEpisodes = false;
-  const timeout = AbortSignal.any([signal, AbortSignal.timeout(14000)]);
-  if (!service.search) return featuredEpisode(service, target, timeout);
   let editions = false;
-  for (let requests = 0; requests < maxRequests && pending.length; requests++) {
+  while (evidence.reads < maxRequests && pending.length) {
     if (timeout.aborted) break;
     const step = pending.sort((a, b) => priority[a.kind] - priority[b.kind]).shift();
-    if (!step || (step.kind === "search" && (shows.size || episodes.size || alternatives.size)))
+    if (!step) break;
+    if (step.kind === "search" && (alternatives.size || competingEpisodes)) break;
+    const supplement = step.kind === "search" && shows.size > 0;
+    if (
+      supplement &&
+      (!target.episode || shows.size > 1 || evidence.episodeLink || evidence.selectorTried)
+    )
       break;
     if (episodes.size && step.kind !== "episode") break;
+    if (step.alias) evidence.aliasTried = true;
+    if (step.selector) evidence.selectorTried = true;
+    else if (step.kind === "episode") evidence.episodeLink = true;
     seen.add(step.href);
-    const page = await readPublic(step.href, timeout, "html");
-    if (!page || signal.aborted) continue;
+    const page = await readMatchPage(step.href, timeout, evidence);
+    if (!page) continue;
+    if (evidence.reason === "no-response")
+      evidence.reason = supplement ? "missing-episode" : "unverified-series";
     if (new URL(page.url).origin !== service.origin) continue;
     seen.add(page.url);
     const { primary, links, release, examples } = episodePage(
@@ -125,29 +142,16 @@ export async function matchEpisode(
       step.release,
       step.kind === "search",
     );
+    if (supplement && !sameRelease(links, page.url, shows)) continue;
     const hints =
       step.examples ??
       examples
         .map((link) => safeLink(link, page.url))
         .filter((url): url is string => !!url && !!episodeSelector(url));
-    const href = safeLink(page.url, service.origin);
-    const resolved = step.kind !== "search" || page.url !== step.href;
-    if (resolved && primary && href) {
-      if (primary.kind === "episode" && conflictingSelector(href, target)) continue;
-      const label = primary.label
-        .replace(/[\p{Cc}\p{Cf}]+/gu, " ")
-        .trim()
-        .slice(0, 160);
-      if (primary.kind === "episode" || primary.kind === "choice") {
-        const group = primary.kind === "episode" ? episodes : alternatives;
-        group.set(href, { href, label });
-        continue;
-      }
-      if (
-        primary.kind === "series" &&
-        (step.kind === "series" || step.kind === "search" || (step.kind === "season" && release))
-      )
-        shows.set(href, { href, label });
+    if (step.kind === "episode") evidence.reason = "unverified-episode";
+    if (!supplement && (step.kind !== "search" || page.url !== step.href) && primary) {
+      const href = safeLink(page.url, service.origin);
+      if (href && addMatch(matches, href, primary, step.kind, release, target, evidence)) continue;
     }
     if (editions || step.kind === "episode" || step.kind === "choice") continue;
     const next = entries(page.url, links, step, seen, release, hints, target);
@@ -161,9 +165,15 @@ export async function matchEpisode(
       pending.push(...versions.slice(0, 3));
     } else {
       for (const row of next)
-        if (!pending.some((item) => item.href === row.href)) pending.push(row);
+        if (
+          (!supplement || row.kind === "episode") &&
+          !pending.some((item) => item.href === row.href)
+        )
+          pending.push(row);
       if (pending.filter((item) => item.kind === "episode").length > 1) competingEpisodes = true;
     }
   }
-  return signal.aborted ? null : resolve(matches, editions, competingEpisodes);
+  if (evidence.reads === maxRequests && pending.length && !episodes.size)
+    evidence.reason = "request-limit";
+  return resolve(matches, editions, competingEpisodes, evidence);
 }
