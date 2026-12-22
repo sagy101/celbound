@@ -61,13 +61,15 @@ Your phone and desktop share one server with a persistent SQLite library. To add
 | [Railway](./docs/railway.md)                         | [Hobby starts at $5](https://docs.railway.com/pricing) with $5 of usage included.                                                                                                                                 |
 | Optional extras                                      | [R2 backups](https://developers.cloudflare.com/r2/pricing/) can fit the free allowance. [Claude](https://platform.claude.com/docs/en/about-claude/pricing) bills by usage. Ordinary episode matching needs no AI. |
 
-[Start with a clean install](./docs/self-host.md#quick-start) · [Variables and secrets](./docs/self-host.md#variables-and-secrets) · [Cost examples](./docs/self-host.md#provider-costs)
+[Guided Railway setup](./docs/railway.md#guided-install) · [Clean install](./docs/self-host.md#quick-start) · [Variables and secrets](./docs/self-host.md#variables-and-secrets) · [Cost examples](./docs/self-host.md#provider-costs)
 
 <a name="how-it-works"></a><a name="privacy"></a><a name="backups-and-recovery"></a>
 
 ## Your library, your choices
 
 Research starts off. If you opt in, the records live in your library and can travel with backups and exports. Celbound sends no research reports to its developers. Catalogs, artwork and link lookups can still contact outside services.
+
+[Check for updates](./docs/using-celbound.md#updates) · [Preview a local report](./docs/using-celbound.md#local-reports)
 
 [Architecture](./docs/architecture.md) · [Privacy](./docs/architecture.md#privacy) · [Research controls](./docs/recommendation-research.md) · [Backup and recovery](./docs/self-host.md#backups-and-recovery)
 

@@ -4,7 +4,7 @@ Only the computer running Celbound needs Docker. On that host, use a clean relea
 
 For a new library, [unpack and verify the source](self-host.md#unpack-the-source). Keep the source ID and installation label. Have your own TMDB API Read Access Token ready to add a show. You can sign in without it.
 
-Already installed? [Select the Compose file](#select-the-compose-file), then [check and restart](#check-and-restart) or [resume an interrupted install](#resume-an-interrupted-first-install). For a new release, follow the [upgrade guide](recovery.md#upgrade-or-troubleshoot).
+Already installed? [Select the Compose file](#select-the-compose-file), then [check and restart](#check-and-restart) or [resume an interrupted install](#resume-an-interrupted-first-install). For a new release, follow [Upgrade an existing library](#upgrade-an-existing-library).
 
 ## Select the Compose file
 
@@ -106,7 +106,7 @@ Leave private measurement and evaluation options unset on a normal installation.
 
 ## Check and restart
 
-In a new shell, [select the Compose file](#select-the-compose-file) and restore your installation settings. Run `docker compose ps` and open [the health check](http://localhost:3000/health). Use the port you selected. Expect a healthy container and JSON with `status` set to `ok`. The default local build reports `dev` as its version, and `package.json` uses `0.0.0`. Record the source ID, installation label and matching image ID with your [backup](recovery.md#save-a-checkpoint). Check your actual progress after sign-in too.
+In a new shell, [select the Compose file](#select-the-compose-file) and restore your installation settings. Run `docker compose ps` and open [the health check](http://localhost:3000/health). Use the port you selected. Expect a healthy container and JSON with `status` set to `ok`. From RC10 onward the default production image reports the tag embedded in the source. A nonempty [`APP_VERSION`](self-host.md#version-labels) overrides it. Check the version against the intended release. Record the source ID, installation label and matching image ID with your [backup](recovery.md#save-a-checkpoint). Check your actual progress after sign-in too.
 
 Use `docker compose stop` to pause and `docker compose start` to resume. To start or update the service using a local image, run `docker compose up --detach --wait --no-build --pull never`. Compose can reuse an unchanged container. It skips image builds and downloads. Configured catalog and backup services can still connect at startup. The named volume survives replacement. Removing that volume erases the library. Follow [backup, recovery and upgrades](recovery.md) before changing releases.
 
@@ -114,6 +114,13 @@ Use `docker compose stop` to pause and `docker compose start` to resume. To star
 - **Port in use** — For a failed first launch, [resume with the existing credential pair](#resume-an-interrupted-first-install). For an existing installation, export a free `CELBOUND_PORT`, run `docker compose up --detach --wait --no-build --pull never celbound` and use the selected port in both links.
 - **Cannot unlock** — Use the passphrase file belonging to this instance, allow cookies and use the same hostname throughout. After repeated mistakes, wait for the retry interval. For a lost passphrase, [generate credentials only](#generate-credentials-only) and follow the existing-library instructions.
 - **Unexpectedly empty library** — Stop and check the project name and volume before writing. A different project gets its own volume. Keep logs private when diagnosing startup with `docker compose logs --tail 50 celbound`.
+
+## Upgrade an existing library
+
+1. Choose the exact release and read its migration notes on [GitHub Releases](https://github.com/sagy101/celbound/releases). This works from RC9 and earlier. From RC10, [Settings → Updates](using-celbound.md#updates) can also show new releases. [Verify the source](self-host.md#unpack-the-source) in a new directory. Keep the original release and private settings.
+2. Finish edits. From the original release, [confirm the image](#check-the-installed-image), record a recent watch mark, then [stop the service, save a checkpoint and keep the old image](recovery.md#save-a-checkpoint). Verify the backup before proceeding.
+3. With the old writer stopped, enter the new release directory, [select the Compose file](#select-the-compose-file) and restore the same project name, port and private file. Check the existing volume. If you set `APP_VERSION`, update it or remove the override before rebuilding. Follow [Upgrade or troubleshoot](recovery.md#upgrade-or-troubleshoot) to build and start. Never run first install over a library.
+4. [Check health](#check-and-restart), the release label and the known mark. Reload open tabs, restart the service and verify progress again. If any check fails, stop edits and the new writer. Recover the pre-upgrade checkpoint with its matching image in a new project. An older build may be unable to read a migrated database.
 
 ## Resume an interrupted first install
 

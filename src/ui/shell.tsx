@@ -23,12 +23,14 @@ export function Shell({
   children,
   shortcuts,
   openSettings,
+  settingsBadge,
 }: {
   path: string;
   date: string;
   children: ReactNode;
   shortcuts?: ReactNode;
   openSettings?: () => void;
+  settingsBadge?: ReactNode;
 }) {
   if (path === "/login") return <>{children}</>;
   const chapter = destinations.find((item) => item.href === path);
@@ -103,11 +105,13 @@ export function Shell({
               type="button"
               className="search-link settings-gear"
               aria-label="Settings"
+              aria-describedby={settingsBadge ? "update-bookmark" : undefined}
               title="Settings"
               aria-haspopup="dialog"
               onClick={openSettings}
             >
               <Icon name="settings" />
+              {settingsBadge}
             </button>
           )}
           <a className="search-link" aria-label="Search" href="/search">

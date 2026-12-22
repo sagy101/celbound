@@ -4,16 +4,18 @@
 
 Choose one host for your library. Your phone and laptop connect to the same server. Run one instance with a persistent SQLite volume at `/data`.
 
-| Host                         | What you need                                                                     | How you connect                                                                                 |
-| ---------------------------- | --------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| [Docker Compose](compose.md) | A computer with a local Docker engine, BuildKit enabled and Compose 2.30 or newer | Localhost on that computer. For a phone, add a trusted HTTPS proxy and private access controls. |
-| [Railway](railway.md)        | A Railway account, the Railway CLI and a budget for hosting and backups           | Railway provides an HTTPS domain. Attach a persistent volume.                                   |
+| Host                         | What you need                                                                                            | How you connect                                                                                 |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| [Docker Compose](compose.md) | A computer with a local Docker engine, BuildKit enabled and Compose 2.30 or newer                        | Localhost on that computer. For a phone, add a trusted HTTPS proxy and private access controls. |
+| [Railway](railway.md)        | A Railway account and hosting budget. Guided setup uses Git and pnpm. Manual setup uses the Railway CLI. | Railway provides an HTTPS domain. Guided setup creates the service and volume.                  |
 
 Both routes build from source. Use Bash and Node.js 24.24.0 on your computer. The first build downloads dependencies. Review [monthly costs](#provider-costs) before deploying.
 
-1. [Unpack the source](#unpack-the-source) and record the version.
-2. Follow [Compose](compose.md) or [Railway](railway.md) through sign-in. You can unlock an empty library without catalog accounts.
-3. To add shows, get your own TMDB API Read Access Token and allow the server to reach the anime ID map on GitHub. [Check catalog access](#connect-the-catalog) and save your first watch.
+To add shows, get your own [TMDB API Read Access Token](#connect-the-catalog) and allow the server to reach the anime ID map on GitHub. You can unlock an empty library without catalog accounts.
+
+- **[Guided Railway setup](railway.md#guided-install).** Start in a clean checkout of a verified Git tag. The installer prepares the upload.
+- **[Compose](compose.md) or [manual Railway setup](railway.md#manual-install).** [Unpack the source](#unpack-the-source) and record its identity before building or uploading.
+- **Existing library.** Review [backups and recovery](#backups-and-recovery) before an upgrade.
 
 **Other Docker hosts are untested.** The first-install script supports Compose only. On another host, use the [local credential helper](railway.md#set-up-sign-in) to generate a fresh sign-in pair. Keep the default start command, persistent `/data` and one writer. Use a trusted HTTPS proxy forwarding to the container’s HTTP port 3000. Preserve the public host and request origin.
 
@@ -29,7 +31,7 @@ sha256sum source.tar
 
 The source ID is the full 64-character hexadecimal digest. Copy only those characters. Compare it with the separately supplied digest for that archive when available. **Stop on a mismatch.** A local digest alone cannot authenticate the publisher. The included `SHA256SUMS` covers third-party notices and licenses only. Keep the original archive and extract it into a new empty directory, including hidden files.
 
-**Git clone.** In a clone of [sagy101/celbound](https://github.com/sagy101/celbound), check out that version’s tag. From the clone’s root, run this in Bash to export only committed files, excluding local edits and untracked files.
+**Git clone.** In a clean clone of [sagy101/celbound](https://github.com/sagy101/celbound), check out that version’s tag. Compare the complete commit ID from `git rev-parse --verify HEAD` with the commit linked from the published release. **Stop if they differ.** For Compose or manual Railway setup, run this in Bash at the clone’s root. It exports only committed files, excluding local edits and untracked files.
 
 ```bash
 (
@@ -45,7 +47,7 @@ Stop on any error. The first line is your source ID, the full commit hash. The s
 
 **Both paths.** Open the clean release folder containing `compose.yaml` and `Dockerfile`. Keep credentials outside the release and all Git repositories. Both setup tools reject a private file if its directory or any parent contains a `.git` entry or a `Dockerfile`. If refused, choose a fresh private directory outside those trees and follow the recovery instructions for your host.
 
-Continue with **[Docker Compose](compose.md)** or **[Railway](railway.md)**. For an existing library, use the [upgrade and recovery instructions](#backups-and-recovery) before changing releases.
+Continue with **[Docker Compose](compose.md)** or **[manual Railway setup](railway.md#manual-install)**. For an existing library, use the [upgrade and recovery instructions](#backups-and-recovery) before changing releases.
 
 ## Connect the catalog
 
@@ -69,13 +71,13 @@ Use the generated `instance.env` for Compose or **Service → Variables** for Ra
 
 ### Sign-in, storage and catalog
 
-| Purpose               | Names                                                   | Value                                                                                                                              |
-| --------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| Required sign-in pair | `APP_PASSPHRASE_HASH`, `SESSION_SECRET`                 | **Private.** Generate a fresh pair per install. Compose first install does this for you. Railway uses the local credential helper. |
-| Container             | `DATA_DIR`, `PORT`                                      | Compose supplies `/data` and `3000`. Set both on Railway and mount the volume at `/data`.                                          |
-| Release               | `APP_VERSION`                                           | Set the installation label on Railway with each upload. Local builds default to `dev`.                                             |
-| Compose shell only    | `CELBOUND_ENV`, `COMPOSE_PROJECT_NAME`, `CELBOUND_PORT` | Absolute path to the private file, unique project name and unused host port. The default example uses `celbound` and `3000`.       |
-| Required to add shows | `TMDB_API_TOKEN`                                        | **Private.** Your TMDB read token enables remote search, adding shows and metadata updates. The anime ID map needs no key.         |
+| Purpose               | Names                                                   | Value                                                                                                                                 |
+| --------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Required sign-in pair | `APP_PASSPHRASE_HASH`, `SESSION_SECRET`                 | **Private.** Generate a fresh pair per install. Compose first install does this for you. Railway uses the local credential helper.    |
+| Container             | `DATA_DIR`, `PORT`                                      | Compose supplies `/data` and `3000`. Set both on Railway and mount the volume at `/data`.                                             |
+| Release               | `APP_VERSION`                                           | Guided Railway sets the verified tag. For a manual upload, update the label with each release. See [version labels](#version-labels). |
+| Compose shell only    | `CELBOUND_ENV`, `COMPOSE_PROJECT_NAME`, `CELBOUND_PORT` | Absolute path to the private file, unique project name and unused host port. The default example uses `celbound` and `3000`.          |
+| Required to add shows | `TMDB_API_TOKEN`                                        | **Private.** Your TMDB read token enables remote search, adding shows and metadata updates. The anime ID map needs no key.            |
 
 ### Optional connections
 
@@ -112,9 +114,15 @@ Set **all four R2 values together** or leave them all unset. A partial set preve
 
 **Shortcut setup.** The same key can enable **Try paid AI** when a site has several possible search forms, even with Discover off. Each tap can make one Claude Haiku 5.5 request at high effort, charged separately from the ranking cooldown. Celbound sends Anthropic only predefined form hints and numbered choices. Site names, URLs, page text and viewing history stay out of this request. Ordinary shortcut setup and episode matching run without AI.
 
+## Version labels
+
+A nonempty `APP_VERSION` overrides the default, including a value supplied when building the Docker image. From RC10 onward, a production build with an empty or unset value reports the release tag embedded in the source. Outside production it falls back to the package version (`0.0.0`). Set a distinct label for modified builds. A label alone cannot verify the code or the database.
+
+From RC10, open [Settings → Updates](using-celbound.md#updates) to review new releases. Checks never install code. For RC9 and earlier or a custom label such as `dev` or a commit ID, compare versions on [GitHub Releases](https://github.com/sagy101/celbound/releases). After upgrading, finish edits, reload older tabs and compare **Loaded version** with the server’s `/health` version and your release record.
+
 ## Backups and recovery
 
-Open **Settings** and look for **Loaded version** at the bottom. Finish edits and reload after an upgrade to refresh the label. If you collect signals, read [upgrading a research library](recommendation-research.md#upgrading-a-research-library) before rolling back.
+Keep a tested backup before upgrading with [Compose](compose.md#upgrade-an-existing-library) or [Railway](railway.md#upgrade-an-existing-library). If you collect signals, read [upgrading a research library](recommendation-research.md#upgrading-a-research-library) before rolling back.
 
 **Railway.** See [Protect the library](railway.md#protect-the-library) for snapshot availability by plan, upgrades and restore. Lost your passphrase? Follow [If startup fails](railway.md#if-startup-fails) to replace both sign-in values together.
 

@@ -2,7 +2,7 @@
 
 Watch on your usual service, then check off the episode in Celbound. Your phone and laptop share one library on the same server. Celbound doesn’t play episodes or read your streaming accounts.
 
-[First show](#from-your-first-pick-to-the-next-episode) · [Where to watch](#where-to-watch) · [My shortcuts](#my-shortcuts) · [Progress and Undo](#progress-and-undo) · [Up Next and Calendar](#your-week-in-anime) · [Discover](#discover) · [Scores and content labels](#scores-and-content-labels)
+[First show](#from-your-first-pick-to-the-next-episode) · [Where to watch](#where-to-watch) · [My shortcuts](#my-shortcuts) · [Progress and Undo](#progress-and-undo) · [Up Next and Calendar](#your-week-in-anime) · [Discover](#discover) · [Scores and content labels](#scores-and-content-labels) · [Updates](#updates) · [Local reports](#local-reports)
 
 ## From your first pick to the next episode
 
@@ -123,3 +123,19 @@ With AniList enabled, check a Discover card, open a Discover or Search story, or
 - With **MyAnimeList (MAL)** connected, Celbound prefers its verified release score out of 10 and shows the vote count. Select the MAL score to open its source. If Celbound can’t verify a score, it shows a labeled AniList percentage when available or **Rating unavailable**. A season split across multiple releases can lack a single reliable score.
 - **Ecchi** uses the catalog genre or tag. Discover excludes adult listings.
 - **18+ · Nudity** is a separate Celbound advisory on a Discover card, story or saved season. It relies on an explicit, spoiler-free catalog tag and carries no official age classification. A missing warning doesn’t rule out nudity.
+
+## Updates
+
+Open **Settings → Updates** and choose **Check now**. Checks are manual by default. **Release channel** starts at **Stable only** for stable versions and **Stable and RCs** for release candidates. Select **Check daily on this device** to check now and daily while the app is open. Your browser remembers these choices. [Release checks](./architecture.md#update-checks) use GitHub and never install anything.
+
+A bookmark on the Settings gear signals a newer release. Choose **Review release** for the full notes, **Remind me tomorrow** to hide the notice for 24 hours or **Skip this release** to hide it for that version. **Show release** brings the card back. Back up your library and review migration notes before upgrading with [Compose](./recovery.md#upgrade-or-troubleshoot) or [Railway](./railway.md#protect-the-library).
+
+**Loaded version** shows the version label this tab received. If a check finds that the server is running a different version, finish your edits and choose **Reload**. For an unrecognized build, use **Compare releases** to check manually. If a release check fails, try again in a minute.
+
+## Local reports
+
+Open **Settings → Local reports → Prepare feedback**. Choose an **Issue type**, fill in **Expected result** and **Actual result**, and optionally add a comment. Text alone works even with research off. For recognized releases you can choose **Include app version**. [**Include diagnostics**](./recommendation-research.md#feedback-diagnostics) is a separate choice. Both start unchecked.
+
+Leave out personal details and private links. Celbound blocks likely credentials and warns about possible contact details. Choose **Preview feedback → Show exact data** to inspect the file. **Edit** lets you revise the message and clears any incident selection. **Download feedback** saves the reviewed file as `celbound-feedback.json`. **Cancel** discards the draft.
+
+**Preview research summary** is a [separate report](./recommendation-research.md#research-summary). Both reports are local downloads. There’s no approved private submission channel, and Celbound sends neither file to the maintainer. The **open a public GitHub issue** link opens a blank form. Anyone can see your GitHub name and post. Use text only and keep report files and diagnostics private.

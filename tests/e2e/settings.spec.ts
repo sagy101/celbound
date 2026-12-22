@@ -41,7 +41,7 @@ test("Settings is private and Back returns to the chapter gear", async ({ page }
   await expect(gear).toBeFocused();
   await page.goto("/settings");
   await expect(sheet).toBeVisible();
-  await sheet.getByRole("button", { name: "Back" }).click();
+  await sheet.getByRole("button", { name: "Back", exact: true }).click();
   await expect(page).toHaveURL(/\/$/);
 });
 
@@ -97,7 +97,7 @@ test("unsaved edits need confirmation, saved region and subscription survive rel
   const sheet = page.getByRole("dialog", { name: "Settings", exact: true });
   const country = sheet.getByLabel("Viewing country");
   const save = sheet.getByRole("button", { name: "Save changes" });
-  const back = sheet.getByRole("button", { name: "Back" });
+  const back = sheet.getByRole("button", { name: "Back", exact: true });
   const update = async () => {
     await gear.click();
     const retry = sheet.getByRole("button", { name: "Retry countries" });

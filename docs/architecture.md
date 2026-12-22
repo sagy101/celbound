@@ -28,7 +28,7 @@ flowchart LR
     class desktop,android device
 ```
 
-You can sign in without any provider accounts. **Adding shows requires TMDB and the anime ID map.** With TMDB connected, Celbound checks for updates on startup and hourly. Ongoing shows are due for a refresh after a day. Ended or canceled shows are due after a week.
+You can sign in without any provider accounts. **Adding shows requires TMDB and the anime ID map.** With TMDB connected, Celbound checks for catalog updates on startup and hourly. Ongoing shows are due for a refresh after a day. Ended or canceled shows are due after a week.
 
 Discover uses AniList and the anime ID map for picks and airtimes. The server ranks candidates locally unless you enable paid ranking. MyAnimeList can supply scores. Wikidata can supply identifiers for direct series links.
 
@@ -52,9 +52,19 @@ Your library and watch history live in SQLite on your server. Keep backups priva
 - **Discover.** Discover is off by default. Check that AniList permits your use of a tracker before setting `ANILIST_ENABLED=1` for seasonal picks, archive suggestions and new airtime lookups. AniList can receive release IDs for shows you’ve watched, their sequels and seasons you open in Library. Calendar still shows regular air dates with Discover off.
 - **Scores.** With `MAL_CLIENT_ID`, visible Discover cards, opened Discover and Search stories and saved seasons can send release IDs to MyAnimeList. Scrolling a card into view can trigger a lookup even with research off. A recent verified Discover score can influence [later recommendations](./recommendation-research.md#how-scores-affect-picks).
 
+### Update checks
+
+[Release checks](./using-celbound.md#updates) are manual by default. Your browser stores the daily option, release channel and any skipped or deferred release. During a check, Celbound compares this tab’s version with your server’s. If the check fails, the tab can ask your server’s `/health` endpoint for its version.
+
+Your server asks GitHub for up to 100 public releases. GitHub sees the server’s IP address. The request omits library data, installation IDs, version and channel. The server shares cached results across devices, including failures. Daily checks reuse results up to 24 hours old. Manual checks reuse them for one minute. Opening a release link connects your browser directly to GitHub.
+
 ### Research records
 
 [Recommendation research](./recommendation-research.md) starts off on new installations and upgrades from versions without research. Existing research choices carry forward. You can choose to save recommendation history and viewing changes for 90 or 180 days. Archive views, navigation and media actions, provider details and shortcut diagnostics each require a separate choice. Stop collection or erase its records in Settings. Normal watch history and votes remain available. Detached exports and backups have their own lifetimes.
+
+### Local reports
+
+[Feedback](./using-celbound.md#local-reports) text stays in the tab until you download a copy or close the form. Celbound checks for matching incidents on your server using the issue type. It rechecks selected diagnostics and [research summaries](./recommendation-research.md#research-summary) there before download. Preparing reports never enables collection or extends retention. There’s no upload to the maintainer. Clearing research leaves downloaded files intact.
 
 ### Location and streaming services
 

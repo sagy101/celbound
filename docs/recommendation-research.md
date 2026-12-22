@@ -41,6 +41,27 @@ Private readiness reports count historical lookups under `shortcutLookups`. The 
 
 Series IDs and timestamps can reveal your interests and routines. Research excludes search text, passwords, raw prompts, screenshots and streaming playback. Opening **Where to watch** can count as navigation, but names, addresses, templates, icons, page content and clicks on [personal shortcuts](./using-celbound.md#my-shortcuts) stay out of research. Research triggers no extra provider requests, paid experiments or automatic exports. Normal [provider requests and optional ranking](./architecture.md#privacy) still follow your installation settings.
 
+## Feedback diagnostics
+
+In [Prepare feedback](./using-celbound.md#local-reports), **Include diagnostics** appears only when Celbound can distinguish a matching event in the active, unexpired research period. Select one under **Choose your incident**. Times are in UTC and stay out of the file. If you’re unsure, leave diagnostics off. General comments and feature ideas have no diagnostics.
+
+| Issue type                    | What the selected incident can include                                                                                                              |
+| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Incorrect custom episode link | Search method, alias and selector checks, series and episode matches, destination and reason. Requires the current shortcut diagnostics permission. |
+| Missing regional listing      | Series or season, listing result and whether any subscription matched. Requires navigation and media permission.                                    |
+| Unexpected recommendation     | Ranking mode and fallback, or whether a category or local pick filled a gap. Archive events require archive permission.                             |
+| Missing progress or Undo      | Operation and whether watch marks were added, removed, unchanged or a mix.                                                                          |
+
+Celbound checks the selected incident before preview and download. If permission changes or the event disappears, make a new preview or continue with text alone. Generated diagnostics omit titles, IDs, episode numbers, sites, links and timestamps. Your own words can still identify you.
+
+## Research summary
+
+Choose **Settings → Local reports → Preview research summary** after 60 days of uninterrupted collection. The summary covers the first 60 days of the current active period. Stopped or expired periods, detected gaps and a missing starting library record prevent a summary.
+
+Each group counts distinct series. The summary groups eligible first views by how much follow-up was possible within the 60 days. The groups cover under 14 days, 14–29 days and at least 30 days. Watch outcomes require full follow-up for the [first mark within 14 days and second distinct episode within 30 days](#read-the-results). Other groups count additions, dismissals and, with shortcut permission, verified episode pages, verified series pages and searches. A page match cannot establish playback.
+
+**Show exact data** displays ranges of 10–24, 25–49, 50–99 or 100+. Smaller groups appear as `null`. If every group is hidden, there’s no file. **Download summary** rechecks the preview and saves `celbound-summary.json` locally. The file omits titles, IDs and exact dates. Someone familiar with your viewing could still recognize the pattern. Keep both [local reports](./using-celbound.md#local-reports) private and delete downloaded copies separately.
+
 ## Replaying seasonal rankings
 
 With collection on, Celbound marks seasonal rankings that use MAL with policy `3`. The ranking event omits raw provider scores and votes. **Include provider details** also saves eligible seasonal selection inputs. A `mal-first-v1` snapshot preserves AniList quality alongside the MAL mean, vote count and observation time used for each affected candidate. Older snapshots keep their original ranking behavior, even if they contain MAL observations for comparison.

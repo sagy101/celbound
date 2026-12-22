@@ -27,7 +27,7 @@ COPY . .
 RUN pnpm build && node scripts/build-operator.ts
 
 FROM ${NODE_IMAGE} AS runtime
-ARG APP_VERSION=dev
+ARG APP_VERSION
 ENV NODE_ENV=production \
     APP_VERSION=${APP_VERSION} \
     DATA_DIR=/data \
