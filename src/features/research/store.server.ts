@@ -175,15 +175,15 @@ function status(db: DB, state: ResearchControl | null): ResearchStatus {
     gaps: intervals.reduce((n, p) => n + p.gaps, Math.abs(expected - stats.count)),
   };
 }
-export function pendingShortcutReview(db = getDatabase()): number | null {
+export function pendingShortcutReview(db = getDatabase()): number | null | "unavailable" {
   try {
     const state = load(db);
     if (!state || !bound(db, state)) return null;
     const current = allowed(state, "library");
     return current && shortcutDecision(db, current) === null ? state.revision : null;
-  } catch {
+  } catch (error) {
     console.error("Shortcut review unavailable. Check private storage.");
-    return null;
+    return error instanceof SyntaxError || error instanceof ZodError ? null : "unavailable";
   }
 }
 

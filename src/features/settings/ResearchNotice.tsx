@@ -6,14 +6,18 @@ import { usePrivacyRefresh, useSettingsRead } from "./catalog";
 import "./research-notice.css";
 
 async function checkReview() {
-  return { revision: await readShortcutReview() };
+  const revision = await readShortcutReview();
+  if (revision === "unavailable") throw Error("Shortcut review unavailable");
+  return { revision };
 }
 
 export function ResearchNotice({ review }: { review: () => void }) {
   const { data, refresh, replace } = useSettingsRead(checkReview);
   const [status, setStatus] = useState<"ready" | "saving" | "error">("ready");
   const saving = status === "saving";
-  usePrivacyRefresh(refresh, saving);
+  // A settled choice cannot become pending again in this enrollment.
+  // Keep returning to a chapter free of unrelated background requests.
+  usePrivacyRefresh(refresh, saving || (!!data && data.revision === null));
   if (!data || data.revision === null) return null;
   const revision = data.revision;
   async function keep(choice: number, button: HTMLButtonElement) {

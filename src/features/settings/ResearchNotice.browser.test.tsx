@@ -4,7 +4,7 @@ import { page } from "vitest/browser";
 import "../../ui/tokens.css";
 import { ResearchNotice } from "./ResearchNotice";
 const { read, save } = vi.hoisted(() => ({
-  read: vi.fn<() => Promise<number | null>>(),
+  read: vi.fn<() => Promise<number | null | "unavailable">>(),
   save: vi.fn(),
 }));
 vi.mock("./commands", () => ({ readShortcutReview: read, saveResearchChange: save }));
@@ -12,6 +12,15 @@ const notice = page.getByRole("region", { name: "Research options changed" });
 const keep = page.getByRole("button", { name: "Keep current settings" });
 const review = page.getByRole("button", { name: "Review changes" });
 let cleanup: () => void;
+function nextPaint() {
+  return new Promise<void>((resolve) =>
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        resolve();
+      }),
+    ),
+  );
+}
 function show() {
   const host = document.createElement("div");
   document.body.append(host);
@@ -33,6 +42,11 @@ it("does not interrupt readers with no new permission to review", async () => {
   read.mockResolvedValue(null);
   show();
   await expect.poll(() => read.mock.calls.length).toBe(1);
+  await nextPaint();
+  document.dispatchEvent(new Event("visibilitychange"));
+  window.dispatchEvent(new Event("online"));
+  await nextPaint();
+  expect(read).toHaveBeenCalledOnce();
   expect(notice.query()).toBeNull();
   expect(save).not.toHaveBeenCalled();
 });
@@ -72,3 +86,12 @@ it.each(["foreground", "stale save"])(
     await expect.element(notice, { timeout: 750 }).not.toBeInTheDocument();
   },
 );
+it("checks again after a failed review read and reconnect", async () => {
+  read.mockResolvedValueOnce("unavailable").mockResolvedValue(29);
+  show();
+  await expect.poll(() => read.mock.calls.length).toBe(1);
+  await nextPaint();
+  window.dispatchEvent(new Event("online"));
+  await expect.element(notice).toBeVisible();
+  expect(save).not.toHaveBeenCalled();
+});

@@ -267,3 +267,8 @@ it("rejects conflicting flags in a malformed grant", () => {
   recordShortcutObservation(pending, example, db);
   expect(researchStatus(db).count).toBe(1);
 });
+
+it("distinguishes an unreadable review from a settled permission", () => {
+  db.$client.exec("ALTER TABLE kv RENAME TO temporarily_unavailable");
+  expect(pendingShortcutReview(db)).toBe("unavailable");
+});
