@@ -172,8 +172,8 @@ it.each([360, 800])(
       const contrast = { familiar: "Mystery", different: "Slice of Life" };
       const { add, dismiss } = open([{ ...wild, genres: ["Mystery", "Slice of Life"], contrast }]);
       const toggle = page.getByLabelText("Wildcard for variety. How was it picked?");
-      const match = page.getByText("Mystery", { exact: true });
-      const difference = page.getByText("Slice of Life", { exact: true });
+      const match = page.getByRole("article").getByText("Mystery", { exact: true });
+      const difference = page.getByRole("article").getByText("Slice of Life", { exact: true });
       await document.fonts.ready;
       toggle.element().focus();
       const card = page.getByRole("article").element();

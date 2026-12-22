@@ -473,7 +473,7 @@ it("validates theme membership, page offset, local rank and section before recor
       recordView(db, {
         issue,
         ids,
-        spread: ids.length ? spread : { ...spread, page: 1 },
+        spread,
         section: "picks",
         kind: "surfaced",
         limit: null,

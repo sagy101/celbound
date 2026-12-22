@@ -195,6 +195,7 @@ export async function getDiscover(): Promise<DiscoverData> {
             known.get(tv)?.manualStatus !== "dropped");
       const fresh = (card: DiscoverCard) => eligible(card.id, card.tmdbId);
       const picks = draft.picks.filter(fresh).map(publishPick);
+      const categoryPicks = draft.categoryPicks?.filter(fresh).map(publishPick) ?? [];
       const edition = {
         ranking: publishedRanking(
           draft,
@@ -204,10 +205,13 @@ export async function getDiscover(): Promise<DiscoverData> {
           .filter(({ card, parentId }) => eligible(card.id, card.tmdbId, parentId))
           .map(({ card }) => ({ ...labelCredit(card, labels), inLibrary: known.has(card.tmdbId) })),
         picks,
+        ...(categoryPicks.length && { categoryPicks }),
         upcoming: draft.upcoming.filter(fresh),
       };
       const published = new Set(
-        [...edition.picks, ...edition.sequels, ...edition.upcoming].map((c) => c.id),
+        [...edition.picks, ...categoryPicks, ...edition.sequels, ...edition.upcoming].map(
+          (c) => c.id,
+        ),
       );
       const overlap = overlappingCards(previous);
       expireCards();

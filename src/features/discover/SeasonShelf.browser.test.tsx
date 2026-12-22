@@ -194,14 +194,14 @@ it("honors reduced motion and cycles the spreads within a theme", async () => {
   }
 });
 
-it("keeps keyboard focus on the remaining pick when the theme controls disappear", async () => {
+it("keeps every bookmark and moves keyboard focus to the remaining pick after dismissing a title", async () => {
   const render = mount();
   render(2);
   await expect.element(tab("Isekai")).toBeInTheDocument();
   const hide = page.getByRole("button", { name: "Not interested in Moon 1" });
   hide.element().focus();
   await userEvent.keyboard("{Enter}");
-  await expect.element(tab("Isekai")).not.toBeInTheDocument();
+  await expect.element(tab("Isekai")).toBeInTheDocument();
   await expect
     .element(page.getByRole("button", { name: "Add Moon 2" }), { timeout: 1200 })
     .toHaveFocus();
@@ -258,13 +258,16 @@ it("opens a direct story link on its spread and leaves the matching cover on clo
   await expect.element(title(1)).not.toBeInTheDocument();
 });
 
-it("finds an Ecchi pick on a later spread and retires its bookmark when no matches remain", async () => {
+it("leaves the Ecchi bookmark selected when the last match disappears", async () => {
   const render = mount();
   await tab("Ecchi").click();
   await expect.element(title(18)).toBeInTheDocument();
   await expect.element(title(2)).not.toBeInTheDocument();
   render(17);
-  await expect.element(tab("Ecchi")).not.toBeInTheDocument();
+  await expect.element(tab("Ecchi")).toHaveAttribute("aria-selected", "true");
+  await expect.element(title(1)).not.toBeInTheDocument();
+  await expect.element(page.getByText("No Ecchi picks right now.")).toBeVisible();
+  await tab("For You").click();
   await expect.element(tab("For You")).toHaveAttribute("aria-selected", "true");
 });
 
@@ -304,7 +307,7 @@ it("dismisses the contents or picks the active category without losing the sprea
   for (const action of ["Escape", "Close categories", "For You"]) {
     await allCategories().click();
     await expect.element(contents()).toBeVisible();
-    await expect.element(category("Mystery")).not.toBeInTheDocument();
+    await expect.element(category("Mystery")).toBeInTheDocument();
     if (action === "Escape") await userEvent.keyboard("{Escape}");
     else await category(action).click();
     await expect.element(contents()).not.toBeInTheDocument();
@@ -313,12 +316,15 @@ it("dismisses the contents or picks the active category without losing the sprea
   }
 });
 
-it("removes the category index when the bookmarks fit without scrolling", async () => {
+it("shows the index only when the bookmarks overflow", async () => {
   await page.viewport(360, 800);
   mount();
   await expect.element(allCategories()).toBeVisible();
   await page.viewport(1440, 900);
-  await expect.element(allCategories()).not.toBeInTheDocument();
+  const strip = page.getByRole("tablist", { name: "Anime themes" }).element();
+  const width = strip.parentElement?.clientWidth ?? 0;
+  expect(width).toBeGreaterThan(0);
+  await expect.poll(() => !!allCategories().query()).toBe(strip.scrollWidth > width);
   await expect.element(tab("Ecchi")).toBeVisible();
 });
 
@@ -359,22 +365,18 @@ it("keeps the contents usable by keyboard with enlarged text and reduced motion"
   }
 });
 
-it("updates the contents for a different set of categories with the same count", async () => {
+it("keeps the entire illustrated index available even with one or no picks", async () => {
   await page.viewport(390, 844);
   const render = mount();
-  const roomy: DiscoverCard[] = [
-    { ...item(1), themes: ["Supernatural", "Adventure"] },
-    { ...item(2), themes: ["Slice of Life"] },
-  ];
-  const short: DiscoverCard[] = [
-    { ...item(1), themes: ["Action", "Drama"] },
-    { ...item(2), themes: ["Ecchi"] },
-  ];
-  render(roomy);
-  await document.fonts.ready;
-  await expect.element(allCategories()).toBeVisible();
-  render(short);
-  await expect.element(allCategories()).not.toBeInTheDocument();
-  render(roomy);
-  await expect.element(allCategories()).toBeVisible();
+  for (const count of [1, 0]) {
+    render(count);
+    await expect.element(allCategories()).toBeVisible();
+    await allCategories().click();
+    for (const theme of themes) await expect.element(category(theme)).toBeVisible();
+    expect(contents().element().querySelectorAll(".theme-art")).toHaveLength(themes.length);
+    await category("Mystery").click();
+    await expect.element(tab("Mystery")).toHaveAttribute("aria-selected", "true");
+    await expect.element(page.getByText("No Mystery picks right now.")).toBeVisible();
+    await tab("For You").click();
+  }
 });

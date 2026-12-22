@@ -27,6 +27,7 @@ export const discover = createServerFn({ method: "GET" }).handler(async () => {
       issue = registerIssue(getDatabase(), data.picks, data.ranking ?? "local", Date.now(), {
         expected,
         publication: researchPublication,
+        categoryPicks: data.categoryPicks ?? [],
         sequels: data.sequels,
         upcoming: data.upcoming,
       });

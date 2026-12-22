@@ -120,7 +120,9 @@ it("keeps the pending action in place, then offers a focused retry without movin
   expect(next.getBoundingClientRect().toJSON()).toEqual(position.toJSON());
   expect(changing(next)).toHaveLength(0);
   await retry.click();
-  await expect.element(page.getByRole("status")).toHaveTextContent("Train 1 hidden");
+  await expect
+    .element(page.getByRole("status").filter({ hasText: "Train 1 hidden" }))
+    .toHaveTextContent("Train 1 hidden");
   expect(dismiss).toHaveBeenCalledTimes(2);
   await expect.element(page.getByRole("button", { name: "Add Train 2" })).toHaveFocus();
 });
@@ -152,7 +154,9 @@ it.each([false, true])(
     const empty = page.getByText("No more upcoming titles.").element();
     expect(changing(empty).length > 0).toBe(!reduced);
     await expect.element(page.getByRole("heading", { name: "Upcoming" })).toHaveFocus();
-    await expect.element(page.getByRole("status")).toHaveTextContent("Train 1 hidden");
+    await expect
+      .element(page.getByRole("status").filter({ hasText: "Train 1 hidden" }))
+      .toHaveTextContent("Train 1 hidden");
   },
 );
 it("reprints a filtered shelf once and ignores a late hide of a title no longer on it", async () => {

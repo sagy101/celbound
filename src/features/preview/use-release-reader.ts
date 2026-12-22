@@ -99,7 +99,13 @@ export function useReleaseReader(
 ) {
   const reader = useMemo(() => (rate ? releaseReader(rate) : undefined), [rate]);
   useLayoutEffect(() => {
-    reader?.retain([...data.picks, ...data.sequels, ...data.upcoming, ...archive]);
+    reader?.retain([
+      ...data.picks,
+      ...(data.categoryPicks ?? []),
+      ...data.sequels,
+      ...data.upcoming,
+      ...archive,
+    ]);
   }, [reader, data, archive]);
   return { card: reader?.card, story: reader?.story, subscribe: reader?.subscribe };
 }

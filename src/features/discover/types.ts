@@ -9,6 +9,7 @@ export interface DiscoverCard {
   genres: string[];
   themes?: Theme[];
   localFill?: true;
+  categoryEligible?: boolean;
   services: string[];
   nudity?: true;
   premiere: string | null;
@@ -31,5 +32,6 @@ export interface DiscoverData {
   nextSeason: string;
   sequels: DiscoverCard[];
   picks: DiscoverCard[];
+  categoryPicks?: DiscoverCard[];
   upcoming: DiscoverCard[];
 }
