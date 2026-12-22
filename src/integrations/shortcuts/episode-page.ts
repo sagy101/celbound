@@ -10,6 +10,8 @@ import {
   type Evidence,
   type Release,
 } from "./release-page";
+import { conflictingSelector } from "./episode-url";
+import { originalPair, originalWatch } from "./original-season";
 import { parse } from "parse5";
 import type { ShortcutTarget } from "../../lib/shortcut";
 import { attr, elements, text, visible } from "./html";
@@ -93,7 +95,8 @@ function episodePath(path: string, target: ShortcutTarget) {
   );
 }
 
-function readDocument(bytes: Uint8Array, target: ShortcutTarget) {
+function readDocument(bytes: Uint8Array, target: ShortcutTarget, page: string) {
+  let paired = false;
   const document = parse(new TextDecoder().decode(bytes));
   const evidence: Evidence = { anchors: [], seasons: new Set(), selected: [], markers: [] };
   const records: ReturnType<typeof jsonLd> = [];
@@ -108,6 +111,7 @@ function readDocument(bytes: Uint8Array, target: ShortcutTarget) {
     const url = attr(el, "href");
     const label = text(el) || attr(el, "aria-label") || attr(el, "title");
     if (!url || url.length > 1024) continue;
+    if (!paired && originalPair(el, page, target)) paired = true;
     const heading = cardHeading(el);
     const card = el.parentNode;
     const example =
@@ -124,11 +128,13 @@ function readDocument(bytes: Uint8Array, target: ShortcutTarget) {
       evidence.anchors.push({
         label: label.length <= 500 ? label : "",
         url,
+        ...(!visible(el) && { hidden: true }),
+        ...(attr(el, "aria-current") === "page" && { active: true }),
         ...(example && { example: true }),
         ...(heading && heading.length <= 500 && { heading }),
       });
   }
-  return { ...evidence, records, titles, headings };
+  return { ...evidence, records, titles, headings, paired };
 }
 
 function supportsEpisode(label: string, target: ShortcutTarget, primary: Listing) {
@@ -173,12 +179,16 @@ export function episodePage(
   parent?: Release,
   search = false,
 ) {
-  const doc = readDocument(bytes, target);
+  const doc = readDocument(bytes, target, page);
   const release = releaseIdentity(doc, target, page);
   const verified = parent ?? release;
   const context = verified ? { ...target, title: verified.title } : target;
   const { self, children, conflict } = structuredListings(doc.records, context, page);
   const rejected = conflict || release === null;
+  if (parent?.original) {
+    const match = rejected ? undefined : originalWatch(doc, page, target, parent);
+    return match ?? { primary: undefined, release: undefined, links: [], examples: [] };
+  }
   const landing = parent && !rejected ? selectedEpisode(doc, target, page, parent) : null;
   const direct = identity(doc, self, context);
   const explicit = direct?.kind === "episode" || direct?.kind === "choice";
@@ -192,7 +202,44 @@ export function episodePage(
           : release
             ? { kind: "series", label: release.title }
             : direct;
+  if (
+    primary?.kind === "series" &&
+    target.season &&
+    (conflictingSelector(page, target) ||
+      doc.titles.some((title) =>
+        Array.from(title.matchAll(/\bs(?:eason)?\s*(\d+)\b/gi)).some(
+          (match) => Number(match[1]) !== target.season,
+        ),
+      ))
+  ) {
+    return { primary: undefined, release: undefined, links: [], examples: [] };
+  }
   const index = release ?? parent;
+  if (
+    !search &&
+    !parent &&
+    !release &&
+    !rejected &&
+    primary?.kind === "series" &&
+    doc.paired &&
+    !doc.titles.some((t) => /\bs(?:eason)?\s*\d+/i.test(t)) &&
+    !doc.seasons.size &&
+    doc.headings.length === 1 &&
+    trustedTitles(target).some((t) => normalized(t) === normalized(doc.headings[0] ?? ""))
+  ) {
+    const plays = doc.anchors.flatMap((a) => {
+      if (a.hidden) return [];
+      const play = releaseLink(a, target, page);
+      return play?.kind === "index" ? [play] : [];
+    });
+    if (plays.length === 1)
+      return {
+        primary,
+        release: { href: page, title: doc.headings[0] ?? target.title, original: true as const },
+        examples: [],
+        links: plays,
+      };
+  }
   const examples: string[] = [];
   const links: Listing[] = [...children];
   for (const link of doc.anchors) {

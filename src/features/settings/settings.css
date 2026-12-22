@@ -188,10 +188,34 @@
   display: grid;
   gap: var(--space-3);
 }
-.research-options [role="switch"] {
+.auto-lookup {
+  margin-top: var(--space-2);
+  font-size: var(--caption);
+}
+.viewing-settings .auto-lookup + fieldset {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 2px solid;
+}
+.auto-lookup .paper-button {
+  width: 100%;
+  margin-bottom: var(--space-1);
+  font-size: var(--body);
+  text-align: left;
+  border-radius: var(--radius-sm);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .auto-lookup .paper-button {
+    transition: background-color 180ms ease-out;
+  }
+}
+:is(.research-options, .auto-lookup) [role="switch"] {
   justify-content: space-between;
 }
-.research-options [aria-checked="true"] {
+:is(.research-options, .auto-lookup) [role="switch"] strong {
+  flex: none;
+}
+:is(.research-options, .auto-lookup) [role="switch"][aria-checked="true"] {
   background: var(--canary);
 }
 .research-choices label {

@@ -1,4 +1,4 @@
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useCallback, useId, useLayoutEffect, useState } from "react";
 import type { Shortcut } from "../../lib/shortcut";
 import { Button } from "../../ui/primitives/button";
 import { ShortcutEditor } from "../shortcuts/ShortcutEditor";
@@ -173,6 +173,8 @@ export function Settings({
   );
   const values = draft ?? editing ?? preferences;
   const region = values.country ?? deviceCountry;
+  const autoLookup = values.autoLookup !== false;
+  const lookupHelp = useId();
   // A token change must not hide regional edits that Save would still submit.
   const showRegion = catalogConfigured || (draft !== null && !sameRegion(draft, preferences));
   const dirty = draft !== null || editing !== null;
@@ -186,7 +188,9 @@ export function Settings({
     setSaveState("idle");
     const next = { ...values, ...changes };
     const unchanged =
-      sameRegion(next, preferences) && sameShortcuts(next.shortcuts, preferences.shortcuts);
+      sameRegion(next, preferences) &&
+      (next.autoLookup ?? true) === (preferences.autoLookup ?? true) &&
+      sameShortcuts(next.shortcuts, preferences.shortcuts);
     setDraft(unchanged ? null : next);
   }
 
@@ -222,6 +226,27 @@ export function Settings({
           edit({ shortcuts });
         }}
       />
+      {(!!values.shortcuts?.length || !!preferences.shortcuts?.length) && (
+        <div className="auto-lookup">
+          <Button
+            type="button"
+            role="switch"
+            aria-checked={autoLookup}
+            aria-describedby={lookupHelp}
+            disabled={saving}
+            onClick={() => {
+              edit({ autoLookup: !autoLookup });
+            }}
+          >
+            Look up shortcuts automatically{" "}
+            <strong aria-hidden="true">{autoLookup ? "On" : "Off"}</strong>
+          </Button>
+          <p id={lookupHelp}>
+            When on, opening Where to watch shares the title and episode details with your saved
+            sites.
+          </p>
+        </div>
+      )}
       {showRegion && (
         <fieldset disabled={saving}>
           <CountryPicker

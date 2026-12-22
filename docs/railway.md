@@ -81,7 +81,7 @@ Review each provider’s terms and data use before enabling it. Existing watch t
 - **AniList** is off by default. Only set `ANILIST_ENABLED=1` after confirming permission to use AniList for Discover recommendations and airing times.
 - **MyAnimeList** uses `MAL_CLIENT_ID` with AniList enabled. Set the app’s client ID alone, then check [scores](../README.md#scores-and-content-labels) on a visible Discover card and a saved season.
 - **Claude** uses `Claude_API_KEY` for Discover ranking and optional shortcut setup help. Setup requests can incur [separate charges](../README.md#provider-costs) even with Discover off.
-- **[My shortcuts](../README.md#my-shortcuts)** requires no new service variables. Add your links in Settings without redeploying.
+- **[My shortcuts](../README.md#my-shortcuts)** requires no new service variables. Add your links in Settings without redeploying. Opening Where to watch checks saved sites automatically by default. Disable **Look up shortcuts automatically** in Settings and save to make lookups manual. Shortcut diagnostics require separate opt-in.
 - **Direct series links** require a dedicated public HTTPS project contact in `WIKIDATA_CONTACT_URL`. See [Wikidata setup](wikidata.md). Without it, regional guides and supported episode searches remain available.
 
 ## Protect the library

@@ -5,6 +5,8 @@ import { matchEpisode } from "../../integrations/shortcuts/match";
 import { normalizeEpisodeName } from "../../integrations/shortcuts/episode-name";
 import { getPreferences } from "../settings/preferences.server";
 import type { Shortcut, ShortcutTarget, Resolution } from "../../lib/shortcut";
+import type { ShortcutObservation } from "../../lib/shortcut-observation";
+import { startShortcutObservation, recordShortcutObservation } from "../research/shortcuts.server";
 import { searchLink } from "../../lib/shortcut-url";
 
 export function enrichTarget(target: ShortcutTarget, db = getDatabase()): ShortcutTarget {
@@ -47,9 +49,12 @@ export async function resolveShortcut(
   expected: Pick<Shortcut, "origin" | "search" | "mode">,
   signal: AbortSignal,
   db = getDatabase(),
+  automatic = false,
 ): Promise<Resolution> {
   function current() {
-    return getPreferences(db).shortcuts?.find(
+    const prefs = getPreferences(db);
+    if (automatic && prefs.autoLookup === false) return;
+    return prefs.shortcuts?.find(
       (s) =>
         s.id === id &&
         s.origin === expected.origin &&
@@ -60,12 +65,30 @@ export async function resolveShortcut(
   const changed: Resolution = { kind: "changed", links: [] };
   const service = current();
   if (!service) return changed;
+  const grant = target.showId ? startShortcutObservation(db) : null;
+  let evidence: ShortcutObservation | undefined;
   const result = await matchEpisode(
     service,
     enrichTarget(target, db),
     AbortSignal.any([signal, AbortSignal.timeout(15000)]),
+    (summary) => {
+      evidence = summary;
+    },
   );
-  if (!current()) return changed;
+  if (signal.aborted || !current()) return changed;
+  if (grant && target.showId && evidence && result?.kind !== "changed") {
+    recordShortcutObservation(
+      grant,
+      {
+        showId: target.showId,
+        season: target.season,
+        episode: target.episode,
+        destination: result?.kind ?? "search",
+        evidence,
+      },
+      db,
+    );
+  }
   return (
     result ?? { kind: "search", links: [{ href: searchLink(service, target), label: "Search" }] }
   );

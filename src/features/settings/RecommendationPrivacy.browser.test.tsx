@@ -4,6 +4,7 @@ import { cdp, page, userEvent } from "vitest/browser";
 import { deferred } from "../../tests/deferred";
 import { createEditionCache } from "../discover/edition-cache";
 import type { ResearchStatus } from "../research/model";
+import { ShortcutReviewContext } from "./shortcut-review";
 import { RecommendationPrivacy } from "./RecommendationPrivacy";
 import "./settings.css";
 import "./sheet.css";
@@ -53,8 +54,11 @@ const control = page.getByRole("switch", { name: "Collect signals" });
 const archive = page.getByRole("checkbox", { name: "Include archive picks" });
 const interactions = page.getByRole("checkbox", { name: "Include navigation and media" });
 const providers = page.getByRole("checkbox", { name: "Include provider details" });
+const shortcutDiagnostics = page.getByRole("checkbox", { name: "Include shortcut diagnostics" });
+const shortcutSwitch = page.getByRole("switch", { name: "Shortcut diagnostics" });
 const status = region.getByRole("status");
 let cleanup: () => void;
+let reviewShortcuts: () => void;
 beforeEach(() => {
   vi.resetAllMocks();
   diagnostics.mockResolvedValue({ seasonal: true, archive: true });
@@ -65,6 +69,13 @@ beforeEach(() => {
   document.body.append(host);
   const root = createRoot(host);
   root.render(<RecommendationPrivacy />);
+  reviewShortcuts = () => {
+    root.render(
+      <ShortcutReviewContext.Provider value>
+        <RecommendationPrivacy />
+      </ShortcutReviewContext.Provider>,
+    );
+  };
   cleanup = () => {
     root.unmount();
     host.remove();
@@ -103,6 +114,7 @@ it("requires an explicit start for this library even when diagnostics are enable
         archive: true,
         interactions: false,
         providers: false,
+        shortcutDiagnostics: false,
         days: 180,
       },
     ],
@@ -178,6 +190,7 @@ it("distinguishes previous evidence and expiry from the live collection", async 
   expect(region.element().textContent).toContain("2027-02-28 12:00 UTC");
   expect(region.element().textContent).toContain("Archive picks on");
   expect(region.element().textContent).toContain("Navigation and media off");
+  expect(shortcutSwitch.element()).toHaveAttribute("aria-checked", "false");
   await control.click();
   await button("Cancel").click();
   await expect.element(control).toHaveFocus();
@@ -224,10 +237,15 @@ it("confirms media alone and deletes while collecting with doubled text and redu
         archive: false,
         interactions: true,
         providers: false,
+        shortcutDiagnostics: false,
         days: 90,
       },
     ]);
     expect(region.element().scrollWidth).toBeLessThanOrEqual(region.element().clientWidth);
+    const state = shortcutSwitch.getByText("Off", { exact: true });
+    const text = document.createRange();
+    text.selectNodeContents(state.element());
+    expect(text.getClientRects()).toHaveLength(1);
     await button("Delete research data").click();
     await button("Confirm deletion").click();
     await expect.element(status).toHaveTextContent("Off");
@@ -259,6 +277,96 @@ it("keeps the pending decision stable across reconnect and rechecks the next tim
   expect(read).toHaveBeenCalledTimes(2);
 });
 
+it("records shortcut diagnostics only by separate consent for this period", async () => {
+  const optedIn = {
+    ...active,
+    archive: false,
+    shortcutDiagnostics: true,
+    days: 90,
+    expiresAt: since + 90 * 86400000,
+  } satisfies ResearchStatus;
+  save
+    .mockResolvedValueOnce(optedIn)
+    .mockResolvedValueOnce({ ...off, revision: 2, expiresAt: optedIn.expiresAt });
+  await open.click();
+  await expect.element(shortcutDiagnostics).not.toBeChecked();
+  await expect
+    .element(shortcutDiagnostics)
+    .toHaveAccessibleDescription(/series ID.*episode.*link type.*site names, addresses or clicks/);
+  await shortcutDiagnostics.click();
+  await control.click();
+  const dialog = page.getByRole("dialog");
+  await expect
+    .element(dialog)
+    .toHaveAccessibleDescription(
+      /shortcut diagnostics.*fallback.*site names, addresses or clicks/i,
+    );
+  expect(save).not.toHaveBeenCalled();
+  await button("Start collecting").click();
+  await expect.element(shortcutSwitch).toHaveAttribute("aria-checked", "true");
+  expect(save.mock.calls[0]).toEqual([
+    {
+      action: "start",
+      revision: 0,
+      archive: false,
+      interactions: false,
+      providers: false,
+      shortcutDiagnostics: true,
+      days: 90,
+    },
+  ]);
+  await control.click();
+  await button("Stop collecting").click();
+  await expect.element(shortcutDiagnostics).not.toBeChecked();
+});
+
+it("opens review without enrolling and remembers a confirmed decline", async () => {
+  read.mockResolvedValue({ ...active, shortcutReviewPending: true });
+  save.mockResolvedValue({ ...active, revision: 2, shortcutReviewPending: false });
+  reviewShortcuts();
+  await expect.element(shortcutSwitch, { timeout: 1500 }).toHaveFocus();
+  expect(shortcutSwitch.element()).toHaveAttribute("aria-checked", "false");
+  await userEvent.keyboard(" ");
+  await expect.element(button("Cancel")).toHaveFocus();
+  await userEvent.keyboard("{Escape}");
+  await expect.element(shortcutSwitch).toHaveFocus();
+  expect(save).not.toHaveBeenCalled();
+  await shortcutSwitch.click();
+  await button("Keep off").click();
+  await expect.element(shortcutSwitch).toHaveFocus();
+  expect(save.mock.calls).toEqual([
+    [{ action: "shortcuts", revision: 1, shortcutDiagnostics: false }],
+  ]);
+  expect(control.element()).toHaveAttribute("aria-checked", "true");
+  await shortcutSwitch.click();
+  expect(button("Keep off").elements()).toHaveLength(0);
+  await button("Cancel").click();
+});
+
+it("lets current readers change shortcut diagnostics without restarting research", async () => {
+  read.mockResolvedValue({ ...active, shortcutReviewPending: true });
+  save
+    .mockResolvedValueOnce({ ...active, revision: 2, shortcutDiagnostics: true })
+    .mockResolvedValueOnce({ ...active, revision: 3, shortcutDiagnostics: false });
+  await open.click();
+  await expect.element(shortcutSwitch, { timeout: 1500 }).toBeVisible();
+  await shortcutSwitch.click();
+  await expect
+    .element(page.getByRole("dialog"))
+    .toHaveAccessibleDescription(/series ID.*episode.*link type.*site names, addresses or clicks/);
+  await button("Turn on").click();
+  await expect.element(shortcutSwitch).toHaveAttribute("aria-checked", "true");
+  await shortcutSwitch.click();
+  await expect.element(page.getByRole("dialog")).toHaveAccessibleDescription(/expiry/);
+  await button("Turn off").click();
+  await expect.element(shortcutSwitch).toHaveAttribute("aria-checked", "false");
+  expect(control.element()).toHaveAttribute("aria-checked", "true");
+  expect(save.mock.calls).toEqual([
+    [{ action: "shortcuts", revision: 1, shortcutDiagnostics: true }],
+    [{ action: "shortcuts", revision: 2, shortcutDiagnostics: false }],
+  ]);
+});
+
 it("asks separately to keep provider details and resets the choice on stop", async () => {
   const optedIn = {
     ...active,
@@ -275,6 +383,7 @@ it("asks separately to keep provider details and resets the choice on stop", asy
   await providers.click();
   await control.click();
   const notice = page.getByRole("dialog").element().textContent;
+  expect(notice).not.toMatch(/shortcut diagnostics/i);
   expect(notice).toContain("weights, traits and dates");
   expect(notice).toContain("before you opted in");
   expect(notice).toContain("after deletion");
@@ -292,6 +401,7 @@ it("asks separately to keep provider details and resets the choice on stop", asy
       archive: false,
       interactions: false,
       providers: true,
+      shortcutDiagnostics: false,
       days: 90,
     },
   ]);
@@ -486,6 +596,7 @@ it("opens a long provider notice at the beginning with the safe action first in 
   try {
     await open.click();
     await providers.click();
+    await shortcutDiagnostics.click();
     await control.click();
     const dialog = page.getByRole("dialog");
     const title = dialog.getByRole("heading", { name: "Start collecting?" });

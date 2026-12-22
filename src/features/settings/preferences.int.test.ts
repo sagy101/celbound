@@ -153,3 +153,32 @@ it("refuses to overwrite unsupported private records or accept invalid destinati
   );
   expect(phone.select().from(kv).all()).toContainEqual(row);
 });
+
+it("shares the automatic lookup opt-out across devices and preserves it on legacy saves", () => {
+  const { phone, desktop } = devices();
+  const legacy = { ...manual, shortcuts: [ticket] };
+  const first = setPreferences(legacy, phone).preferences;
+  const edit = { ...first, autoLookup: false };
+  expect(preferencesSchema.parse(edit)).toEqual(edit);
+  const saved = { ...edit, revision: 2 };
+  expect(setPreferences(edit, desktop)).toEqual({ saved: true, preferences: saved });
+  expect(getPreferences(phone)).toEqual(saved);
+  expect(setPreferences({ ...first, autoLookup: true }, phone)).toEqual({
+    saved: false,
+    preferences: saved,
+  });
+  const rows = desktop.select().from(kv).all();
+  expect(rows.find((row) => row.key === "settings.viewing")?.value).toBe(
+    JSON.stringify({ ...manual, revision: 2 }),
+  );
+  expect(rows.find((row) => row.key === "settings.shortcuts")?.value).toBe(
+    JSON.stringify({ version: 1, shortcuts: [ticket] }),
+  );
+
+  const cleared = setPreferences({ ...manual, revision: 2, shortcuts: [] }, phone).preferences;
+  expect(cleared.autoLookup).toBe(false);
+  const restored = setPreferences({ ...legacy, revision: 3 }, desktop).preferences;
+  expect(restored.autoLookup).toBe(false);
+  expect(setPreferences({ ...restored, autoLookup: true }, phone).saved).toBe(true);
+  expect(getPreferences(desktop).autoLookup).toBe(true);
+});

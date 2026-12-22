@@ -56,7 +56,7 @@
 .shortcut-print[data-task="assist"] {
   --sheet: var(--pink);
 }
-.shortcut-print svg {
+.shortcut-print > svg {
   width: min(94px, 32%);
   flex: none;
 }

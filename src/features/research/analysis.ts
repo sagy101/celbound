@@ -250,6 +250,31 @@ function attribution(
   ];
 }
 
+// A series lookup never counts as a missed episode. These counts describe page
+// matching only and are independent of recommendation and viewing outcomes.
+function shortcutCounts(events: readonly ResearchEvent[], asOf: number) {
+  function group() {
+    return { destinations: new Map<string, number>(), reasons: new Map<string, number>() };
+  }
+  const episodes = group(),
+    series = group();
+  for (const { at, payload } of events) {
+    if (at > asOf || payload.kind !== "shortcut") continue;
+    const { destinations, reasons } = payload.episode === undefined ? series : episodes;
+    const {
+      destination,
+      evidence: { reason },
+    } = payload;
+    destinations.set(destination, (destinations.get(destination) ?? 0) + 1);
+    reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
+  }
+  if (!episodes.destinations.size && !series.destinations.size) return;
+  function counts({ destinations, reasons }: ReturnType<typeof group>) {
+    return { destinations: Object.fromEntries(destinations), reasons: Object.fromEntries(reasons) };
+  }
+  return { episodes: counts(episodes), series: counts(series) };
+}
+
 // Private, descriptive output only. Call with one validated interval and its
 // actual observation cutoff, never the later date that an export was opened.
 export function analyzeResearch(
@@ -273,6 +298,7 @@ export function analyzeResearch(
     gaps,
     memberships,
     context,
+    shortcutDiagnostics: shortcutCounts(events, asOf),
     exposures: reports.flatMap((r) => r.exposures),
   };
 }

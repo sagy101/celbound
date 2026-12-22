@@ -110,3 +110,73 @@ it("only corroborates the sole season when the episode belongs to the saved seri
     .run();
   expect(enrichTarget(goal, db).singleSeason).toBe(false);
 });
+
+it("honors manual-only settings on the server even if a device still starts automatic checks", async () => {
+  const db = library();
+  setPreferences({ ...getPreferences(db), shortcuts: [service], autoLookup: false }, db);
+  vi.mocked(matchEpisode).mockResolvedValue(null);
+  const find = (automatic: boolean) =>
+    resolveShortcut(service.id, target, service, new AbortController().signal, db, automatic);
+  expect((await find(true)).kind).toBe("changed");
+  expect(matchEpisode).not.toHaveBeenCalled();
+  expect((await find(false)).kind).toBe("search");
+  expect(matchEpisode).toHaveBeenCalledOnce();
+});
+
+it("keeps a private record of the attempted episode and reason only for current, consented matches", async () => {
+  const db = library();
+  setPreferences({ ...getPreferences(db), shortcuts: [service] }, db);
+  const find = () => resolveShortcut(service.id, target, service, new AbortController().signal, db);
+  const { changeResearch } = await import("../research/store.server");
+  const status = changeResearch(
+    { action: "start", revision: 0, days: 90, archive: false, interactions: true },
+    db,
+  );
+  const evidence = {
+    method: "episode",
+    reads: 2,
+    aliasTried: false,
+    episodeLink: false,
+    selectorTried: false,
+    seriesConfirmed: true,
+    episodeConfirmed: false,
+    reason: "missing-episode",
+  } as const;
+  let withdraw = false;
+  vi.mocked(matchEpisode).mockImplementation((_service, _target, _signal, observe) => {
+    observe?.(evidence);
+    if (withdraw) setPreferences({ ...getPreferences(db), shortcuts: [] }, db);
+    return Promise.resolve({
+      kind: "series",
+      links: [{ href: service.origin + "/title", label: target.title }],
+    });
+  });
+  const records = () =>
+    db.$client
+      .prepare<[], { value: string }>(
+        "SELECT value FROM kv WHERE key GLOB 'research/event/*' AND json_extract(value, '$.payload.kind')='shortcut'",
+      )
+      .all();
+  await find();
+  expect(records()).toHaveLength(0);
+  changeResearch({ action: "shortcuts", revision: status.revision, shortcutDiagnostics: true }, db);
+  expect((await find()).kind).toBe("series");
+  withdraw = true;
+  expect((await find()).kind).toBe("changed");
+  const saved = records();
+  expect(saved).toHaveLength(1);
+  const row = saved[0];
+  if (!row) throw Error("Missing shortcut observation");
+  expect(JSON.parse(row.value)).toMatchObject({
+    payload: {
+      kind: "shortcut",
+      showId: 42,
+      season: 2,
+      episode: 1,
+      destination: "series",
+      evidence,
+    },
+  });
+  for (const text of [target.name, target.title, service.name, service.id, service.origin])
+    expect(row.value).not.toContain(text);
+});

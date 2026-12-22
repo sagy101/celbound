@@ -1,10 +1,11 @@
-import { useCallback, useId, useRef, useState } from "react";
+import { useCallback, useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../ui/primitives/button";
 import { invalidateDiscoverEditions } from "../discover/edition-cache";
 import type { ResearchChange, ResearchStatus } from "../research/model";
 import { usePrivacyRefresh, useSettingsRead } from "./catalog";
 import { readResearchStatus, saveResearchChange } from "./commands";
-import { ResearchConfirmation, tasteNotice, utc } from "./ResearchConfirmation";
+import { ShortcutReviewContext } from "./shortcut-review";
+import { ResearchConfirmation, shortcutNotice, tasteNotice, utc } from "./ResearchConfirmation";
 
 // A confirmed write can outlive Settings. A lost reply can still mean the server committed it.
 // Both privacy panels wait for settlement and then read the current server state.
@@ -115,6 +116,11 @@ function Choices({ saving }: { saving: boolean }) {
         details require both provider details and archive picks.
       </p>
       <p id={id + "-taste"}>{tasteNotice}</p>
+      <label>
+        <input type="checkbox" name="shortcutDiagnostics" aria-describedby={id + "-shortcuts"} />
+        Include shortcut diagnostics
+      </label>
+      <p id={id + "-shortcuts"}>{shortcutNotice}</p>
       <fieldset>
         <legend>Collect and keep for up to</legend>
         <label>
@@ -139,6 +145,16 @@ export function ResearchControls() {
   const remove = useRef<HTMLButtonElement>(null);
   const control = useRef<HTMLButtonElement>(null);
 
+  const shortcuts = useRef<HTMLButtonElement>(null);
+  const review = useRef(useContext(ShortcutReviewContext));
+  useLayoutEffect(() => {
+    if (!review.current || status === null) return;
+    review.current = false;
+    const target = shortcuts.current ?? control.current ?? refresh.current;
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: "center" });
+  }, [status]);
+
   usePrivacyRefresh(recheck, change !== null || saving);
 
   async function confirm(next: ResearchChange) {
@@ -152,7 +168,11 @@ export function ResearchControls() {
       setSaveFailed(false);
       replace(saved);
     } catch {
-      if (document.activeElement === control.current || document.activeElement === remove.current)
+      if (
+        document.activeElement === control.current ||
+        document.activeElement === remove.current ||
+        document.activeElement === shortcuts.current
+      )
         refresh.current?.focus();
       setSaveFailed(true);
       replace(false);
@@ -208,6 +228,7 @@ export function ResearchControls() {
                       archive: fields.has("archive"),
                       interactions: fields.has("interactions"),
                       providers: fields.has("providers"),
+                      shortcutDiagnostics: fields.has("shortcutDiagnostics"),
                       days: fields.get("days") === "180" ? 180 : 90,
                     },
               );
@@ -221,6 +242,32 @@ export function ResearchControls() {
               </p>
             ) : (
               <Choices saving={saving} />
+            )}
+            {status.active && (
+              <>
+                <Button
+                  ref={shortcuts}
+                  id="shortcut-diagnostics"
+                  type="button"
+                  role="switch"
+                  aria-label="Shortcut diagnostics"
+                  aria-describedby="shortcut-diagnostics-detail"
+                  aria-checked={!!status.shortcutDiagnostics}
+                  aria-disabled={saving}
+                  onClick={() => {
+                    if (!saving)
+                      setChange({
+                        action: "shortcuts",
+                        revision: status.revision,
+                        shortcutDiagnostics: !status.shortcutDiagnostics,
+                      });
+                  }}
+                >
+                  Shortcut diagnostics
+                  <strong aria-hidden="true">{status.shortcutDiagnostics ? "On" : "Off"}</strong>
+                </Button>
+                <p id="shortcut-diagnostics-detail">{shortcutNotice}</p>
+              </>
             )}
             <Button
               ref={control}
@@ -272,7 +319,8 @@ export function ResearchControls() {
           close={() => {
             setChange(null);
           }}
-          confirm={() => void confirm(change)}
+          reviewPending={!!(status && status.shortcutReviewPending)}
+          confirm={(next) => void confirm(next)}
         />
       )}
     </>

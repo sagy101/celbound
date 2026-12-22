@@ -1,5 +1,7 @@
-import { useTicketSearch, type TicketResult } from "./use-ticket-search";
-import type { Shortcut, ShortcutTarget } from "../../lib/shortcut";
+import { useState } from "react";
+import { useTicketMotion } from "./use-ticket-motion";
+import { ticketKey, useTicketSearch, type TicketVisit } from "./use-ticket-search";
+import type { Resolution, Shortcut, ShortcutTarget } from "../../lib/shortcut";
 import { searchLink } from "../../lib/shortcut-url";
 import { Icon } from "../../ui/primitives/icon";
 import { useViewing } from "../settings/viewing";
@@ -16,10 +18,26 @@ interface TicketsProps {
   target: ViewingTarget | null;
   active: boolean;
   shortcutsOnly: boolean;
+  visit: TicketVisit;
 }
 
-export function ShortcutTickets({ showId, title, target, active, shortcutsOnly }: TicketsProps) {
-  const { shortcuts, loading, shortcutsLoading = loading, error, openSettings } = useViewing();
+export function ShortcutTickets({
+  showId,
+  title,
+  target,
+  active,
+  shortcutsOnly,
+  visit,
+}: TicketsProps) {
+  const {
+    shortcuts,
+    autoLookup,
+    shortcutRevision,
+    loading,
+    shortcutsLoading = loading,
+    error,
+    openSettings,
+  } = useViewing();
   if (shortcutsLoading || error || !shortcuts?.length) {
     if (!shortcutsOnly) return null;
     if (shortcutsLoading)
@@ -48,10 +66,11 @@ export function ShortcutTickets({ showId, title, target, active, shortcutsOnly }
       <h3>My shortcuts</h3>
       {shortcuts.map((service) => (
         <Ticket
-          key={JSON.stringify([service.id, service.origin, service.search, service.mode, goal])}
+          key={ticketKey(service, goal, autoLookup !== false, shortcutRevision)}
           service={service}
           goal={goal}
           active={active}
+          visit={visit}
         />
       ))}
     </section>
@@ -62,15 +81,20 @@ function Ticket({
   service,
   goal,
   active,
+  visit,
 }: {
   service: Shortcut;
   goal: ShortcutTarget;
   active: boolean;
+  visit: TicketVisit;
 }) {
-  const { trigger, panel, result, find, cancel } = useTicketSearch(service, goal, active);
-  const { name, origin, search } = service;
+  const { result, find, cancel } = useTicketSearch(service, goal, active, visit);
+  const [expanded, expand] = useState(false);
+  const panel = useTicketMotion();
+  const { name, origin } = service;
   const episode = goal.season && goal.episode ? episodeCode(goal.season, goal.episode) : null;
   const subject = episode ?? goal.title;
+  const kind = typeof result === "object" ? result.kind : result;
   const badge = (
     <>
       <ServiceMark service={service} />
@@ -80,109 +104,115 @@ function Ticket({
       </span>
     </>
   );
-  const expanded = !!result && result !== "failed";
-  const pending = result === "pending";
-  const collapse = expanded && !pending;
-  if (collapse && result.kind === "changed")
+
+  if (kind === "changed")
     return (
       <p className="shortcut-ticket-changed" role="status">
         {name} changed. Reopen Where to watch for your latest shortcuts.
       </p>
     );
-  return (
-    <div className="shortcut-ticket" ref={restoreViewingFocus}>
-      <div className="shortcut-ticket-strip">
-        {(!!search || !!episode) && (
+
+  function ticket() {
+    if (result === "pending")
+      return <Printing service={service} task={episode ? "episode" : "series"} onCancel={cancel} />;
+    if (!result)
+      return (
+        <button
+          className="shortcut-ticket-strip"
+          type="button"
+          onClick={() => void find()}
+          aria-label={"Find " + subject + " on " + name}
+        >
+          {badge}
+          <strong>
+            <Icon name="search" /> Find
+          </strong>
+        </button>
+      );
+    if (result !== "failed" && result.kind === "choices")
+      return (
+        <>
           <button
+            className="shortcut-ticket-strip"
             type="button"
-            ref={trigger}
-            onClick={collapse ? cancel : () => void find()}
-            aria-disabled={pending}
+            onClick={() => {
+              expand(!expanded);
+            }}
             aria-expanded={expanded}
-            aria-label={collapse ? "Close search on " + name : "Find " + subject + " on " + name}
+            aria-label={"Review matches on " + name}
           >
             {badge}
-            <Icon name={collapse ? "close" : result === "failed" ? "retry" : "search"} />
+            <strong>
+              Review <Icon name={expanded ? "close" : "next"} />
+            </strong>
           </button>
-        )}
-        {!search && (
-          <a
-            href={searchLink(service, goal)}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={"Search Google for " + subject + " on " + name}
-          >
-            {!episode && badge}
-            <strong>Google {!episode && <Icon name="search" />}</strong>
-          </a>
-        )}
-        <a
-          href={origin}
-          target="_blank"
-          rel="noreferrer"
-          aria-label={"Open " + name + " homepage"}
-          title="Open homepage"
-        >
-          ↗
-        </a>
-      </div>
-      <div className="shortcut-ticket-body" ref={panel}>
-        {result === "pending" ? (
-          <Printing task={goal.episode ? "episode" : "series"} onCancel={cancel} />
-        ) : (
-          result && <TicketLinks result={result} service={service} goal={goal} />
-        )}
+          {expanded && (
+            <div className="shortcut-ticket-links">
+              <p>{episode ? "Check the episode before opening" : "Choose a series"}</p>
+              {result.links.slice(0, 3).map(({ href, label }) => (
+                <a
+                  key={href}
+                  href={href}
+                  target="_blank"
+                  rel="noreferrer"
+                  aria-label={label + " on " + name}
+                >
+                  <bdi>{label}</bdi> ↗
+                </a>
+              ))}
+            </div>
+          )}
+        </>
+      );
+
+    const { href, label, action } = destination(service, goal, result, episode);
+    return (
+      <a
+        className="shortcut-ticket-strip"
+        href={href}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={label}
+      >
+        {badge}
+        <strong>{action} ↗</strong>
+      </a>
+    );
+  }
+
+  return (
+    <div className="shortcut-ticket" ref={restoreViewingFocus} role="group" aria-label={name}>
+      <div
+        key={expanded ? "review" : (kind ?? "manual")}
+        ref={panel}
+        className="shortcut-ticket-body"
+        data-result={kind}
+      >
+        {ticket()}
       </div>
     </div>
   );
 }
 
-function TicketLinks({
-  result,
-  service,
-  goal,
-}: {
-  result: Exclude<TicketResult, "pending">;
-  service: Shortcut;
-  goal: ShortcutTarget;
-}) {
-  const kind = result === "failed" ? "failed" : result.kind;
-  const action =
-    kind === "episode" && goal.season && goal.episode
-      ? "Open " + episodeCode(goal.season, goal.episode)
-      : kind === "series"
-        ? "Open series"
-        : null;
-  const note = {
-    changed: "",
-    failed: "Couldn’t check this site. Try the search directly.",
-    choices: goal.episode ? "Check the episode before opening" : "Choose a series",
-    series: goal.episode ? "Series found. Episode unconfirmed." : "",
-    episode: "",
-    search: goal.episode ? "No confirmed episode." : "No confirmed series.",
-  }[kind];
-  return (
-    <div className="shortcut-ticket-links" role="status">
-      {note && <p>{note}</p>}
-      {result !== "failed" &&
-        kind !== "search" &&
-        result.links.slice(0, 3).map(({ href, label }) => (
-          <a
-            key={href}
-            href={href}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={(action ?? label) + " on " + service.name}
-          >
-            {kind === "episode" && <Icon name="check" />}
-            <bdi>{action ?? label}</bdi> ↗
-          </a>
-        ))}
-      {service.search && kind !== "episode" && (
-        <a href={searchLink(service, goal)} target="_blank" rel="noreferrer">
-          <Icon name="search" /> Search {service.name} ↗
-        </a>
-      )}
-    </div>
-  );
+function destination(
+  service: Shortcut,
+  goal: ShortcutTarget,
+  result: Resolution | "failed",
+  episode: string | null,
+) {
+  const { name } = service;
+  if (result !== "failed") {
+    const match = result.links[0];
+    if (match && result.kind === "episode" && episode)
+      return { href: match.href, label: "Open " + episode + " on " + name, action: episode };
+    if (match && result.kind === "series")
+      return { href: match.href, label: "Open series on " + name, action: "Series" };
+  }
+  const href = searchLink(service, goal);
+  if (service.search) return { href, label: "Search " + name, action: "Search" };
+  return {
+    href,
+    label: "Search Google for " + (episode ?? goal.title) + " on " + name,
+    action: "Google",
+  };
 }

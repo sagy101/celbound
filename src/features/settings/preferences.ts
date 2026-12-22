@@ -5,6 +5,7 @@ export interface Preferences {
   country: string | null;
   services: number[];
   shortcuts?: Shortcut[] | undefined;
+  autoLookup?: boolean | undefined;
   revision: number;
 }
 
@@ -21,5 +22,6 @@ export const preferencesSchema = z.strictObject({
     .max(4096)
     .refine((ids) => new Set(ids).size === ids.length),
   shortcuts: shortcutsSchema.optional(),
+  autoLookup: z.boolean().optional(),
   revision: z.int().nonnegative(),
 });

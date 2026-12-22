@@ -112,17 +112,30 @@ it.each([82, null])("settles an unverified card with catalog score %s", async (s
   expect(card.getByRole("link", { name: /MyAnimeList/ }).all()).toHaveLength(0);
 });
 
-it("warns only inside a flagged story and clears the warning when evidence is withdrawn", async () => {
+it("warns on the card and story until the nudity evidence is withdrawn", async () => {
   const flagged = { ...pick, nudity: true } as const;
   const { render } = mount(() => Promise.resolve(null), flagged);
   const warning = "18+ · Nudity";
-  expect(page.getByRole("article").element().textContent).not.toContain(warning);
+  const card = page.getByRole("article");
+  await expect.element(card.getByText(warning), { timeout: 1000 }).toBeVisible();
   await titleLink.click();
   await expect.element(story).toBeVisible();
   await expect.element(story.getByText(warning), { timeout: 1000 }).toBeVisible();
   render(pick);
   expect(story.element().textContent).not.toContain(warning);
   await userEvent.keyboard("{Escape}");
+  await expect.element(story).not.toBeInTheDocument();
+  expect(card.element().textContent).not.toContain(warning);
+});
+
+it("uses explicit nudity evidence even on an unrated Ecchi card", async () => {
+  const unrated = { ...pick, score: null, genres: ["Ecchi"] };
+  const { render } = mount(() => Promise.resolve(null), unrated);
+  const card = page.getByRole("article");
+  await expect.element(card.getByText("Rating unavailable")).toBeVisible();
+  expect(card.element().textContent).not.toContain("18+");
+  render({ ...unrated, nudity: true });
+  await expect.element(card.getByText("18+ · Nudity"), { timeout: 1000 }).toBeVisible();
 });
 
 it("shows a recovered story score on the card after closing", async () => {

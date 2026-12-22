@@ -552,3 +552,47 @@ it("keeps unsaved regional choices visible if the catalog token is removed durin
   await expect.element(page.getByText(/Set the TMDB read token/)).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: "Website" })).toBeVisible();
 });
+
+it("leaves automatic shortcut lookup on for existing services and saves an explicit opt-out", async () => {
+  await page.viewport(390, 844);
+  const initial = { ...emptyPreferences, shortcuts: [shortcut], revision: 1 };
+  const refresh = render(initial);
+  const automatic = page.getByRole("switch", { name: "Look up shortcuts automatically" });
+  await expect.element(automatic).toBeChecked();
+  await expect.element(page.getByText(/Where to watch.*saved sites/)).toBeVisible();
+  await automatic.click();
+  await expect.element(automatic).not.toBeChecked();
+  await expect.element(save).toHaveAttribute("aria-disabled", "false");
+  await userEvent.keyboard("{Space}");
+  await expect.element(automatic).toBeChecked();
+  await expect.element(save).toHaveAttribute("aria-disabled", "true");
+  expect(onSave).not.toHaveBeenCalled();
+  await automatic.click();
+  await save.click();
+  expect(onSave).toHaveBeenCalledWith({ ...initial, autoLookup: false });
+  await expect.element(page.getByText("Changes saved.")).toBeVisible();
+  const latest = { ...initial, autoLookup: false, revision: 2 };
+  refresh(latest, false);
+  await expect.element(automatic).not.toBeChecked();
+  await automatic.click();
+  await save.click();
+  expect(onSave).toHaveBeenLastCalledWith({ ...latest, autoLookup: true });
+});
+
+it("keeps the automatic lookup state legible at double text size", async () => {
+  await page.viewport(390, 844);
+  const before = document.documentElement.style.fontSize;
+  document.documentElement.style.fontSize = "200%";
+  try {
+    render({ ...emptyPreferences, shortcuts: [shortcut], autoLookup: false });
+    const automatic = page.getByRole("switch", { name: "Look up shortcuts automatically" });
+    const state = automatic.getByText("Off", { exact: true });
+    await expect.element(state).toBeVisible();
+    await document.fonts.ready;
+    const text = document.createRange();
+    text.selectNodeContents(state.element());
+    expect(text.getClientRects()).toHaveLength(1);
+  } finally {
+    document.documentElement.style.fontSize = before;
+  }
+});

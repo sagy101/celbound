@@ -1,8 +1,9 @@
-import { useId, useLayoutEffect, useRef, useState } from "react";
+import { useContext, useId, useLayoutEffect, useRef, useState } from "react";
 import { Button } from "../../ui/primitives/button";
 import { Icon } from "../../ui/primitives/icon";
 import { usePrivacyRefresh } from "./catalog";
 import { readMeasurementStatus } from "./commands";
+import { ShortcutReviewContext } from "./shortcut-review";
 import { ResearchControls, usePrivacyRead } from "./ResearchControls";
 
 function Measurement({ onRetry }: { onRetry: () => void }) {
@@ -105,7 +106,10 @@ function Disclosure({
 }
 
 export function RecommendationPrivacy() {
-  const [open, setOpen] = useState<"diagnostics" | "research" | null>(null);
+  const reviewShortcuts = useContext(ShortcutReviewContext);
+  const [open, setOpen] = useState<"diagnostics" | "research" | null>(
+    reviewShortcuts ? "research" : null,
+  );
   return (
     <>
       <Disclosure

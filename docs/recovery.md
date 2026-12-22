@@ -2,9 +2,9 @@
 
 Use this procedure for a **local Docker Compose installation** with the named volume at `/data`. The app pauses for a backup. Recovery uses a new project so you can keep the original volume intact. No cloud account or provider key is needed. Run one writer per library. Never use `docker compose down -v` to upgrade or recover.
 
-**Personal shortcuts.** Backups include saved sites, search templates and icons. Check **Settings → My shortcuts** after a restore without opening external links. Versions before RC6 cannot display shortcuts. A rollback to a checkpoint also loses changes made after that checkpoint.
+**Personal shortcuts.** Backups include saved sites, search templates, icons and the automatic lookup setting. Older backups without that setting default to automatic lookup. Before opening Where to watch, turn off **Look up shortcuts automatically** and save if you do not want to send title or episode details to saved sites. Check **Settings → My shortcuts** after a restore without opening external links. Versions before RC6 cannot display shortcuts. A rollback to a checkpoint also loses changes made after that checkpoint.
 
-**Category research after rollback.** Use RC8 or newer to export opt-in research that includes category supplements or earlier releases shown in a category. RC7 cannot read those records for export. Keep the original database and backup intact.
+**Research after rollback.** Use RC9 or newer to export shortcut diagnostics and permission changes. Use RC8 or newer to export opt-in research that includes category supplements or earlier releases shown in a category. RC7 cannot read those records for export. Keep the original database and backup intact.
 
 **Research privacy during recovery.** Keep the original backup private. Before starting the app on a restored volume, leave out or remove only `/data/.research-binding` on the restored copy, including on Railway. Do this with the writer stopped. A full volume snapshot can reproduce both the database and its enrollment marker. Without the marker, startup clears restored research records and leaves ordinary tracking intact. Confirm **Settings → Recommendation research** is Off before using the restored library. A new collection period requires fresh consent. Independent exports and backups have their own retention.
 

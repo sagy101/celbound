@@ -1,3 +1,6 @@
+import type { Shortcut } from "../../lib/shortcut";
+import { Icon } from "../../ui/primitives/icon";
+import { ServiceMark } from "./ServiceMark";
 import "./printing.css";
 
 const captions = {
@@ -10,12 +13,15 @@ const captions = {
 export function Printing({
   task,
   onCancel,
+  service,
 }: {
+  service?: Shortcut;
   task: keyof typeof captions;
   onCancel: () => void;
 }) {
   return (
     <div className="shortcut-print" data-task={task}>
+      {service && <ServiceMark service={service} />}
       <svg aria-hidden="true" viewBox="0 0 108 58" fill="var(--ink)">
         <path
           className="print-streak"
@@ -45,9 +51,18 @@ export function Printing({
           )}
         </g>
       </svg>
-      <span role="status">{captions[task]}…</span>
-      <button type="button" onClick={onCancel}>
-        Cancel
+      <span role="status">
+        {service ? (
+          <>
+            <bdi>{service.name}</bdi>
+            <small>{captions[task]}…</small>
+          </>
+        ) : (
+          captions[task] + "…"
+        )}
+      </span>
+      <button type="button" onClick={onCancel} aria-label="Cancel">
+        {service ? <Icon name="close" /> : "Cancel"}
       </button>
     </div>
   );

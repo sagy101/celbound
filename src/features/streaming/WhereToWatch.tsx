@@ -1,3 +1,4 @@
+import { TicketVisit } from "../shortcuts/use-ticket-search";
 import { ShortcutTickets } from "../shortcuts/ShortcutTickets";
 import {
   availability,
@@ -181,7 +182,8 @@ export function WhereToWatch({
   const scope = season ? title + " · Season " + String(season) : title;
   const [phase, setPhase] = useState<Phase>("closed");
   const open = phase !== "closed";
-  const [visit, setVisit] = useState(0);
+  const [visit, setVisit] = useState<{ id: number; tickets: TicketVisit } | null>(null);
+  if (!open && visit) setVisit(null);
   const { setDirectoryOpen, readTarget, loadSeason, reportDirectory } = useViewing();
   const [origin, setOrigin] = useState<DirectoryObserver>();
   const observer = origin?.tmdbId === id ? origin : undefined;
@@ -226,8 +228,9 @@ export function WhereToWatch({
   function listings(target: ViewingTarget | null, hidden = false) {
     return (
       <>
-        {open && !hidden && (
+        {open && visit && !hidden && (
           <ShortcutTickets
+            visit={visit.tickets}
             showId={id}
             title={title}
             target={target}
@@ -285,7 +288,7 @@ export function WhereToWatch({
           const sheet = dialog.current;
           if (!sheet) return;
           // A quick reopen supersedes the previous fold and its episode selection.
-          setVisit((current) => current + 1);
+          setVisit((current) => ({ id: (current?.id ?? 0) + 1, tickets: new TicketVisit() }));
           fold.current?.cancel();
           sheet.inert = false;
           sheet.showModal();
@@ -323,7 +326,7 @@ export function WhereToWatch({
           ? open && (
               <ViewingProgress
                 active={phase === "open"}
-                key={key + "/" + String(visit)}
+                key={key + "/" + String(visit?.id)}
                 id={id}
                 title={title}
                 season={season}
