@@ -504,3 +504,22 @@ it("distinguishes a structured display label on a confirmed edition from a confl
   pages.set("/play?ep=3", landing("Fourth Light"));
   expect(await matchEpisode(service, target, signal)).toMatchObject({ kind: "series" });
 });
+
+it.each([
+  ["Cloud &amp; Tides", "Clo<em>ud</em><br>&amp;\n Tides"],
+  ["Moon Cove", "ＭＯＯＮ<br/>Co<strong>ve</strong>"],
+  ["Moon Cove", "  Moon\n\tCove "],
+])("matches %s across visible line breaks and inline styling in %s", async (plain, label) => {
+  pages.set(search, link("/episode", label + " S02E03"));
+  pages.set("/episode", "<h1>" + plain + " S02E03: Third<br>Light</h1>");
+  expect(await matchEpisode(service, { ...target, aliases: ["Moon Cove"] }, signal)).toMatchObject({
+    kind: "episode",
+    links: [{ href: origin + "/episode" }],
+  });
+});
+
+it("does not fuse two words across a forced break into another series", async () => {
+  pages.set("/find?q=Mooncove", link("/episode", "Moon<br>Cove S02E03"));
+  pages.set("/episode", "<h1>Moon<br>Cove S02E03</h1>");
+  expect(await matchEpisode(service, { ...target, title: "Mooncove" }, signal)).toBeNull();
+});

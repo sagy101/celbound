@@ -29,6 +29,7 @@ export function text(element: Tree.Element): string {
   const parts: string[] = [];
   for (const node of descendants(element)) {
     if ("value" in node) parts.push(node.value);
+    else if ("tagName" in node && node.tagName === "br") parts.push(" ");
   }
   return parts.join("").replace(/\s+/gu, " ").trim();
 }
